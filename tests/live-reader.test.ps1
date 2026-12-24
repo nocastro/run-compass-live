@@ -31,7 +31,7 @@ function Try-Reader($title, $shift, $late, $flags) {
   $json = @{}; foreach ($t in @($last.Keys)) { $json[$t] = ConvertFrom-Json $last[$t] }
   Check ($json.nav -and $json.nav.me[0] -eq 1000 -and $json.nav.me[1] -eq 2000 -and $json.nav.cam[4] -eq 30 -and $json.nav.cam[6] -eq 80) "position and camera ($($count.nav) lines)"
   Check ($json.nav -and $json.nav.mm.Count -eq 10 -and $json.nav.mm[8] -eq 512) "the minimap's camera"
-  $on = @($all -match '^\{"t":"nav".*"menu":1[,}]').Count; $off = @($all -match '^\{"t":"nav".*"menu":0[,}]').Count; Check ($on -gt 50 -and $off -gt 50 -and $on + $off -eq $count.nav) "a menu open ($on lines) and closed ($off)"
+  $on = @($all -match '^\{"t":"nav".*"menu":1[,}]').Count; $off = @($all -match '^\{"t":"nav".*"menu":0[,}]').Count; Check ($on -gt 50 -and $off -gt 1.5 * $on -and $on + $off -eq $count.nav) "a menu open ($on lines); none, or the item wheel ($off)"
   Check ($json.map -and $json.map.zone -eq 48 -and $json.map.pieces.Count -eq $meshes.Count) "the area's pieces: $($json.map.pieces.Count) of $($meshes.Count)"
   Check ($json.mon -and $json.mon.list.Count -eq $classes.Count) "enemies: $($json.mon.list.Count) of $($classes.Count)"
   Check ($json.mon -and @($json.mon.list | Where-Object { $_.f -eq "Faction_Enemy_C" -and $_.hp -eq 0.75 -and $_.on -eq 1 -and "$($_.w)" -eq "Head" }).Count -eq $classes.Count) "their health, faction, target and unbroken weak spot"

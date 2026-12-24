@@ -227,7 +227,7 @@ public class LiveReader {
     "Q_ID RemnantQuest.ID", "Q_SEED RemnantQuest.Seed", "Q_STATE RemnantQuest.QuestState", "Q_DIFF RemnantQuest.Difficulty", "Q_ZONE RemnantQuest.ZoneID", "Q_RESPZONE RemnantQuest.RespawnZoneID", "Q_RESPLINK RemnantQuest.RespawnLinkNameID",
     "INV_ITEMS InventoryComponent.Items", "I_SIZE InventoryItem", "I_BP InventoryItem.ItemBP", "I_HIDDEN InventoryItem.Hidden", "I_INST InventoryItem.InstanceData", "INST_QTY ItemInstanceData.Quantity",
     "SUB_QUESTID RemnantQuestSubQuest.QuestID", "E_SPAWNS RemnantQuestEntity.Spawns", "S_SIZE RemnantQuestEntityInfo", "S_DESTROYED RemnantQuestEntityInfo.Destroyed",
-    "A_ROOT Actor.RootComponent", "GI_PLAYERS GameInstance.LocalPlayers", "LP_PC Player.PlayerController", "PC_PAWN PlayerController.AcknowledgedPawn", "PC_CAMERA PlayerController.PlayerCameraManager", "PC_POINTER PlayerController.bShowMouseCursor", "CAM_CACHE PlayerCameraManager.CameraCachePrivate",
+    "A_ROOT Actor.RootComponent", "GI_PLAYERS GameInstance.LocalPlayers", "LP_PC Player.PlayerController", "PC_PAWN PlayerController.AcknowledgedPawn", "PC_CAMERA PlayerController.PlayerCameraManager", "PC_HUD PlayerController.MyHUD", "HUD_STACK UIHud.UIActorStack", "CAM_CACHE PlayerCameraManager.CameraCachePrivate",
     "MM_CAMERA ExplorableMinimapManager.CameraSceneComponent", "CAP_FOV SceneCaptureComponent2D.FOVAngle", "CAP_TARGET SceneCaptureComponent2D.TextureTarget", "RT_X TextureRenderTarget2D.SizeX",
     "MM_MODEL ExplorableMinimapManager.ExplorableMinimapModel", "MODEL_SCENE ExplorableMinimapModel.MinimapScene", "SC_CHILDREN SceneComponent.AttachChildren", "SM_MESH StaticMeshComponent.StaticMesh",
     "CH_MANAGER CharacterGunfire.CharacterManager", "MGR_CHARS CharacterManager.Characters", "CH_FACTION CharacterGunfire.Faction", "CH_HEALTH CharacterGunfire.HealthNormalized", "CH_TARGET CharacterGunfire.Target", "CH_HITLOG CharacterGunfire.HitLogComp",
@@ -287,13 +287,26 @@ public class LiveReader {
 
   // ---------------------------------------------------------------- where things are, for the markers
   int A_ROOT = 0x198; const int C_QUAT = 0x240, C_POS = 0x260; // AActor::RootComponent; USceneComponent::ComponentToWorld (rotation, translation)
-  int GI_PLAYERS = 0x38, LP_PC = 0x30, PC_PAWN = 0x338, PC_CAMERA = 0x348, PC_POINTER = 0x544, CAM_CACHE = 0x22B0; // +0x10 the POV: Location, Rotation (doubles), FOV +0x30
+  int GI_PLAYERS = 0x38, LP_PC = 0x30, PC_PAWN = 0x338, PC_CAMERA = 0x348, PC_HUD = 0x340, HUD_STACK = 0x3E8, CAM_CACHE = 0x22B0; // +0x10 the POV: Location, Rotation (doubles), FOV +0x30
   int MM_CAMERA = 0x40, CAP_FOV = 0x35C, CAP_TARGET = 0x368, RT_X = 0x1E0;
   static string F(double v) { return Math.Round(v, 2).ToString(System.Globalization.CultureInfo.InvariantCulture); }
   static string F4(double v) { return Math.Round(v, 5).ToString(System.Globalization.CultureInfo.InvariantCulture); }
   double[] Ds(long a, int n) { var b = m.Read(a, n * 8); if (b == null) return null; var d = new double[n]; for (int i = 0; i < n; i++) d[i] = BitConverter.ToDouble(b, i * 8); return d; }
   /** Where an actor is in the world, or null. */
   double[] At(long actor) { long rc = m.Q(actor + A_ROOT); return Ptr(rc) ? Ds(rc + C_POS, 3) : null; }
+  // what you play on with: the item and ping wheels, and being down
+  static readonly string[] PLAYING = { "Dialog_Radial_C", "Dialog_Ping_C", "Dialog_Wounded_C" };
+  readonly HashSet<string> screens = new HashSet<string>();
+  /** One of the game's own screens is open (menu, map, trader, talk, cutscene, death): its HUD keeps the list, whatever you play with. */
+  bool InMenu(long pc) {
+    long hud = m.Q(pc + PC_HUD), list = Ptr(hud) ? m.Q(hud + HUD_STACK) : 0; int n = Ptr(list) ? Math.Min(m.I(hud + HUD_STACK + 8), 16) : 0; bool open = false;
+    for (int i = 0; i < n; i++) {
+      long a = m.Q(list + i * 8L); if (!Ptr(a)) continue;
+      var ch = Chain(m.Q(a + 0x10)); if (!ch.Contains("UIActor")) continue;
+      screens.Add(ch[0]); if (!ch.Exists(c => Array.IndexOf(PLAYING, c) >= 0)) open = true;
+    }
+    return open;
+  }
   /** Many times a second: you, the game's camera, and the camera that films the minimap. null when there's no player. */
   public string Frame() {
     if (!Ptr(gameInstance)) return null;
@@ -306,7 +319,7 @@ public class LiveReader {
     var sb = new StringBuilder("{\"t\":\"nav\",\"me\":[");
     sb.Append(F(me[0])).Append(',').Append(F(me[1])).Append(',').Append(F(me[2])).Append("],\"cam\":[");
     for (int i = 0; i < 6; i++) sb.Append(F(pov[i])).Append(',');
-    sb.Append(F(fov)).Append("],\"menu\":").Append(m.B(pc + PC_POINTER) & 1); // the mouse pointer is shown: a menu
+    sb.Append(F(fov)).Append("],\"menu\":").Append(InMenu(pc) ? 1 : 0);
     long cap = Ptr(minimap) ? m.Q(minimap + MM_CAMERA) : 0;
     if (Ptr(cap)) {
       var q = Ds(cap + C_QUAT, 4); var t = Ds(cap + C_POS, 3); var fb = m.Read(cap + CAP_FOV, 4); long rt = m.Q(cap + CAP_TARGET);
@@ -487,6 +500,7 @@ public class LiveReader {
     sb.Append("areas ").Append(zones.Count).Append(", in area ").Append(hereZone).Append(", players ").Append(pawns.Count).Append(", position ").Append(Frame() != null ? "yes" : "NO").Append('\n');
     sb.Append("minimap ").Append(Ptr(minimap) ? "yes" : "NO").Append(", its model ").Append(Ptr(model) ? "yes" : "NO").Append(", pieces ").Append(Math.Max(0, n - 1)).Append(" (").Append(mapFrom).Append(")\n");
     sb.Append("enemies: most at once ").Append(monMax).Append(" (").Append(monFrom).Append(")\n");
+    sb.Append("screens opened: ").Append(string.Join(", ", screens)).Append('\n');
     foreach (var k in met) sb.Append("  ").Append(k.Key).Append(": ").Append(k.Value).Append('\n');
     return sb.ToString();
   }

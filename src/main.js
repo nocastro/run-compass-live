@@ -35,15 +35,15 @@ const live = watched(LIVE), texts = watched(TEXTS), enemies = watched(path.join(
 let home = null, hud = null, reader = null, running = false, readerFailed = false, startedAt = 0;
 const last = { nav: "", poi: null, navAt: 0 };
 
-// ---- the game's own menus: nothing is drawn over them. They show the mouse pointer; that only counts once it was seen hidden
-// while playing, so a pointer that's always there can't keep the guide away
-let pointerHid = false;
-function inMenu(shown) { if (!shown) pointerHid = true; if (hud) hud.menu(shown && pointerHid); }
+// ---- the game's own screens (menu, map, trader, talk, cutscene): nothing is drawn over them. It only counts once you were seen
+// playing, so a screen the game would always keep open can't keep the guide away
+let played = false;
+function inMenu(open) { if (!open) played = true; if (hud) hud.menu(open && played); }
 
 // ---- the reader
 function startReader() {
   if (reader || readerFailed) return;
-  startedAt = Date.now(); pointerHid = false;
+  startedAt = Date.now(); played = false;
   reader = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(ROOT, "reader", "live-reader.ps1"), "-Out", LIVE], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
   let rest = "";
   reader.stdout.setEncoding("utf8");

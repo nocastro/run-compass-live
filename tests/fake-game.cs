@@ -85,13 +85,16 @@ static class Fake {
     Q(mm + P("ExplorableMinimapManager.ExplorableMinimapModel"), model); if (!noTree) Q(model + P("ExplorableMinimapModel.MinimapScene"), root);
     long cap = one("SceneCaptureComponent2D"), rt = New(0x400); D(cap + 0x240, 0, .7071, 0, .7071); D(cap + 0x260, mine[0] / 100, mine[1] / 100, -9900); Fl(cap + P("SceneCaptureComponent2D.FOVAngle"), 30); Q(cap + P("SceneCaptureComponent2D.TextureTarget"), rt); I(rt + P("TextureRenderTarget2D.SizeX"), 512); I(rt + P("TextureRenderTarget2D.SizeX") + 4, 512); Q(mm + P("ExplorableMinimapManager.CameraSceneComponent"), cap);
 
+    long wheel = Obj("Dialog_Radial_C", byPath["Dialog_Radial_C"], "Dialog_Radial_C_9", 0, 0x400);
+
     // the lists, as the game keeps them: at first what the main menu has
     int n = (objs.Count + 0xFFFF) >> 16; long chunks = New(8 * n); for (int c = 0; c < n; c++) { long ck = New(0x18 << 16); Q(chunks + 8 * c, ck); for (int i = 0; i < 1 << 16 && (c << 16) + i < objs.Count; i++) Q(ck + 0x18 * i, objs[(c << 16) + i]); }
     int first = late > 0 ? 20000 : objs.Count, firstBlocks = late > 0 ? Math.Min(blocks.Count, 12) : blocks.Count;
     Action<int, int> show = (cnt, bl) => { for (int i = 0; i < bl; i++) Q(pool + 8 * i, blocks[i]); I(guo + 0x20, objs.Count); I(guo + 0x24, cnt); I(guo + 0x28, n); I(guo + 0x2C, (cnt + 0xFFFF) >> 16); Q(guo + 0x10, chunks); };
     show(first, firstBlocks); Console.WriteLine("ready objects " + objs.Count + " names " + ids.Count + " blocks " + blocks.Count + " guo " + guo.ToString("X")); Console.Out.Flush();
     if (late > 0) { Thread.Sleep(late * 1000); show(objs.Count, blocks.Count); }
-    long pointer = pc + P("PlayerController.bShowMouseCursor"); // a menu opens and closes; the byte's other bits are other settings, always on here
-    for (int i = 0; ; i++) { B(pointer, i % 2 == 0 ? 0xFE : 0xFF); Thread.Sleep(3000); }
+    // the game's list of open screens, in turns: none, the menu, the item wheel (you play on with it)
+    long hud = one("TPSHud_C"), open = New(8), menu = one("Dialog_InGameMenu_C"), stack = hud + P("UIHud.UIActorStack"); Q(pc + P("PlayerController.MyHUD"), hud); Q(stack, open);
+    for (int i = 0; ; i++) { if (i % 3 > 0) Q(open, i % 3 == 1 ? menu : wheel); I(stack + 8, i % 3 == 0 ? 0 : 1); Thread.Sleep(3000); }
   }
 }

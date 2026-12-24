@@ -30,7 +30,7 @@ Lines from the reader (`t`):
 
 | `t` | How often | Content |
 |---|---|---|
-| `nav` | ~30/s | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera), `menu` (1 while the game shows the mouse pointer: the overlay hides) |
+| `nav` | ~30/s | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera), `menu` (1 while one of the game's own screens is open, from its HUD's list: the overlay hides) |
 | `mon` | 5/s | `c` class chain, `f` faction, `p` position, `hp` 0–1, `on` targets you, `w` weak spots left |
 | `poi` | 1/s | `icons`, `links` (ways out, checkpoints), `acts` (things, chests), `weak` |
 | `trail` | when it grows | `pts`: x, y, z, index of the previous point |
@@ -73,7 +73,7 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 
 - Everything the overlay draws, over the real game: map, radar, card, arrow, trail; and whether F6, F7 and F8 clash with a key the user bound.
 - What's in an area (`finds`): the names come from the quests; "picked up" relies on the loot's `Destroyed` flag and the quest's state.
-- `menu`: that the game shows the pointer in every menu (with a gamepad too) and never while playing.
+- `menu`: `screens opened` in `RunCompassReader-check.txt` names every screen met; one you play on with belongs in `PLAYING` (`RemnantMemory.cs`).
 - The five storylines and the adventures that weren't in the save used for testing: played only in worlds built from the game's files and the wiki.
 - Some boss tactics that remnant2.wiki.gg doesn't cover come from the Fextralife wiki alone.
 - Adventure mode, and what a co-op guest can see.
