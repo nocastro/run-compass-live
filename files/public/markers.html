@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="google" content="notranslate" />
+  <title>Run Compass markers</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <!-- Over the whole screen, see-through: marks where to go in the world and on the game's minimap. See markers.js. -->
+  <canvas id="c"></canvas>
+  <script src="nav-mesh.js"></script>
+  <script src="bestiary.js"></script>
+  <script src="area-map.js"></script>
+  <script src="markers.js"></script>
+</body>
+</html>

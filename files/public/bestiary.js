@@ -1,0 +1,187 @@
+"use strict";
+/* Who you're facing and how to beat it. The memory reader says which characters are around you (LiveReader.Monsters: "mon");
+   health, damage and resistances come from the game's own tables (public/gamedata/enemies.json, scripts/build-game-data.mjs).
+   Written here: names, the weak spot and one line on how it fights, by the name of its row in those tables. Summed up in our
+   own words from the enemy pages of remnant2.wiki.gg (Dec 2026). Portuguese names are the game's own where it has one. */
+(function (root) {
+  const SPOT = {
+    head: ["Head", "Cabeça"], eye: ["Eye", "Olho"], core: ["Core in the chest", "Núcleo no peito"], orb: ["Orb in the chest", "Orbe no peito"], cube: ["Glowing cube", "Cubo brilhante"],
+    crystal: ["Blue crystals, while they glow", "Cristais azuis, enquanto brilham"], maw: ["Mouth in the belly", "Boca na barriga"], none: ["None", "Nenhum"], gas: ["Gas sac", "Bolsa de gás"],
+    mouth: ["Open mouth", "Boca aberta"], suit: ["Tear in the suit", "Rasgo no traje"], spine: ["Open spine", "Coluna exposta"], torso: ["Open torso", "Torso exposto"], belly: ["Belly, once the armor breaks", "Abdômen, depois de quebrar a armadura"],
+    lights: ["Lights on the torso", "Luzes do torso"], heart: ["Heart", "Coração"], thrown: ["The heart it throws", "O coração que ele arremessa"], back: ["Growth on its back", "Massa nas costas"], hole: ["Orb between its hands", "Orbe entre as mãos"],
+    all: ["Whole body", "O corpo todo"], face: ["Crystal in the face, while it moves", "Cristal no rosto, enquanto se move"], cub: ["The cub it carries", "O filhote que carrega"], sentinel: ["Purple spots on the cubes", "Pontos roxos nos cubos"],
+  };
+  // row: [English, Portuguese, weak spot, how it fights (English), (Portuguese)]
+  const E = {
+    // Losomn
+    Dran_Melee: ["Melee Dran", "Dran corpo a corpo", "head", "Sprints into a stab, then three hits", "Corre e dá uma estocada, depois três golpes"],
+    Dran_Torch: ["Dran Torchbearer", "Dran da Tocha", "head", "Every hit burns: four quick swings", "Todo golpe queima: quatro golpes rápidos"],
+    Dran_Thrower: ["Dran Thrower", "Dran Arremessador", "head", "Throws its weapon, accurate from far too", "Arremessa a arma, com mira boa até de longe"],
+    Dran_Nurses: ["Dran Nurse", "Enfermeira Dran", "head", "Throws its weapon, accurate from far too", "Arremessa a arma, com mira boa até de longe"],
+    Dran_Bomber: ["Dran Grenadier", "Dran Granadeiro", "none", "Shoot the bomb in its hand; the helmet halves damage to the head", "Atire na bomba na mão dele; o capacete corta metade do dano na cabeça"],
+    Dran_Immolator: ["Dran Immolator", "Dran Imolador", "head", "Stands still among burnt bodies as an ambush; throws axes", "Fica parado entre corpos queimados para emboscar; arremessa machados"],
+    Dran_Rifle: ["Dran Rifleman", "Dran Fuzileiro", "head", "Three shots, then moves; reloads after five", "Três tiros e muda de lugar; recarrega depois de cinco"],
+    Dran_Shotgunner: ["Dran Shotgunner", "Dran da Escopeta", "head", "Deadly up close; reloads after two shots", "Letal de perto; recarrega depois de dois tiros"],
+    Dran_Chainsaw: ["Dran Demolisher", "Dran Demolidor", "head", "Saw raised to the chest: a grab that kills. Dodge it first", "Serra erguida no peito: agarrão que mata. Desvie dele antes de tudo"],
+    Dran_Bloat: ["Bloat", "Inchado", "none", "Hides in water and on ceilings; stay out of deep water", "Se esconde na água e no teto; fique fora da água funda"],
+    Dran_Bloat_Variant: ["Green Bloat", "Inchado Verde", "none", "Keep your distance", "Mantenha distância"],
+    Dran_Bloat_Mini_Boss: ["Bloat King", "Rei Inchado", "orb", "Armored while its orb is out: shoot the orb first", "Blindado enquanto o orbe existe: atire no orbe primeiro"],
+    Dran_Miniboss: ["Gwendil: The Unburnt", "Gwendil", "head", "Clear the riflewomen first; stay off the tar, it catches fire", "Elimine as fuzileiras primeiro; saia do piche, ele pega fogo"],
+    Dran_Rat: ["Rat", "Rato", "", "", ""],
+    Preacher: ["Dran Preacher", "Pregador Dran", "", "", ""],
+    Fae_Soldier: ["Fae Soldier", "Soldado Fae", "head", "Can pose as a gargoyle; flies and stabs", "Pode se passar por gárgula; voa e dá estocadas"],
+    Fae_Soldier_Armored: ["Armored Fae Soldier", "Soldado Fae Blindado", "none", "Two wide swings, then one from above; can't fly", "Dois golpes largos e um de cima; não voa"],
+    Fae_Archer: ["Fae Archer", "Arqueiro Fae", "head", "Two arrows in a row from the back line", "Duas flechas seguidas, lá de trás"],
+    Fae_Royal_Archer: ["Royal Fae Archer", "Arqueiro Fae Real", "head", "Its fire arrow leaves burning ground; the gold armor protects nothing", "A flecha de fogo deixa o chão queimando; a armadura dourada não protege"],
+    Fae_Penitent: ["Fae Penitent", "Penitente Fae", "none", "Aim at the body: the armored head halves damage", "Mire no corpo: a cabeça blindada corta metade do dano"],
+    Fae_Penitent_Variant: ["Fae Penitent Healer", "Penitente Fae Curandeiro", "none", "Kill it first: its hits heal its friends", "Mate primeiro: os acertos dele curam os aliados"],
+    Fae_Painless: ["Fae Painless (Club)", "Fae Insensível (Clava)", "head", "Has a grab; its club comes from a sprint", "Tem agarrão; a clava vem depois da corrida"],
+    Fae_Iron_Maiden: ["Fae Painless (Iron Maiden)", "Fae Insensível (Donzela de Ferro)", "spine", "Get behind it: the spine is open", "Vá para as costas: a coluna fica exposta"],
+    Fae_Executioner: ["Fae Executioner", "Carrasco Fae", "", "Heavy hits: keep your distance", "Golpes pesados: mantenha distância"],
+    Fae_Knight_Golden: ["Golden Fae Knight", "Cavaleiro Fae Dourado", "none", "Teleports between sword and fire throws; its hits build blight", "Alterna espada e fogo com teleporte; os golpes acumulam praga"],
+    Fae_Knight_Shaed: ["Fae Shaed Knight", "Cavaleiro Shaed", "none", "Makes two copies that attack too", "Cria duas cópias que também atacam"],
+    Fae_Shaed_Knight_Duplicate: ["Shaed Knight's copy", "Cópia do Cavaleiro Shaed", "none", "Go for the real one", "Foque o verdadeiro"],
+    Fae_Knight_Council: ["Fae Council Knight", "Cavaleiro do Conselho Fae", "none", "", ""],
+    Fae_Archon: ["Fae Scion", "Descendente Fae", "maw", "Shoot the belly mouth: the lantern and staff take almost nothing", "Atire na boca da barriga: lanterna e cajado quase não levam dano"],
+    Fae_Archon_Mini_Boss: ["Magister Dullain", "Magíster Dullain", "maw", "His maw opens when he rears up to spit acid", "A boca abre quando ele se ergue para cuspir ácido"],
+    Fae_Bone_Harvestor: ["Bone Harvester", "Ceifador de Ossos", "head", "Under 40% health it flees into a drain to heal: finish it", "Abaixo de 40% ele foge para um bueiro e se cura: termine logo"],
+    Fae_Bone_Harvestor_Albino: ["Bone Harvester Albino", "Ceifador de Ossos Albino", "head", "Under 40% health it flees to heal: finish it", "Abaixo de 40% ele foge e se cura: termine logo"],
+    Fae_Pig_Beast: ["Losomn Pig", "Porco de Losomn", "", "", ""],
+    Pig: ["Pig", "Porco", "", "", ""],
+    Small_Faerie: ["Faerie Familiar", "Fada Familiar", "", "", ""],
+    Fae_Huntress: ["The Huntress", "A Caçadora", "head", "Both she and her mount have a weak head", "A cabeça dela e a da montaria são pontos fracos"],
+    Fae_Crimson_King: ["The Red Prince", "O Príncipe Vermelho", "head", "Teleports into his strikes; mixes sword and fire", "Teleporta para golpear; mistura espada e fogo"],
+    Fae_King: ["Imposter King", "Rei Impostor", "head", "Takes more damage as the fight goes on: he loses bulwark", "Leva mais dano com o tempo: ele vai perdendo o baluarte"],
+    Fae_King_Portal: ["Javelin Portal", "Portal de Dardos", "", "Don't stand in front of it", "Não fique na frente dele"],
+    Nightweaver: ["The Nightweaver", "A Tecelã da Noite", "heart", "Stay away from the walls after she teleports", "Fique longe das paredes depois que ela teleporta"],
+    Nightweaver_Add: ["Nightweaver's Minion", "Cria da Tecelã", "", "", ""],
+    Forgotten: ["Sunken Forgotten", "Esquecido Submerso", "", "Shoots spores from walls and ceilings; its slam scatters more", "Atira esporos de paredes e teto; a pancada no chão espalha mais"],
+    Forgotten_Variant: ["Sunken Jumper", "Saltador Submerso", "", "Leaves a mine at each landing; its slam sets them off", "Deixa uma mina em cada pouso; a pancada detona todas"],
+    Impaler: ["Fae Impaler", "Empalador Fae", "torso", "Three stabs, or a sprint and kick that knocks you down", "Três estocadas, ou corrida com chute que derruba"],
+    Impaler_MiniBoss: ["Bruin, Blade of the King", "Bruin, Lâmina do Rei", "belly", "His charged dash kills if it leaves you under 30%", "A investida carregada mata se deixar você abaixo de 30%"],
+    Sunken_Witch: ["Sunken Witch", "Bruxa Submersa", "", "Anchor uppercut, then a slam from above", "Gancho com a âncora e depois pancada de cima"],
+    Sunken_Witch_MiniBoss: ["The Sunken Witch", "Bruxa Submersa", "head", "The second overhead hit comes late and reaches farther", "O segundo golpe de cima demora e alcança mais"],
+    True_King: ["The One True King", "O Rei Legítimo", "mouth", "A glowing circle shows where he reappears", "Um círculo brilhante mostra onde ele reaparece"],
+    // Yaesha
+    Pan_Root_Infected: ["Root Infected", "Raiz de Infecção", "", "Hides on trunks and in the ground; spits from far", "Se esconde em troncos e no chão; cospe de longe"],
+    Pan_Root_Infected_Variant: ["Burrowing Root Infected", "Infectado Escavador", "", "Its thorns stick around and blow up: move away", "Os espinhos ficam presos e explodem: afaste-se"],
+    Pan_Root_Horror: ["Root Terror", "Terror da Raiz", "", "Tendrils in the ground: a snare that builds root rot", "Tentáculos no chão: prendem você e acumulam podridão"],
+    Pan_Root_Horror_Variant: ["Armored Root Terror", "Terror da Raiz Blindado", "thrown", "90% resistant all over: shoot the heart it throws, within 3 s", "Resiste a 90% no corpo todo: atire no coração que ele arremessa, em até 3 s"],
+    Pan_Root_Horror_Champion: ["Kaeula's Shadow", "Sombra de Kaeula", "none", "Fight on the red growth: the water slows you, and fire won't stick", "Lute sobre a vegetação vermelha: a água atrasa você e o fogo não pega"],
+    Pan_Root_Wraith: ["Root Wraith", "Espectro da Raiz", "", "Two arrows, then teleports; may come in pairs", "Duas flechas e teleporta; pode vir em dupla"],
+    Pan_Root_Wraith_Variant: ["Root Wraith (Islands)", "Espectro da Raiz (Ilhas)", "", "Beams fall on you three times: keep moving", "Feixes caem três vezes em você: continue andando"],
+    Pan_Root_Wraith_Champion: ["Shrewd", "Perspicácia", "head", "The lit platform is where it stands", "A plataforma iluminada é onde ele está"],
+    Pan_Root_Ray: ["Root Ray", "Raia da Raiz", "", "Circles above, then dives", "Circula no alto e mergulha"],
+    Pan_Root_Ray_Mother: ["Root Ray Mother", "Raia-mãe da Raiz", "", "Its young attack together with it", "Os filhotes atacam junto"],
+    Pan_Root_Zombies: ["Root Zombie", "Zumbi da Raiz", "head", "Slow, but it can grab", "Lento, mas pode agarrar"],
+    Pan_Root_Zombie_Exploder: ["Root Zombie Exploder", "Zumbi Explosivo da Raiz", "", "Blows up: kill it from far", "Explode: mate de longe"],
+    Pan_Root_Brute: ["Root Behemoth", "Colosso da Raiz", "", "Heavy melee: keep your distance", "Corpo a corpo pesado: mantenha distância"],
+    Pan_Root_Brute_Variant: ["Armored Root Behemoth", "Colosso da Raiz Blindado", "core", "Its axe sends a shockwave in a line: sidestep", "O machado manda uma onda em linha: saia de lado"],
+    Pan_Root_Cultist: ["Root Cultist", "Cultista da Raiz", "", "Raises zombies: kill it first", "Levanta zumbis: mate primeiro"],
+    Pan_Root_Cultist_Variant: ["Apostate", "Apóstata", "head", "Beams strike while her shield is up: break it", "Feixes caem enquanto o escudo existe: quebre-o"],
+    Pan_Root_Cultist_Champion: ["Legion", "Legião", "none", "Each shockwave raises zombies", "Cada onda de choque levanta zumbis"],
+    Pan_Root_Hunter: ["Root Hunter", "Caçador da Raiz", "none", "", ""],
+    Pan_Root_Bowman: ["Root Ambusher", "Emboscador da Raiz", "", "More of them wait on walls and ceilings; bursts of three", "Há mais deles em paredes e teto; rajadas de três"],
+    Pan_Root_Hollow: ["Root Hollow", "Desalmado da Raiz", "", "", ""],
+    Pan_Root_Impaler: ["Root Grenadier", "Granadeiro da Raiz", "core", "Reloads after six shots: go in then", "Recarrega depois de seis tiros: avance nessa hora"],
+    Pan_Root_Flyer: ["Root Flyer", "Voador da Raiz", "", "Its rush can grab you", "A investida pode agarrar"],
+    Pan_Root_Flyer_Variant: ["Teleporting Root Flyer", "Voador da Raiz Teleportador", "", "Turns up behind you; its rush can grab", "Aparece atrás de você; a investida pode agarrar"],
+    Pan_Root_Flyer_Cub: ["Flyer Cub", "Filhote de Voador", "head", "", ""],
+    Pan_Root_Flyer_Champion: ["Mother Mind", "Mente Mãe", "mouth", "Dust shows where the debris will fall", "A poeira mostra onde os destroços vão cair"],
+    Pan_Root_Nemesis: ["Root Nemesis", "Nêmesis da Raiz", "cub", "Only melee: keep your distance", "Só corpo a corpo: mantenha distância"],
+    Pan_Root_Nexus: ["Befouled Altar", "Altar Profanado", "", "", ""],
+    Pan_Root_Nexus_Large: ["Root Nexus", "Nexo da Raiz", "", "", ""],
+    Pan_Root_Wolf: ["Corrupted Ravager", "Devastador Corrompido", "back", "Shoot his back after each dodge", "Atire nas costas depois de cada esquiva"],
+    Pan_Root_ManyFaces: ["Corruptor", "Corruptor", "core", "The guardian is a distraction: the core is what counts", "O guardião distrai: o que conta é o núcleo"],
+    Pan_Root_Sightline: ["Pan Statue", "Estátua Pan", "face", "Only moves when nobody looks: keep your eyes on it", "Só se move quando ninguém olha: não tire os olhos dela"],
+    Pan_Kiln: ["Living Stone Kiln", "Forno de Pedra Viva", "crystal", "The top crystals glow during its barrage", "Os cristais do topo brilham durante a rajada"],
+    Pan_Kiln_Miniboss: ["Cinderclad Forge", "Forja Chamuscada", "crystal", "Three rings, each with its own attack", "Três anéis, cada um com seu ataque"],
+    Pan_Kiln_Add: ["Mini Mortar Kiln", "Forno Morteiro", "crystal", "", ""],
+    Pan_ShiftingSoldier: ["Living Stone Soldier", "Soldado de Pedra Viva", "crystal", "Can pose as a statue; the crystals only glow as it attacks", "Pode se passar por estátua; os cristais só brilham quando ataca"],
+    Pan_ShiftingSoldier_Evolved: ["Evolved Living Stone Soldier", "Soldado de Pedra Viva Evoluído", "crystal", "The crystals only glow as it attacks", "Os cristais só brilham quando ataca"],
+    Pan_ShiftingSoldier_Miniboss: ["The Stonewarden", "O Guardião de Pedra", "crystal", "Its pickaxe swings to the right open its back", "Os golpes de picareta para a direita expõem as costas"],
+    Pan_Howitzer: ["Living Stone Gargoyle", "Gárgula de Pedra Viva", "crystal", "After its dive slams a tremor follows: back off", "Depois das pancadas vem um tremor: recue"],
+    Pan_Lydusa: ["Lydusa", "Lydusa", "head", "Her crystal lance homes in: strafing isn't enough, dodge", "A lança de cristal persegue: só andar de lado não basta, esquive"],
+    Deer: ["Sanctuary Deer", "Cervo do Santuário", "head", "Charges in a straight line", "Investe em linha reta"],
+    Harsgaard_Variant: ["Stonescarred Spriggan", "Spriggan de Pedra", "", "The third hit lunges and shatters rocks", "O terceiro golpe avança e estilhaça pedras"],
+    // N'Erud
+    Riot_Sentinel: ["Riot Sentinel", "Vigia de Contenção", "eye", "Can call others; some wait under the sand", "Pode chamar outros; alguns esperam sob a areia"],
+    Riot_Sentinel_Heavy: ["Heavy Riot Sentinel", "Vigia de Contenção Pesado", "eye", "Its shield doesn't come back; four missiles follow you", "O escudo não volta; quatro mísseis perseguem você"],
+    Sentinel_Sprayer: ["Sprayer Sentinel", "Vigia Pulverizador", "eye", "Comes close to spray gas: back off", "Chega perto para soltar gás: recue"],
+    Hollowed: ["Hollowed Drzyr", "Drzyr Oco", "suit", "Don't shoot the head: it bursts and sprays fluid", "Não atire na cabeça: ela estoura e espirra fluido"],
+    Hollowed_Psyker: ["Hollowed Psyker", "Psíquico Oco", "", "Throws 3 or 4 rocks, then must gather more", "Arremessa 3 ou 4 pedras e precisa juntar mais"],
+    Psyker_Hermit: ["Hollowed Hermit", "Eremita Oco", "none", "Keep hitting it: the shield recharges at once", "Não pare de acertar: o escudo recarrega na hora"],
+    Service_Drone: ["Repair Service Drone", "Drone de Reparo", "", "", ""],
+    Service_Drone_Welder: ["Welder Drone", "Drone Soldador", "lights", "The shield stops shots, not melee or explosions", "O escudo para tiros, mas não golpes nem explosões"],
+    Engineering_Drone: ["Shielded Engineering Drone", "Drone de Engenharia com Escudo", "", "", ""],
+    Engineering_Drone_Variant: ["Cloaked Engineering Drone", "Drone de Engenharia Invisível", "eye", "Its small drones give it away; it sends more at three left", "Os drones pequenos entregam onde está; manda mais quando restam três"],
+    Engineering_Drone_SmallDrone: ["Small Drone", "Drone Pequeno", "all", "", ""],
+    CustodianSupervisor: ["Custodian Supervisor", "Supervisor Custodiante", "head", "Its barrier stops shots from the front, then turns into a lance", "A barreira para tiros de frente e depois vira lança"],
+    CustodianSupervisor_Sniper: ["Custodian Sniper Supervisor", "Supervisor Custodiante Atirador", "head", "Laser turns red: dodge", "O laser ficou vermelho: esquive"],
+    CustodianEye: ["Custodian Eye", "Olho de Vigia", "eye", "Strafe its grenades, dodge the last ones; watch the third beam", "Ande de lado contra as granadas e esquive das últimas; cuidado com o terceiro feixe"],
+    CustodianEye_Stasis: ["Custodian Eye (Stasis)", "Olho de Vigia (Estase)", "eye", "The shield doubles its health", "O escudo dobra a vida"],
+    CustodianEye_Miniboss: ["The Custodian's Eye", "O Olho de Vigia", "eye", "Red beam: hide behind the floor pieces that rise", "Feixe vermelho: esconda-se atrás das placas que sobem"],
+    Harvester: ["Harvester", "Coletor", "gas", "Leave the gas at once: it sets it off", "Saia do gás na hora: ele detona"],
+    Harvester_Miniboss: ["N'Erudian Reaper", "Ceifador N'erudiano", "gas", "Teleports high up, then slams down", "Teleporta para o alto e cai com tudo"],
+    Amalgam: ["Amalgam", "Amálgama", "head", "", ""],
+    Amalgam_Miniboss: ["The Amalgam Duo", "Dupla de Amálgamas", "head", "At 80% it charges across, then sends a whirlwind", "Com 80% investe de ponta a ponta e solta um redemoinho"],
+    Phantom_Overworld: ["Wastes Phantom", "Fantasma do Deserto", "orb", "Its dash leaves a sphere that bursts", "A esquiva deixa uma esfera que estoura"],
+    Phantom_Towers: ["Tower Phantom", "Fantasma da Torre", "orb", "Can rise under your feet: move", "Pode surgir sob seus pés: saia do lugar"],
+    Phantom_Stasis: ["Stasis Phantom", "Fantasma da Estase", "orb", "Holds its head: explosions follow", "Segurou a cabeça: vêm explosões"],
+    Phantom_Tormented: ["Black Hole Phantom", "Fantasma do Buraco Negro", "orb", "Its shots make vortexes that slow you", "Os tiros criam vórtices que atrasam você"],
+    Phantom_Miniboss: ["The Astropath", "O Astropata", "orb", "Shoot what it leaves behind when it dodges", "Atire no que ele deixa para trás ao esquivar"],
+    Barnacle_Base: ["Barnacle", "Craca", "", "", ""],
+    Barnacle_Big: ["Septisite", "Septisito", "", "", ""],
+    Barnacle_Crab: ["Space Crab", "Caranguejo Espacial", "", "", ""],
+    Barnacle_Crab_Hatchery: ["Small Space Crab", "Caranguejo Espacial Pequeno", "", "", ""],
+    Barnacle_Hatchery: ["Barnacle Hatchery", "Incubadora de Cracas", "", "", ""],
+    Barnacle_Hatchery_Miniboss: ["Primogenitor", "Primogênito", "eye", "On a hatchery it's an extra weak spot", "Preso à incubadora, ele é um ponto fraco a mais"],
+    Crab_Hatchery_Miniboss: ["Primogenitor", "Primogênito", "eye", "On a hatchery it's an extra weak spot", "Preso à incubadora, ele é um ponto fraco a mais"],
+    Abomination: ["Hollowed Abomination", "Abominação Oca", "", "", ""],
+    Abomination_Miniboss: ["Abomination", "Abominação", "core", "Shoot off its armor to open the core", "Arranque a armadura a tiros para abrir o núcleo"],
+    Tal_Ratha: ["Tal Ratha", "Tal Ratha", "mouth", "Shoot the mouth as he sucks you in", "Atire na boca quando ele puxar você"],
+    TalRatha_MP: ["Tal Ratha (Metaphysical)", "Tal Ratha (Metafísico)", "head", "", ""],
+    Guardian: ["Sha'Hala", "Sha'Hala", "hole", "Never stand still", "Nunca fique parado"],
+    Guardian_Phantom: ["Sha'Hala: Spectral Guardian", "Sha'Hala Espectral", "hole", "Never stand still", "Nunca fique parado"],
+    Guardian_Hand: ["Sha'Hala's Hand", "Mão de Sha'Hala", "", "Shoot the orb instead", "Prefira atirar no orbe"],
+    Alepsis_Taura: ["Alepsis-Taura", "Alepsis-Taura", "hole", "", ""],
+    // Labyrinth
+    Lab_Creature: ["Labyrinth Creature", "Criatura do Labirinto", "cube", "The stone halves damage: only the cube", "A pedra corta metade do dano: só o cubo"],
+    Lab_Creature_0_Arms: ["Labyrinth Charger", "Corredor do Labirinto", "cube", "", ""],
+    Lab_Creature_Elite: ["Labyrinth Obelisk", "Obelisco do Labirinto", "cube", "Its arm in the ground blows up: move away", "O braço cravado no chão explode: afaste-se"],
+    Lab_Brute: ["Labyrinth Watcher", "Observador do Labirinto", "cube", "The cube is on its shoulder", "O cubo fica no ombro"],
+    Lab_Sphere: ["Labyrinth Sphere", "Esfera do Labirinto", "cube", "Shoot when the shell opens", "Atire quando a casca abrir"],
+    Lab_Pillar: ["Labyrinth Pillar", "Pilar do Labirinto", "cube", "Let it crash: it loses its shield and 20% of its health", "Deixe-o cair: perde o escudo e 20% da vida"],
+    Lab_Cube: ["Labyrinth Sentinel", "Vigia do Labirinto", "sentinel", "", ""],
+    // Root Earth
+    Root_Knight: ["Root Knight", "Cavaleiro da Raiz", "core", "Cape and spear cut 75%: shoot the core", "Capa e lança cortam 75% do dano: atire no núcleo"],
+    Root_Fodder: ["Root Fodder", "Cria da Raiz", "", "Drops from ceilings; a scream, then a charge", "Cai do teto; um grito e depois a investida"],
+    Root_Intro_Miniboss: ["Root Mantis", "Louva-a-deus da Raiz", "head", "Long arms: its reach is bigger than it looks", "Braços longos: alcança mais do que parece"],
+  };
+  const LOOKS = { LighthouseAberration_Chainsaw: "Dran_Chainsaw", LighthouseAberration_Shotgunner: "Dran_Shotgunner", Impaler_Variant: "Impaler", Fae_Crimson_King_Clone: "Fae_Crimson_King", Phantom_SplitStasis: "Phantom_Stasis", Phantom_SplitTowers: "Phantom_Towers", Pan_Root_ManyFaces_Motherbrain: "Pan_Root_ManyFaces", Root_Hollow: "Pan_Root_Hollow", Crab_Hatchery_Miniboss_HealthBar: "Crab_Hatchery_Miniboss", Crab_Hatchery_Miniboss_HealthBar_V2: "Crab_Hatchery_Miniboss", FaeBoneHarvestorMiniBoss: "Fae_Bone_Harvestor" };
+  const ELEMENT = { bleed: ["Bleed", "Sangramento"], fire: ["Fire", "Fogo"], shock: ["Shock", "Choque"], acid: ["Corrosive", "Corrosivo"], blight: ["Blight", "Praga"], physical: ["Physical", "Físico"], all: ["Everything", "Tudo"] };
+
+  /** Its row in the game's tables: from its class, or the nearest class it's built on that has one. */
+  function rowOf(data, classes) { for (const c of classes) if (data.classes[c]) return data.classes[c]; return null; }
+  /** Is it against you? The players', the townspeople's and neutral ones aren't. */
+  const hostile = (mon) => (mon.f ? /^Faction_Enemy/.test(mon.f) : true) && !/NPC|Companion|Summon|Critter|Drone_Player|Perk_/i.test(mon.c[0] || "");
+  /** boss, aberration, elite or plain. */
+  function rank(key, r) {
+    if (/Aberration/.test(key)) return "aberration";
+    if (/Mini_?Boss|Champion$/i.test(key) || /^(Dran_Miniboss|Fae_King|Fae_Crimson_King|Fae_Huntress|Nightweaver|True_King|Pan_Lydusa|Alepsis_Taura|Tal_Ratha|TalRatha_MP|Guardian|Guardian_Phantom|Pan_Root_Wolf|Pan_Root_ManyFaces|Lab_Cube)$/.test(key)) return "boss";
+    return r && r.xp >= 120 ? "elite" : "plain";
+  }
+  /** Its card: { key, rank, name, spot, tip, weak, resist, immune, hp } in lang ("pt" or "en"); null when the game's tables don't know it. */
+  function card(data, classes, lang) {
+    const key = rowOf(data, classes); if (!key) return null;
+    const r = data.rows[key], L = lang === "pt" ? 1 : 0, kind = rank(key, r), base = key.replace(/_Aberration(_Clone)?$/, "");
+    const e = E[key] || E[LOOKS[key]] || E[base] || E[LOOKS[base]], raw = base.replace(/_/g, " ");
+    const res = Object.entries(r.res).filter(([k]) => ELEMENT[k]), say = (xs) => xs.map(([k, v]) => `${ELEMENT[k][L]}${Math.abs(v) >= 100 ? "" : ` ${v > 0 ? "−" : "+"}${Math.abs(v)}%`}`);
+    return {
+      key, rank: kind, name: (e ? e[L] : raw) + (kind === "aberration" ? (L ? " (Aberração)" : " (Aberration)") : ""), spot: e && e[2] ? SPOT[e[2]][L] : "", tip: e ? e[3 + L] : "",
+      weak: say(res.filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1])), resist: say(res.filter(([, v]) => v > 0 && v < 100).sort((a, b) => b[1] - a[1])), immune: say(res.filter(([, v]) => v >= 100)),
+    };
+  }
+  const api = { card, rowOf, rank, hostile, entries: E, LOOKS, SPOT };
+  if (typeof module !== "undefined") module.exports = api; else root.Bestiary = api;
+})(typeof self !== "undefined" ? self : this);
