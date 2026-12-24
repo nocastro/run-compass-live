@@ -25,14 +25,14 @@ Você precisa de:
 3. No terminal, dentro da pasta, rode:
 
    ```
-   install.bat --with-ue4ss
+   .\install.bat --with-ue4ss
    ```
 
    `--with-ue4ss` baixa o [UE4SS 3.0.1](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v3.0.1) oficial e o coloca no jogo, só se ele ainda não estiver lá. Sem o UE4SS nada ao vivo funciona.
 4. Confira se a lista do final está toda com `[ok]`.
-5. Rode `start.bat`, abra o jogo e deixe-o em **janela sem bordas**.
+5. Dê dois cliques em `start.bat`, abra o jogo e deixe-o em **janela sem bordas**.
 
-Para atualizar, extraia a versão nova por cima e rode `install.bat` de novo. Seu progresso fica em `app/progress.json` e é mantido.
+Para atualizar, extraia a versão nova por cima e rode `.\install.bat` de novo. Seu progresso fica em `app/progress.json` e é mantido.
 
 ## Teclas
 
@@ -49,10 +49,10 @@ No mapa, a seta é você, o verde é por onde já passaram, o dourado é a rota,
 | Sintoma | O que fazer |
 |---|---|
 | Nada aparece sobre o jogo | Use janela sem bordas e aperte `Ctrl+Shift+O` |
-| Aparece o painel, mas não a posição | Rode `install.bat --check`. Veja se `UE4SS.log` foi criado ao abrir o jogo, em `Remnant2\Binaries\Win64` |
-| "Faltam os dados do mapa" | Rode `install.bat` de novo |
+| Aparece o painel, mas não a posição | Rode `.\install.bat --check`. Veja se `UE4SS.log` foi criado ao abrir o jogo, em `Remnant2\Binaries\Win64` |
+| "Faltam os dados do mapa" | Rode `.\install.bat` de novo |
 | O jogo não abre depois do UE4SS | Renomeie `dwmapi.dll` em `Remnant2\Binaries\Win64` para desligá-lo |
-| Parou depois de uma atualização do jogo | Rode `install.bat` de novo. Se continuar, veja "Depois de um patch" no [AGENTS.md](AGENTS.md) |
+| Parou depois de uma atualização do jogo | Rode `.\install.bat` de novo. Se continuar, veja "Depois de um patch" no [AGENTS.md](AGENTS.md) |
 
 O erro mais recente do leitor fica em `Jogos Salvos\Remnant2\RunCompassReader.log`.
 
