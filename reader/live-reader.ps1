@@ -88,7 +88,7 @@ while (-not $game.HasExited) {
       }
       if ($now -ge $textsAt) { $textsAt = $now.AddMinutes(2); $w = Write-Texts; if ($w) { $textsWere = $w } }
     }
-    if ($now -ge $monAt) { $monAt = $now.AddMilliseconds(200); $stdout.WriteLine($reader.Monsters()) } # who's around you: 5 times a second
+    if ($now -ge $monAt) { $monAt = $now.AddMilliseconds(200); $mon = $reader.Monsters(); if ($mon) { $stdout.WriteLine($mon) } } # who's around you: 5 times a second
     $frame = $reader.Frame()
     if ($frame) { $stdout.WriteLine($frame) }
     $stdout.Flush()

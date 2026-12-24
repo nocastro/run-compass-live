@@ -41,7 +41,7 @@ function draw() {
     if (full || mouse) { const rest = model.steps.slice(1, 7); if (rest.length) s += `<section class="row"><ol>${rest.map((x) => stepRow(x, mouse, say("Do this one now"))).join("")}</ol></section>`; }
     if (mouse && model.skipped) s += `<div class="row"><button data-do="restore">${esc(say("Bring back {n} skipped", { n: model.skipped }))}</button></div>`;
     const finds = [...new Map(model.finds.map((f) => [f.kind + f.name, f])).values()];
-    if (finds.length || model.chests) s += `<section class="row finds" aria-label="${esc(say("In this area"))}">${(full || mouse ? finds : finds.slice(0, 4)).map((f) => `<span class="${f.kind}">${icon(f.kind)}${esc(f.name)}</span>`).join("")}${model.chests ? `<span>${icon("chest")}${esc(L.sayN(model.chests, "{n} chest", "{n} chests"))}</span>` : ""}</section>`;
+    if (finds.length || model.chests) s += `<section class="row finds" aria-label="${esc(say("In this area"))}">${(full || mouse ? finds : finds.slice(0, 4)).map((f) => `<span class="${f.kind}">${icon(f.kind)}<span>${esc(f.name)}${f.how && (full || mouse) ? `<small>${esc(f.how)}</small>` : ""}</span></span>`).join("")}${model.chests ? `<span>${icon("chest")}${esc(L.sayN(model.chests, "{n} chest", "{n} chests"))}</span>` : ""}</section>`;
   } else {
     const text = model.status === "town" ? "Ward 13: go through the World Stone" : model.status === "closed" ? "Waiting for Remnant 2" : "Loading";
     s += `<section class="now">${icon(model.status === "town" ? "story" : "explore")}<div><h1>${esc(say(text))}</h1>${model.status === "town" ? `<p>${esc(say("The guide starts when you're in a world"))}</p>` : ""}</div><i></i></section>`;

@@ -227,7 +227,7 @@ public class LiveReader {
     "Q_ID RemnantQuest.ID", "Q_SEED RemnantQuest.Seed", "Q_STATE RemnantQuest.QuestState", "Q_DIFF RemnantQuest.Difficulty", "Q_ZONE RemnantQuest.ZoneID", "Q_RESPZONE RemnantQuest.RespawnZoneID", "Q_RESPLINK RemnantQuest.RespawnLinkNameID",
     "INV_ITEMS InventoryComponent.Items", "I_SIZE InventoryItem", "I_BP InventoryItem.ItemBP", "I_HIDDEN InventoryItem.Hidden", "I_INST InventoryItem.InstanceData", "INST_QTY ItemInstanceData.Quantity",
     "SUB_QUESTID RemnantQuestSubQuest.QuestID", "E_SPAWNS RemnantQuestEntity.Spawns", "S_SIZE RemnantQuestEntityInfo", "S_DESTROYED RemnantQuestEntityInfo.Destroyed",
-    "A_ROOT Actor.RootComponent", "GI_PLAYERS GameInstance.LocalPlayers", "LP_PC Player.PlayerController", "PC_PAWN PlayerController.AcknowledgedPawn", "PC_CAMERA PlayerController.PlayerCameraManager", "CAM_CACHE PlayerCameraManager.CameraCachePrivate",
+    "A_ROOT Actor.RootComponent", "GI_PLAYERS GameInstance.LocalPlayers", "LP_PC Player.PlayerController", "PC_PAWN PlayerController.AcknowledgedPawn", "PC_CAMERA PlayerController.PlayerCameraManager", "PC_POINTER PlayerController.bShowMouseCursor", "CAM_CACHE PlayerCameraManager.CameraCachePrivate",
     "MM_CAMERA ExplorableMinimapManager.CameraSceneComponent", "CAP_FOV SceneCaptureComponent2D.FOVAngle", "CAP_TARGET SceneCaptureComponent2D.TextureTarget", "RT_X TextureRenderTarget2D.SizeX",
     "MM_MODEL ExplorableMinimapManager.ExplorableMinimapModel", "MODEL_SCENE ExplorableMinimapModel.MinimapScene", "SC_CHILDREN SceneComponent.AttachChildren", "SM_MESH StaticMeshComponent.StaticMesh",
     "CH_MANAGER CharacterGunfire.CharacterManager", "MGR_CHARS CharacterManager.Characters", "CH_FACTION CharacterGunfire.Faction", "CH_HEALTH CharacterGunfire.HealthNormalized", "CH_TARGET CharacterGunfire.Target", "CH_HITLOG CharacterGunfire.HitLogComp",
@@ -287,7 +287,7 @@ public class LiveReader {
 
   // ---------------------------------------------------------------- where things are, for the markers
   int A_ROOT = 0x198; const int C_QUAT = 0x240, C_POS = 0x260; // AActor::RootComponent; USceneComponent::ComponentToWorld (rotation, translation)
-  int GI_PLAYERS = 0x38, LP_PC = 0x30, PC_PAWN = 0x338, PC_CAMERA = 0x348, CAM_CACHE = 0x22B0; // +0x10 the POV: Location, Rotation (doubles), FOV +0x30
+  int GI_PLAYERS = 0x38, LP_PC = 0x30, PC_PAWN = 0x338, PC_CAMERA = 0x348, PC_POINTER = 0x544, CAM_CACHE = 0x22B0; // +0x10 the POV: Location, Rotation (doubles), FOV +0x30
   int MM_CAMERA = 0x40, CAP_FOV = 0x35C, CAP_TARGET = 0x368, RT_X = 0x1E0;
   static string F(double v) { return Math.Round(v, 2).ToString(System.Globalization.CultureInfo.InvariantCulture); }
   static string F4(double v) { return Math.Round(v, 5).ToString(System.Globalization.CultureInfo.InvariantCulture); }
@@ -306,7 +306,7 @@ public class LiveReader {
     var sb = new StringBuilder("{\"t\":\"nav\",\"me\":[");
     sb.Append(F(me[0])).Append(',').Append(F(me[1])).Append(',').Append(F(me[2])).Append("],\"cam\":[");
     for (int i = 0; i < 6; i++) sb.Append(F(pov[i])).Append(',');
-    sb.Append(F(fov)).Append(']');
+    sb.Append(F(fov)).Append("],\"menu\":").Append(m.B(pc + PC_POINTER) & 1); // the mouse pointer is shown: a menu
     long cap = Ptr(minimap) ? m.Q(minimap + MM_CAMERA) : 0;
     if (Ptr(cap)) {
       var q = Ds(cap + C_QUAT, 4); var t = Ds(cap + C_POS, 3); var fb = m.Read(cap + CAP_FOV, 4); long rt = m.Q(cap + CAP_TARGET);
@@ -449,7 +449,7 @@ public class LiveReader {
     long lp = m.Q(m.Q(gameInstance + GI_PLAYERS)), pc = Ptr(lp) ? m.Q(lp + LP_PC) : 0; return Ptr(pc) ? m.Q(pc + PC_PAWN) : 0;
   }
   /** The characters near you that aren't players, from the game's own list (CharacterManager.Characters): class and what it's
-      built on (c), faction (f), health 0..1 (hp), after you (on), weak spots not broken yet, by the game's name for them (w). */
+      built on (c), faction (f), health 0..1 (hp), after you (on), weak spots not broken yet, by the game's name for them (w). null when the game closed meanwhile. */
   public string Monsters() {
     var sb = new StringBuilder("{\"t\":\"mon\",\"list\":["); bool first = true; int near = 0; long me = Me(), mgr = Ptr(me) ? m.Q(me + CH_MANAGER) : 0;
     monFrom = "you"; if (!Ptr(mgr) || !Chain(m.Q(mgr + 0x10)).Contains("CharacterManager")) { mgr = manager; monFrom = "objects"; } // you don't have it: the one found among the objects
@@ -476,6 +476,7 @@ public class LiveReader {
         sb.Append("]}");
       }
     }
+    if (Ptr(mgr) && m.Q(mgr + 0x10) == 0) return null; // gone while we read it (the game closing): some of them would look like all
     if (near > monMax) monMax = near;
     return sb.Append("]}").ToString();
   }

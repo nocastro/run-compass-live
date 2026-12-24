@@ -32,8 +32,8 @@ const poi = { zone: 1, acts: [{ c: "Chest", open: false, p: [1, 1, 1] }, { c: "C
 m = run(1, {}, { poi }); assert.deepEqual(m.nav.at, [500, 0, 0]); assert.equal(m.chests, 1);
 assert.equal(run(1, {}, { poi: { ...poi, zone: 7 } }).nav.at, null); // marks of the area you just left
 // the Labyrinth: what's behind you is known by a checkpoint or by what you carry
-assert.equal(run(9).steps[0].id, "r:103:0"); assert.equal(run(9, { carry: ["Quest_Item_MasterPortalKey_C"] }).steps[0].id, "r:103:3"); assert.equal(run(9, { carry: ["X_BiomePortalKey_C"] }).steps[0].id, "s:101");
-assert.equal(run(9, { carry: ["X_BiomePortalKey_C"], story: 1 }).steps[0].text, "Go to N'Erud");
+assert.equal(run(9).steps[0].id, "r:103:0"); assert.equal(run(9, { carry: ["Quest_Item_MasterPortalKey_C"] }).steps[0].id, "r:103:3"); assert.equal(run(9, { carry: ["Quest_Item_LabyrinthZoneDoorKey_C"] }).steps[0].id, "s:101");
+assert.equal(run(9, { carry: ["Quest_Item_LabyrinthZoneDoorKey_C"], story: 1 }).steps[0].text, "Go to N'Erud");
 // a finished story sends you on, with what's left after it
 assert.deepEqual(ids(run(1, { story: 1, king: 1 })), ["s:103", "d:119", "d:130"]);
 // what's in the area, by the game's own names, until it's picked up
@@ -41,6 +41,22 @@ assert.deepEqual(run(1).finds.map((f) => f.name), ["Stone Of Balance".replace("O
 assert.equal(run(1, {}, { L: W.words("pt", pt) }).finds[0].name, "Pedra do Equilíbrio"); assert.deepEqual(run(1, { taken: 1 }).finds.map((f) => f.kind), ["book"]);
 assert.equal(run("town").status, "town"); assert.equal(run(77).status, "loading"); assert.equal(G.model({ live: null, L: en, status: "closed" }).status, "closed");
 for (const h of [1, 2, 3, 4, 5, 9, 10]) { const s = ids(run(h)); assert(s.length); assert.equal(new Set(s).size, s.length); }
+
+// a dungeon with a door on the far side: once done you go on through it, never back and forth; its far door is locked until then
+const twoDoors = (here, done, been) => ({ here, been, meta: {}, zones: [zone(1, 101, "One", "One", [link("inA", "Dun"), link("toBoss", "Keep"), link("farB", "Dun2")]), zone(2, 101, "Two", "Two", [link("backA", "Dun"), link("inB", "Dun2")]),
+  zone(3, 167, "Dun", "Dun", [link("167_Zone_Child", "One"), link("Two_Parent", "Two")]), zone(4, 181, "Dun2", "Dun2", [link("181_Zone_Child", "Two"), link("Miniboss2", "One")]), zone(5, 168, "Keep", "Keep", [link("168_Zone_Child", "One")])],
+  events: [ev("Quest_Story_TheCore", 101), ev("Quest_Miniboss_Hatchery_V2", 167, 1, done.includes(167)), ev("Quest_Miniboss_Harvester", 181, 2, done.includes(181)), ev("Quest_Boss_NerudGuardian", 168, 1)] });
+const at = (here, done, been) => { const live = twoDoors(here, done, been), z = live.zones.find((x) => x.ID === here); const m = G.model({ live, poi: { zone: here, links: z.ZoneLinks.map((l, i) => ({ name: l.NameID, p: [i, 0, 0] })) }, me: [0, 0, 0], L: en }); return [m.steps[0].text, m.nav.at && z.ZoneLinks[m.nav.at[0]].NameID]; };
+assert.deepEqual(at(1, [], [1]), ["Go to Dun", "inA"]); assert.deepEqual(at(3, [167], [1, 3]), ["Go to Two", "Two_Parent"]); assert.deepEqual(at(4, [], [1, 2, 4]), ["Defeat N'Erudian Reaper", null]);
+assert.deepEqual(at(1, [167], [1, 2, 3]), ["Go to Dun2", "inA"]); assert.deepEqual(at(4, [167, 181], [1, 2, 3, 4]), ["Go to Keep", "Miniboss2"]);
+// a world's boss whose quest hangs from no area (Tal'Ratha): its area is the story's first and last; you go out, then back to it
+const tal = (here, done, been) => G.model({ live: { here, been, meta: {}, zones: [zone(1, 101, "Vault", "Vault", [link("ToWorldBoss", "Prison"), link("toRift", "Rift")]), zone(2, 101, "Rift", "Rift", [link("toStart", "Prison"), link("Dun_Parent", "Dun"), link("toVault", "Vault")]),
+  zone(3, 167, "Dun", "Dun", [link("167_Zone_Child", "Rift")]), zone(5, 168, "Prison", "Prison", [link("toOverworld", "Rift"), link("Boss_ToOverworld", "Vault")])],
+  events: [ev("Quest_Story_TalRatha", 101), ev("Quest_Miniboss_Hatchery_V2_OneShot", 167, 2, done), ev("Quest_Boss_TalRatha", 168)] }, L: en }).steps[0];
+assert.equal(tal(5, false, [5]).text, "Go to Rift"); assert.equal(tal(2, false, [2, 5]).text, "Go to Dun"); assert.equal(tal(3, false, [2, 3, 5]).text, "Defeat Primogenitor"); assert.equal(tal(2, true, [2, 3, 5]).text, "Go to Vault");
+const last = tal(1, true, [1, 2, 3, 5]); assert.equal(last.text, "Go to Prison"); assert(last.sub.includes("it takes Soul Spark Cylinder")); assert.equal(tal(5, true, [1, 2, 3, 5]).text, "Defeat Tal Ratha");
+// side rooms say what they give
+const P = require("../src/places.json"); for (const [k, x] of Object.entries(P)) assert(/^(Quest_Injectable|(Quest_)?OverworldPOI)_/.test(k) && x.items.length && x.how.length === 2 && x.how.every(Boolean), k);
 
 // every word the pages and the guide say has its Portuguese, with the same places to fill in
 const fs = require("fs"), path = require("path"), all = ["src/guide.js", "ui/panel.js", "ui/marks.js", "ui/map.js", "ui/home.js"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8")).join("\n");

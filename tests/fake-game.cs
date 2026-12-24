@@ -91,6 +91,7 @@ static class Fake {
     Action<int, int> show = (cnt, bl) => { for (int i = 0; i < bl; i++) Q(pool + 8 * i, blocks[i]); I(guo + 0x20, objs.Count); I(guo + 0x24, cnt); I(guo + 0x28, n); I(guo + 0x2C, (cnt + 0xFFFF) >> 16); Q(guo + 0x10, chunks); };
     show(first, firstBlocks); Console.WriteLine("ready objects " + objs.Count + " names " + ids.Count + " blocks " + blocks.Count + " guo " + guo.ToString("X")); Console.Out.Flush();
     if (late > 0) { Thread.Sleep(late * 1000); show(objs.Count, blocks.Count); }
-    Thread.Sleep(Timeout.Infinite);
+    long pointer = pc + P("PlayerController.bShowMouseCursor"); // a menu opens and closes; the byte's other bits are other settings, always on here
+    for (int i = 0; ; i++) { B(pointer, i % 2 == 0 ? 0xFE : 0xFF); Thread.Sleep(3000); }
   }
 }

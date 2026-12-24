@@ -11,14 +11,14 @@
     "Cubo esmagador: aprenda onde os cubos caem e fique embaixo de uma face que você já quebrou"
    ],
    [
-    "Hologram: run as far as you can, it covers a wide area",
-    "Holograma: corra para o mais longe possível, ele cobre uma área grande"
+    "Deletion zone: it moves forward slowly; step out of it, but watch the other cubes",
+    "Zona de exclusão: avança devagar; saia dela, mas de olho nos outros cubos"
    ]
   ],
   "tips": [
    [
-    "Fight from the safe spots by the door: the cubes land in the same places there",
-    "Lute dos pontos seguros perto da porta: ali os cubos caem sempre no mesmo lugar"
+    "Each cube keeps to its own path, except the one by the entrance, which shifts slowly: don't trust the door",
+    "Cada cubo segue sempre o mesmo caminho, menos o da entrada, que vai mudando aos poucos: não confie na porta"
    ],
    [
     "Being crushed kills you at once on any difficulty",
@@ -55,15 +55,15 @@
     "Fase 1: atire no coração enquanto as aranhas vêm"
    ],
    [
-    "Solo, her phase 2 grab kills at once: dodge it before anything else",
-    "Sozinho, o agarrão da fase 2 mata na hora: esquive dele antes de tudo"
+    "Her phase 2 wall grab can kill at once: avoid it before anything else",
+    "O agarrão da parede na fase 2 pode matar na hora: evite-o antes de tudo"
    ]
   ]
  },
  "True_King": {
   "phases": [
-   "Around 70% health he calls the Dran Horde and can't be hurt; every Dran that lives gives him a charge for special attacks",
-   "Por volta de 70% de vida ele chama a Horda Dran e fica invulnerável; cada Dran vivo dá a ele uma carga para ataques especiais"
+   "Under 80% health, once staggered, he calls the Dran Horde and can't be hurt; Dran left alive heal him and give him more charges for special attacks",
+   "Abaixo de 80% de vida, depois de atordoado uma vez, ele chama a Horda Dran e fica invulnerável; os Dran que sobram curam o rei e dão mais cargas para ataques especiais"
   ],
   "attacks": [
    [
@@ -71,8 +71,8 @@
     "Martelada: mantenha distância"
    ],
    [
-    "Fae beam: start dodging when the red beam starts and keep dodging until it ends",
-    "Raio Fae: comece a esquivar quando o raio vermelho começar e continue até acabar"
+    "Blood stream: strafe to the side",
+    "Jato de sangue: ande de lado"
    ],
    [
     "Shockwave stomp: dodge through it, or roll as the foot lands",
@@ -80,7 +80,7 @@
    ],
    [
     "Vortex slam: move away early and keep stamina so the pull can't trap you",
-    "Martelada de vórtice: afaste-se cedo e guarde estamina para a puxada não te prender"
+    "Martelada de vórtice: afaste-se cedo e guarde estamina para a puxada não prender você"
    ]
   ],
   "tips": [
@@ -96,8 +96,8 @@
  },
  "Fae_King": {
   "phases": [
-   "Half health: faster, energy-ball turrets. Last quarter: rain of swords, teleports behind you",
-   "Metade da vida: mais rápido, torretas de bolas de energia. Último quarto: chuva de espadas, teleporte pelas suas costas"
+   "At 65% the statues' swords fall on the arena: run to the entrance. At 25% he only shows up between teleports, with portals raining from above",
+   "Aos 65%, as espadas das estátuas caem na arena: corra para a entrada. Aos 25%, ele só aparece entre teleportes, com portais chovendo de cima"
   ],
   "attacks": [
    [
@@ -119,16 +119,191 @@
   ],
   "tips": [
    [
-    "Destroy the energy balls he calls: they act as turrets",
-    "Destrua as bolas de energia que ele invoca: funcionam como torretas"
+    "Destroy the Javelin Portals he calls, or wait: each shot costs them a third of their life",
+    "Destrua os Portais de Dardos que ele invoca, ou espere: cada tiro gasta um terço da vida deles"
    ],
    [
     "Last phase: keep moving, he teleports behind you",
-    "Última fase: não pare de se mexer, ele teleporta pelas suas costas"
+    "Última fase: não pare de se mexer, ele aparece atrás de você"
    ]
   ]
  },
  "Guardian": {
+  "phases": [
+   "Phase 1 drains its own health. At 55% it seems to die and comes back: vortexes pull you in; from 20%, beams sweep around the core",
+   "Na fase 1 ele perde vida sozinho. Aos 55% parece morrer e volta: vórtices puxam você; a partir dos 20%, raios varrem ao redor do núcleo"
+  ],
+  "attacks": [],
+  "tips": [
+   [
+    "An automatic weapon for the flying orbs; damage to its summoned hands also hurts it",
+    "Arma automática para os orbes voadores; o dano nas mãos invocadas também fere o guardião"
+   ]
+  ]
+ },
+ "Tal_Ratha": {
+  "phases": [
+   "Letting him eat you starts another fight: Tal Ratha (Metaphysical)",
+   "Deixar ele engolir você começa outra luta: Tal Ratha (Metafísica)"
+  ],
+  "attacks": [
+   [
+    "Charge: dodge to the side",
+    "Investida: esquive para o lado"
+   ],
+   [
+    "Suck: shoot the mouth to stagger him, or roll at the last moment",
+    "Sucção: atire na boca para atordoá-lo, ou role no último segundo"
+   ],
+   [
+    "Leaping slam: the shockwave covers the whole arena, dodge it",
+    "Salto com pancada: a onda cobre a arena toda, esquive dela"
+   ],
+   [
+    "Canister throw: dodge to the side; it can spawn a zombie",
+    "Arremesso de cilindro: esquive para o lado; pode surgir um zumbi"
+   ]
+  ],
+  "tips": [
+   [
+    "Throw a Poisoned Ambit Ember Capsule into his open mouth: about 5 s of stagger, and no more magic orbs",
+    "Jogue uma Cápsula de Brasa do Âmbito Envenenada na boca aberta: uns 5 s atordoado, e acabam os orbes mágicos"
+   ],
+   [
+    "Shoot the magic orbs: one shot each",
+    "Atire nos orbes mágicos: um tiro cada"
+   ]
+  ]
+ },
+ "Alepsis_Taura": {
+  "phases": [
+   "At 70% it shatters and comes back with tentacles; in the last 20%, a wall of energy crosses the arena with homing shots",
+   "Aos 70% ele se despedaça e volta com tentáculos; nos últimos 20%, uma parede de energia cruza a arena com tiros teleguiados"
+  ],
+  "attacks": [
+   [
+    "Smashing stones: dodge the black shockwave as it comes",
+    "Pedras esmagadoras: esquive da onda preta quando ela chegar"
+   ],
+   [
+    "Shattered mirrors: get out of the line of the giant mirror images",
+    "Espelhos estilhaçados: saia da linha das imagens gigantes"
+   ],
+   [
+    "Vortex: it pulls you in, then blows up; move away after the pillars or the slabs",
+    "Vórtice: puxa você e explode; afaste-se depois dos pilares ou das placas"
+   ],
+   [
+    "Cutting frisbee: dodge twice, it comes at you very fast",
+    "Frisbee cortante: esquive duas vezes, vem muito rápido"
+   ]
+  ],
+  "tips": [
+   [
+    "Hit and run: its tentacles hit hard up close",
+    "Bata e corra: de perto os tentáculos machucam muito"
+   ],
+   [
+    "Destroying its two manifestations first (Agronomy Sector, Withered Necropolis) makes it easier, but changes the reward for good",
+    "Destruir antes as duas manifestações (Setor de Agronomia, Necrópole Definhada) facilita a luta, mas muda a recompensa de vez"
+   ]
+  ]
+ },
+ "Root_WorldBoss": {
+  "phases": [
+   "Two health bars. In the second, from 85%, it throws you back and forth between two arenas; after it, shadows swarm you but you can't lose",
+   "Duas barras de vida. Na segunda, a partir dos 85%, ele joga você de uma arena para a outra; depois dela, sombras cercam você, mas não dá para perder"
+  ],
+  "attacks": [
+   [
+    "Impalement: keep away from the sword and dodge forward through the energy wave",
+    "Empalamento: longe da espada, e esquive para a frente atravessando a onda de energia"
+   ],
+   [
+    "Root trap: roots you and adds Data Corruption; mash the button to break free",
+    "Armadilha de raízes: prende você e aplica Corrupção de Dados; aperte o botão repetidamente para soltar"
+   ],
+   [
+    "Conjured balls: shoot them at once, they hit very hard",
+    "Bolas conjuradas: atire nelas na hora, dão muito dano"
+   ],
+   [
+    "Sword slam: dodge to the side; the recovery gives time for a headshot",
+    "Espadada: esquive para o lado; a recuperação dá tempo de um tiro na cabeça"
+   ]
+  ],
+  "tips": [
+   [
+    "Enigma is good against the homing balls",
+    "Enigma é boa contra as bolas teleguiadas"
+   ]
+  ]
+ },
+ "Pan_Root_Wolf": {
+  "phases": [
+   "At 80% he shakes off hollows. At 60% he eats the Doe, if she's still there, and gains a charge and a vortex. After 35%, a howl you can only outrun",
+   "Aos 80% solta desalmados. Aos 60% come a Corça, se ela ainda estiver lá, e ganha uma investida e um vórtice. Depois dos 35%, um uivo que só correndo dá para evitar"
+  ],
+  "attacks": [
+   [
+    "Root wave: a wide line ahead; sidestep, or dodge diagonally forward when close",
+    "Onda de raízes: uma linha larga à frente; desvie de lado, ou na diagonal para a frente se estiver perto"
+   ],
+   [
+    "Root Tumblers: adds from his back; kill them fast",
+    "Bulbos nas costas dele: caem e viram Desalmados da Raiz; mate rápido"
+   ],
+   [
+    "Charge: rolls through the scenery; roll to the side",
+    "Investida: atravessa o cenário; role para o lado"
+   ],
+   [
+    "Vortex: he runs in circles and pulls you in; get away early",
+    "Vórtice: ele corre em círculos e puxa você; afaste-se cedo"
+   ]
+  ],
+  "tips": [
+   [
+    "Keep your distance: most of his attacks are short range",
+    "Mantenha distância: quase todos os ataques são de perto"
+   ],
+   [
+    "Shoot his back after every dodge, back off before the charge or the wave",
+    "Atire nas costas depois de cada esquiva e recue antes da investida ou da onda"
+   ]
+  ]
+ },
+ "Pan_Lydusa": {
+  "phases": [
+   "At low health the walls of the arena close in: finish her with your strongest attacks",
+   "Com pouca vida, as paredes da arena fecham: termine com seus ataques mais fortes"
+  ],
+  "attacks": [
+   [
+    "Head stomp: she hardens and stomps three times; dodge to the sides, mind the gaps",
+    "Pisão com a cabeça: ela endurece e pisa três vezes; esquive para os lados, cuidado com os buracos"
+   ],
+   [
+    "Wall rush: move to a gap in the walls, or shoot her face to break the one she is in",
+    "Investida de parede: vá para um vão entre as paredes, ou atire no rosto dela para quebrar a parede em que ela está"
+   ],
+   [
+    "Orbs and crystals: orbs shoot from afar, yellow crystals blow up when spears hit them",
+    "Orbes e cristais: orbes atiram de longe, cristais amarelos explodem quando as lanças acertam"
+   ]
+  ],
+  "tips": [
+   [
+    "A burst weapon (bow, rifle) on the glowing spots, while you keep moving",
+    "Arma de rajada (arco, rifle) nos pontos brilhantes, sem parar de se mexer"
+   ],
+   [
+    "Destroy the yellow orbs first; the edge of the arena is a pit",
+    "Destrua os orbes amarelos primeiro; a borda da arena é um abismo"
+   ]
+  ]
+ },
+ "Guardian_Phantom": {
   "phases": [
    "The arena goes dark at times, and a big hand rises from the ground",
    "A arena escurece às vezes, e uma mão gigante sobe do chão"
@@ -157,118 +332,20 @@
     "O orbe abre quando ele ataca e quando segura o orbe em você: aí, arma pesada"
    ],
    [
-    "An automatic weapon for the flying orbs; its turret hands hurt it much less than the orb",
-    "Arma automática para os orbes voadores; as mãos-torreta tiram bem menos vida que o orbe"
+    "An automatic weapon for the flying orbs; damage to its summoned hands also hurts it",
+    "Arma automática para os orbes voadores; o dano nas mãos invocadas também fere o guardião"
    ]
   ]
  },
- "Tal_Ratha": {
+ "Pan_Root_ManyFaces_Motherbrain": {
   "phases": [
-   "Letting him eat you starts another fight: Tal Ratha (Metaphysical)",
-   "Deixar ele te engolir começa outra luta: Tal Ratha (Metafísico)"
+   "From 50% it fires beams that cover a whole platform. If the guardian dies, it spends about 40% of its health to revive it, with its underside exposed",
+   "A partir dos 50%, solta raios que cobrem uma plataforma inteira. Se o guardião morre, gasta uns 40% da vida para revivê-lo, com a barriga exposta"
   ],
   "attacks": [
    [
-    "Charge: dodge to the side",
-    "Investida: esquive para o lado"
-   ],
-   [
-    "Suck: shoot the mouth to stagger him, or roll at the last moment",
-    "Sucção: atire na boca para atordoá-lo, ou role no último segundo"
-   ],
-   [
-    "Body slam: get farther away",
-    "Pancada com o corpo: afaste-se"
-   ],
-   [
-    "Canister throw: dodge to the side; it can spawn a zombie",
-    "Arremesso de cilindro: esquive para o lado; pode surgir um zumbi"
-   ]
-  ],
-  "tips": [
-   [
-    "Throw a Poisoned Ambit Ember Capsule into his open mouth: about 5 s of stagger, and no more magic orbs",
-    "Jogue uma Cápsula de Brasa Ambit Envenenada na boca aberta: uns 5 s atordoado, e acabam os orbes mágicos"
-   ],
-   [
-    "Shoot the magic orbs: one shot each",
-    "Atire nos orbes mágicos: um tiro cada"
-   ]
-  ]
- },
- "Alepsis_Taura": {
-  "phases": [
-   "At 75% it turns into a black hole with tentacles; in the last phase wisps fire energy balls",
-   "Aos 75% vira um buraco negro com tentáculos; na última fase surgem fogos-fátuos que atiram bolas de energia"
-  ],
-  "attacks": [
-   [
-    "Smashing stones: dodge the black shockwave as it comes",
-    "Pedras esmagadoras: esquive da onda preta quando ela chegar"
-   ],
-   [
-    "Shattered mirrors: get out of the line of the giant mirror images",
-    "Espelhos estilhaçados: saia da linha das imagens gigantes"
-   ],
-   [
-    "Inner implosion: stay away from it, it mostly follows the mirrors",
-    "Implosão interna: fique longe dele, costuma vir depois dos espelhos"
-   ],
-   [
-    "Cutting frisbee: dodge twice, it comes at you very fast",
-    "Frisbee cortante: esquive duas vezes, vem muito rápido"
-   ]
-  ],
-  "tips": [
-   [
-    "Hit and run: its tentacles hit hard up close",
-    "Bata e corra: de perto os tentáculos machucam muito"
-   ],
-   [
-    "Getting the two resonance prisms in its realm makes it easier",
-    "Pegar os dois prismas de ressonância no reino dele deixa a luta mais fácil"
-   ]
-  ]
- },
- "Root_WorldBoss": {
-  "phases": [
-   "Three phases: at 80% the arena can turn red; after the second bar, a cutscene and a phase with minions",
-   "Três fases: aos 80% a arena pode ficar vermelha; depois da segunda barra, uma cena e uma fase com lacaios"
-  ],
-  "attacks": [
-   [
-    "Impalement: keep away from the sword and dodge forward through the energy wave",
-    "Empalamento: longe da espada, e esquive para a frente atravessando a onda de energia"
-   ],
-   [
-    "Root trap: roots you and adds Data Corruption; mash the button to break free",
-    "Armadilha de raízes: te prende e aplica Corrupção de Dados; aperte o botão repetidamente para soltar"
-   ],
-   [
-    "Conjured balls: shoot them at once, they hit very hard",
-    "Bolas conjuradas: atire nelas na hora, dão muito dano"
-   ],
-   [
-    "Sword slam: dodge to the side; the recovery gives time for a headshot",
-    "Espadada: esquive para o lado; a recuperação dá tempo de um tiro na cabeça"
-   ]
-  ],
-  "tips": [
-   [
-    "Enigma is good against the homing balls",
-    "Enigma é boa contra as bolas teleguiadas"
-   ]
-  ]
- },
- "Pan_Root_ManyFaces": {
-  "phases": [
-   "After losing enough health it fires beams that cover a whole platform; the core is open then",
-   "Depois de perder bastante vida, solta raios que cobrem uma plataforma inteira; o núcleo fica exposto"
-  ],
-  "attacks": [
-   [
-    "Giant beam: the platform turns red, jump to another one before it hits",
-    "Raio gigante: a plataforma fica vermelha, pule para outra antes de acertar"
+    "Giant beam: the Corruptor glows red, about 4 s to jump to another platform",
+    "Raio gigante: o Corruptor brilha em vermelho, uns 4 s para pular para outra plataforma"
    ],
    [
     "Flying arms: shoot them once to stagger, then ignore them",
@@ -289,72 +366,8 @@
     "Três plataformas no ar: cair entre elas mata"
    ],
    [
-    "The health bar is the Corruptor's: the guardian is a distraction; a shot on its head stops its attacks",
-    "A barra de vida é do Corruptor: o guardião é distração; um tiro na cabeça dele interrompe os ataques"
-   ]
-  ]
- },
- "Pan_Root_Wolf": {
-  "phases": [
-   "After eating the Doe, or halfway, he gets a wave, a charge and a howl that pulls you in",
-   "Depois de comer a Corça, ou na metade da luta, ganha uma onda, uma investida e um uivo que te puxa"
-  ],
-  "attacks": [
-   [
-    "Root wave: a wide line ahead; sidestep, or dodge diagonally forward when close",
-    "Onda de raízes: uma linha larga à frente; desvie de lado, ou na diagonal para a frente se estiver perto"
-   ],
-   [
-    "Root Tumblers: adds from his back; kill them fast",
-    "Rolantes de Raiz: lacaios das costas dele; mate rápido"
-   ],
-   [
-    "Charge: rolls through the scenery; roll to the side",
-    "Investida: atravessa o cenário; role para o lado"
-   ],
-   [
-    "Ravagenado: the howl pulls you into a circle; stay far and shoot when safe",
-    "Ravagenado: o uivo te puxa para um círculo; fique longe e atire quando der"
-   ]
-  ],
-  "tips": [
-   [
-    "Keep your distance: most of his attacks are short range",
-    "Mantenha distância: quase todos os ataques são de perto"
-   ],
-   [
-    "Shoot his back after every dodge, back off before the charge or the wave",
-    "Atire nas costas depois de cada esquiva e recue antes da investida ou da onda"
-   ]
-  ]
- },
- "Pan_Lydusa": {
-  "phases": [
-   "At low health the walls of the arena close in: finish her with your strongest attacks",
-   "Com pouca vida, as paredes da arena fecham: termine com seus ataques mais fortes"
-  ],
-  "attacks": [
-   [
-    "Head stomp: she hardens and stomps three times; dodge to the sides, mind the gaps",
-    "Pisão com a cabeça: ela endurece e pisa três vezes; esquive para os lados, cuidado com os buracos"
-   ],
-   [
-    "Wall rush: she turns into a rushing wall; shoot her head to break it",
-    "Investida de parede: vira uma parede que avança; atire na cabeça para quebrar"
-   ],
-   [
-    "Orbs and crystals: orbs shoot from afar, yellow crystals blow up when spears hit them",
-    "Orbes e cristais: orbes atiram de longe, cristais amarelos explodem quando as lanças acertam"
-   ]
-  ],
-  "tips": [
-   [
-    "A burst weapon (bow, rifle) on the glowing spots, while you keep moving",
-    "Arma de rajada (arco, rifle) nos pontos brilhantes, sem parar de se mexer"
-   ],
-   [
-    "Destroy the yellow orbs first; the edge of the arena is a pit",
-    "Destrua os orbes amarelos primeiro; a borda da arena é um abismo"
+    "The health bar is the Corruptor's. Kill the guardian to open its underside, or ignore it: that choice changes the reward",
+    "A barra de vida é do Corruptor. Mate o guardião para expor a barriga dele, ou ignore: essa escolha muda a recompensa"
    ]
   ]
  }

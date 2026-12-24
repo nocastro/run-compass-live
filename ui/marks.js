@@ -91,7 +91,17 @@ let wayFor = "", wayAt = 0, way = null;
 function wayTo(p) {
   const k = p.map(Math.round).join(","), now = performance.now();
   if (k !== wayFor || now - wayAt > 500) { wayFor = k; wayAt = now; way = bestWay(p); }
-  return way;
+  return way && fromHere(way);
+}
+/** The way from where you are this very moment: it starts at the nearest point of its first stretch, so the distance runs down
+    with every step instead of jumping each time the way is worked out again. */
+function fromHere(w) {
+  let best = 1, bd = Infinity, walked = 0;
+  for (let i = 1; i < w.length && walked < 1500; i++) {
+    const a = w[i - 1], ab = sub(w[i], a), len2 = dot(ab, ab) || 1, t = Math.max(0, Math.min(1, dot(sub(nav.me, a), ab) / len2)), d = Math.hypot(...sub(nav.me, a.map((v, j) => v + ab[j] * t)));
+    if (d < bd - 1) { bd = d; best = i; } walked += Math.sqrt(len2);
+  }
+  const out = [nav.me, ...w.slice(best)]; out.unsure = w.unsure; return out;
 }
 const wayLength = (w) => w.slice(1).reduce((a, q, i) => a + Math.hypot(...sub(q, w[i])), 0);
 /** The point on the way `ahead` units from you: where to head for now. */
@@ -162,7 +172,7 @@ function drawMinimapWay(w, s, mb) {
 
 // ---------------------------------------------------------------- the arrow
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const arrow = { id: "", yaw: 0, vel: 0, at: 0, dist: 0, speed: 0, eta: "", etaAt: 0, near: 0, there: false, x: 0, y: 0 };
+const arrow = { id: "", yaw: 0, vel: 0, at: 0, dist: 0, speed: 0, eta: "", etaAt: 0, near: 0, there: false, x: 0, y: 0, from: 0, fromAt: 0 };
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Where the arrow is: where you put it, or near the top, in the middle. */
 function arrowSpot(W, H) { const p = mode.prefs || {}; return drag || [(p.arrowX ?? 0.5) * W, (p.arrowY ?? 0.13) * H]; }
@@ -171,13 +181,13 @@ function etaText(meters, speed) { if (speed < 0.8) return ""; const t = meters /
 function drawArrow(aim, dist, unsure, label, W, H, s, now) {
   const A = arrow, id = model.nav.id, dt = Math.min(0.1, (now - A.at) / 1000), [x, y] = arrowSpot(W, H); A.x = x; A.y = y;
   const world = Math.atan2(aim[1] - nav.me[1], aim[0] - nav.me[0]);
-  if (A.id !== id || now - A.at > 1000) Object.assign(A, { id, yaw: world, vel: 0, dist, speed: 0, eta: "", etaAt: now, near: 0, there: false });
+  if (A.id !== id || now - A.at > 1000) Object.assign(A, { id, yaw: world, vel: 0, from: dist, fromAt: now, speed: 0, eta: "", etaAt: now, near: 0, there: false });
   else {
     // turned by a spring that never overshoots; the camera's own turning isn't smoothed, so it doesn't lag behind the mouse
     const f = 9, off = turn(world - A.yaw); if (reduced) A.yaw = world; else { A.vel += (f * f * off - 2 * f * A.vel) * dt; A.yaw = turn(A.yaw + A.vel * dt); }
-    if (dt > 0) { const v = (A.dist - dist) / 100 / dt; if (Math.abs(v) < 25) A.speed += (v - A.speed) * Math.min(1, dt / 2); A.dist = dist; }
+    if (now - A.fromAt > 500) { const v = (A.from - dist) / 100 / ((now - A.fromAt) / 1000); if (Math.abs(v) < 15) A.speed += (v - A.speed) * 0.3; A.from = dist; A.fromAt = now; } // faster than anyone runs: the way changed
   }
-  A.at = now;
+  A.at = now; A.dist = dist;
   const m = dist / 100; A.there = A.there ? m < 6 : m < 3.5; // a little farther to leave than to arrive: it doesn't flicker
   A.near += ((A.there ? 1 : 0) - A.near) * Math.min(1, dt * 10);
   if (now - A.etaAt > 1500) { A.etaAt = now; A.eta = etaText(m, A.speed); }

@@ -32,7 +32,7 @@ header span { margin-left: auto; white-space: nowrap; }
 .then b { font-weight: 600; color: var(--ink); }
 .row { border-top: 1px solid var(--line); padding: 0.6em 1em; }
 .finds { display: flex; flex-wrap: wrap; gap: 0.25em 1em; color: var(--dim); }
-.finds span { display: inline-flex; align-items: center; gap: 0.35em; }
+.finds > span { display: inline-flex; align-items: center; gap: 0.35em; }
 .finds .ring, .finds .amulet, .finds .simulacrum { color: var(--ink); }
 .boss p + p, .boss ul { margin-top: 0.3em; }
 .boss h2, .opts h2 { font-size: 1em; font-weight: 650; }
@@ -75,3 +75,4 @@ ol button { width: 100%; text-align: left; display: flex; gap: 0.6em; background
 .home dd { color: var(--dim); }
 .home .notes { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 12px; }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+.finds small { display: block; font-size: 0.85em; color: var(--dim); }

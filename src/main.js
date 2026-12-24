@@ -35,10 +35,15 @@ const live = watched(LIVE), texts = watched(TEXTS), enemies = watched(path.join(
 let home = null, hud = null, reader = null, running = false, readerFailed = false, startedAt = 0;
 const last = { nav: "", poi: null, navAt: 0 };
 
+// ---- the game's own menus: nothing is drawn over them. They show the mouse pointer; that only counts once it was seen hidden
+// while playing, so a pointer that's always there can't keep the guide away
+let pointerHid = false;
+function inMenu(shown) { if (!shown) pointerHid = true; if (hud) hud.menu(shown && pointerHid); }
+
 // ---- the reader
 function startReader() {
   if (reader || readerFailed) return;
-  startedAt = Date.now();
+  startedAt = Date.now(); pointerHid = false;
   reader = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(ROOT, "reader", "live-reader.ps1"), "-Out", LIVE], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
   let rest = "";
   reader.stdout.setEncoding("utf8");
@@ -47,9 +52,10 @@ function startReader() {
     for (const l of lines) {
       if (l[0] !== "{") continue;
       if (hud) hud.line(l);
-      if (l.startsWith('{"t":"nav"')) { last.nav = l; last.navAt = Date.now(); } else if (l.startsWith('{"t":"poi"')) try { last.poi = JSON.parse(l); } catch { /* half a line */ }
+      if (l.startsWith('{"t":"nav"')) { last.nav = l; last.navAt = Date.now(); inMenu(l.includes('"menu":1')); } else if (l.startsWith('{"t":"poi"')) try { last.poi = JSON.parse(l); } catch { /* half a line */ }
     }
   });
+  reader.on("close", () => { if (hud) hud.menu(false); }); // after its last line: closed from a menu, the guide would stay away
   reader.on("error", () => { reader = null; readerFailed = true; });
   reader.on("exit", (code) => { reader = null; if (code) readerFailed = true; }); // it gave up: its log says why. Tried again with the next start of the game
 }
@@ -61,18 +67,22 @@ function lookForGame() {
 }
 
 // ---- once a second: what to do
-let sent = "", skipped = [], pinned = "", world = "";
+const ways = new Map(); // where the ways out of each area are, once seen: the game forgets the far ones
+let sent = "", skipped = [], pinned = "", current = "", world = "";
 const language = () => { const t = texts(); return /^pt/i.test((t && t.culture) || app.getLocale()) ? "pt" : "en"; };
 function tick() {
   const t = texts(), L = words(language(), t && t.texts), on = running && Date.now() - last.navAt < 5000;
   // the world as the reader last wrote it, once it wrote it for this start of the game
   let fresh = false; try { fresh = fs.statSync(LIVE).mtimeMs >= startedAt; } catch { /* none yet */ }
   const w = on && fresh ? live() : null, key = w ? String(((w.meta || {}).props || {}).Seed) : "";
-  if (w && key !== world) { world = key; skipped = []; pinned = ""; } // another world: what you skipped was about the last one
+  if (w && key !== world) { world = key; skipped = []; pinned = ""; ways.clear(); last.poi = null; } // another world: what you skipped was about the last one, and so may its marks still be
   let me = null; try { me = JSON.parse(last.nav).me; } catch { /* none yet */ }
+  const poi = last.poi && { ...last.poi, links: [...(last.poi.links || [])] };
+  if (poi) { for (const l of poi.links) ways.set(`${poi.zone} ${l.name}`, { zone: poi.zone, l }); for (const { zone, l } of ways.values()) if (zone === poi.zone && !poi.links.some((x) => x.name === l.name)) poi.links.push(l); }
   let m;
-  try { m = Guide.model({ live: w, poi: last.poi, me, L, enemies: enemies(), skipped, pinned, status: !running ? "closed" : w ? "game" : "loading" }); }
+  try { m = Guide.model({ live: w, poi, me, L, enemies: enemies(), skipped, pinned, current, status: !running ? "closed" : w ? "game" : "loading" }); }
   catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} guide: ${err.stack}\n`); return; }
+  current = m.nav ? m.nav.id : "";
   const json = JSON.stringify(m);
   if (json !== sent) { sent = json; if (hud) hud.model(m); }
   if (home && !home.isDestroyed()) home.webContents.send("home", { lang: L.lang, state: readerFailed ? "failed" : running ? (w ? "following" : "open") : "waiting", place: m.place, world: m.world, log: LOG, data: fs.existsSync(path.join(ROOT, "data", "map.bin")), keys: hud ? hud.get().prefs.keys : {} });
@@ -110,7 +120,7 @@ else {
 async function tryIt() {
   const bad = [], { panel, marks } = hud.get();
   for (const w of [home, panel, marks]) w.webContents.on("console-message", (e) => { if (e.level === "error") bad.push(e.message); });
-  tick(); await Promise.all([panel, marks].map((w) => new Promise((ok) => (w.webContents.isLoading() ? w.webContents.once("did-finish-load", ok) : ok()))));
+  tick(); await Promise.all([panel, marks].map((w) => new Promise((ok) => (w.webContents.isLoading() ? w.webContents.once("did-stop-loading", ok) : ok()))));
   for (const [w, js] of [[home, "document.body.innerText.length > 40"], [panel, "typeof window.hud"], [marks, "typeof draw"]]) if (!(await w.webContents.executeJavaScript(js))) bad.push(js);
   console.log(bad.length ? "FAIL " + bad.join("; ") : "OK: every window loads"); app.exit(bad.length ? 1 : 0);
 }

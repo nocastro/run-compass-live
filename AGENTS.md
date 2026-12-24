@@ -30,7 +30,7 @@ Lines from the reader (`t`):
 
 | `t` | How often | Content |
 |---|---|---|
-| `nav` | ~30/s | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera) |
+| `nav` | ~30/s | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera), `menu` (1 while the game shows the mouse pointer: the overlay hides) |
 | `mon` | 5/s | `c` class chain, `f` faction, `p` position, `hp` 0–1, `on` targets you, `w` weak spots left |
 | `poi` | 1/s | `icons`, `links` (ways out, checkpoints), `acts` (things, chests), `weak` |
 | `trail` | when it grows | `pts`: x, y, z, index of the previous point |
@@ -39,6 +39,10 @@ Lines from the reader (`t`):
 Centimetres. The minimap's model is the world at 1:100, 10000 units lower. `me` is the middle of the body, 95 cm above the floor.
 
 `data/` is made by `reader/game-data.mjs` from the user's own game. It's game content: never commit it.
+
+Facts about the game come from its own files and from remnant2.wiki.gg, never from memory: `src/places.json` (side rooms and encounters, by quest class), `src/bosses.json` (tactics, by enemy row), `BOSS` in `src/guide.js` and `ui/bestiary.js`. The wiki gives the class in an item's `filepath` and the row in a creature's `key`: join by those, not by a name that looks alike.
+
+What the guide takes from the world: a dungeon is the area whose quest has its ID, and the quest's `ZoneID` is where its entrance is. One with a door on to somewhere else is part of the story. The exceptions, from the wiki, are the constants at the top of `src/guide.js`.
 
 ## Design rules
 
@@ -62,11 +66,14 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 
 - `npm test`: floors, ways, enemy cards, guide, words, settings.
 - `electron.exe . --try`: every window loads.
+- `electron.exe tests\hud.test.js`: the windows follow the game's on every screen, and hide in its menus.
 - With the game and the app closed: `powershell -ExecutionPolicy Bypass -File tests\live-reader.test.ps1 -Dump <UE4SS_ObjectDump.txt>` (about 4 minutes) runs the real reader against a stand-in process laid out from the dump. The dump is game data: never commit it.
 
 ## Not verified in a live game yet
 
 - Everything the overlay draws, over the real game: map, radar, card, arrow, trail; and whether F6, F7 and F8 clash with a key the user bound.
 - What's in an area (`finds`): the names come from the quests; "picked up" relies on the loot's `Destroyed` flag and the quest's state.
-- The boss of a dungeon (`BOSS` in `src/guide.js`) was matched by name.
+- `menu`: that the game shows the pointer in every menu (with a gamepad too) and never while playing.
+- The five storylines and the adventures that weren't in the save used for testing: played only in worlds built from the game's files and the wiki.
+- Some boss tactics that remnant2.wiki.gg doesn't cover come from the Fextralife wiki alone.
 - Adventure mode, and what a co-op guest can see.

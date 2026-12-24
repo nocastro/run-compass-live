@@ -24,10 +24,29 @@ function clean(p) {
   p = p && typeof p === "object" ? p : {};
   for (const k of ["off", "met"]) if (typeof p[k] === "boolean") o[k] = p[k];
   for (const k of ["x", "y", "arrowX", "arrowY"]) if (Number.isFinite(p[k])) o[k] = p[k];
+  if (o.x === null || o.y === null) o.x = o.y = null; // half a place is none
+  if (![o.arrowX, o.arrowY].every((v) => v !== null && v >= 0 && v <= 1)) o.arrowX = o.arrowY = null;
   for (const k in OPTIONS) o[k] = OPTIONS[k].includes(p[k]) ? p[k] : OPTIONS[k][0];
   for (const k in KEYS) if (p.keys && key(p.keys[k])) o.keys[k] = p.keys[k];
   if (new Set(Object.values(o.keys)).size < 3) o.keys = { ...KEYS };
   return o;
+}
+
+/** Says which program is in front, and where the game's window is when it's that: "name" or "name|x|y|width|height", in pixels. */
+const WATCH = `Add-Type -Namespace RC -Name F -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, int[] r); [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, int[] p);'
+$last = ""; [void][RC.F]::SetThreadDpiAwarenessContext([IntPtr](-4)) # real pixels on every screen, whatever its scaling
+while ($true) {
+  $p = 0; $h = [RC.F]::GetForegroundWindow(); [void][RC.F]::GetWindowThreadProcessId($h, [ref]$p)
+  if ($p -ne $was) { $was = $p; $n = (Get-Process -Id $p -ErrorAction SilentlyContinue).ProcessName }
+  $r = New-Object int[] 4; $o = New-Object int[] 2; $s = "$n"
+  if ($n -like "Remnant2*" -and [RC.F]::GetClientRect($h, $r) -and [RC.F]::ClientToScreen($h, $o)) { $s = "$n|$($o[0])|$($o[1])|$($r[2])|$($r[3])" }
+  if ($s -ne $last) { $last = $s; [Console]::Out.WriteLine($s); [Console]::Out.Flush() }
+  Start-Sleep -Milliseconds 300
+}`;
+/** A line of it. at: the window in Electron's own measure; null when it's too small to be the game (minimized, a splash screen). */
+function seen(line) {
+  const [name, x, y, width, height] = line.trim().split("|");
+  return { name, at: +width >= 640 && +height >= 360 ? screen.screenToDipRect(null, { x: +x, y: +y, width: +width, height: +height }) : null };
 }
 
 /** opts: dir (where overlay.json is kept), origin, onDo(what, id), front (false: don't watch which program is in front; tests say it) */
@@ -35,7 +54,7 @@ function createHud(opts) {
   const file = path.join(opts.dir, "overlay.json");
   let prefs; try { prefs = clean(JSON.parse(fs.readFileSync(file, "utf8"))); } catch { prefs = clean(); }
   const save = () => { try { fs.writeFileSync(file, JSON.stringify(prefs)); } catch { /* not important */ } };
-  let panel = null, marks = null, marksReady = false, model = null, mouse = false, front = false, fight = false, capture = false, taken = [];
+  let panel = null, marks = null, marksReady = false, model = null, mouse = false, front = false, menu = false, game = null, fight = false, capture = false, taken = [];
 
   const web = { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false };
   function make(page, title, bounds) {
@@ -49,8 +68,10 @@ function createHud(opts) {
     return w;
   }
   const width = () => Math.round(WIDTH * prefs.size);
+  /** Where the game is on the screen: its window, or the main screen while that isn't known. */
+  const area = () => game || screen.getPrimaryDisplay().bounds;
   /** Top right, under the game's own minimap. */
-  function home() { const wa = screen.getPrimaryDisplay().workArea; return { x: wa.x + wa.width - width() - 16, y: wa.y + Math.round(wa.height * 0.29) }; }
+  function home() { const wa = area(); return { x: wa.x + wa.width - width() - 16, y: wa.y + Math.round(wa.height * 0.29) }; }
   function spot() {
     const on = prefs.x !== null && screen.getAllDisplays().some(({ workArea: a }) => prefs.x >= a.x - 40 && prefs.x < a.x + a.width - 80 && prefs.y >= a.y - 10 && prefs.y < a.y + a.height - 40);
     return on ? { x: prefs.x, y: prefs.y } : home();
@@ -61,7 +82,7 @@ function createHud(opts) {
     send(panel, "overlay-mode", s); if (marksReady) send(marks, "overlay-mode", s);
   }
   function show() {
-    for (const [w, want] of [[marks, !prefs.off && front], [panel, !prefs.off && (mouse || front)]]) {
+    for (const [w, want] of [[marks, !prefs.off && front && (mouse || !menu)], [panel, !prefs.off && (mouse || (front && !menu))]]) {
       if (!w) continue;
       if (want && !w.isVisible()) { w.showInactive(); w.setAlwaysOnTop(true, "screen-saver"); } else if (!want && w.isVisible()) w.hide();
     }
@@ -117,22 +138,20 @@ function createHud(opts) {
   ipcMain.on("overlay-do", (e, what, id) => { if (mine(e, panel) && ["skip", "pin", "restore"].includes(what)) opts.onDo(what, String(id || "")); });
 
   /** Which program is in front? A small PowerShell loop says so whenever it changes (Windows has no event for it in Node). */
-  function setFront(name) {
+  function setFront(name, at) {
+    if (at && JSON.stringify(at) !== JSON.stringify(game)) { game = at; if (marks) marks.setBounds(at); place(); } // the game's window moved, or is another size
     front = /^Remnant2/i.test(name) || (mouse && /^(electron)$/i.test(name)); // or this app itself: the panel in mouse mode
     if (!front && mouse) setMouse(false); // went to another program: the panel lets go of the mouse
     show();
   }
   function watchFront() {
     if (process.platform !== "win32") { front = true; return; }
-    const ps = `Add-Type -Namespace RC -Name F -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);'
-$last = -1
-while ($true) {
-  $p = 0; [void][RC.F]::GetWindowThreadProcessId([RC.F]::GetForegroundWindow(), [ref]$p)
-  if ($p -ne $last) { $last = $p; $n = (Get-Process -Id $p -ErrorAction SilentlyContinue).ProcessName; [Console]::Out.WriteLine("$n"); [Console]::Out.Flush() }
-  Start-Sleep -Milliseconds 300
-}`;
-    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(ps, "utf16le").toString("base64")], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
-    child.stdout.on("data", (d) => setFront(String(d).trim().split(/\r?\n/).pop().trim()));
+    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(WATCH, "utf16le").toString("base64")], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+    let rest = "";
+    child.stdout.on("data", (d) => {
+      const lines = (rest + d).split(/\r?\n/); rest = lines.pop();
+      if (lines.length) { const { name, at } = seen(lines.pop()); setFront(name, at); }
+    });
     child.on("exit", () => { if (!app.isQuitting) setTimeout(watchFront, 3000); });
     app.on("before-quit", () => { app.isQuitting = true; child.kill(); });
   }
@@ -148,6 +167,6 @@ while ($true) {
   if (opts.front !== false) watchFront();
 
   const tell = (m) => { model = m; send(panel, "overlay-model", m); if (marksReady) send(marks, "overlay-model", m); };
-  return { model: tell, line: (l) => { if (marksReady) send(marks, "nav", l); }, close: () => { for (const w of [panel, marks]) if (w) w.close(); }, setFront, setMouse, set, get: () => ({ prefs, mouse, front, fight, taken, panel, marks }) };
+  return { model: tell, menu: (on) => { if (on !== menu) { menu = on; show(); } }, line: (l) => { if (marksReady) send(marks, "nav", l); }, close: () => { for (const w of [panel, marks]) if (w) w.close(); }, setFront, setMouse, set, get: () => ({ prefs, mouse, front, fight, taken, panel, marks }) };
 }
-module.exports = { createHud, clean, OPTIONS, KEYS };
+module.exports = { createHud, clean, seen, WATCH, OPTIONS, KEYS };
