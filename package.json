@@ -11,7 +11,7 @@
     "test": "node tests/nav-mesh.test.js && node tests/guide.test.js"
   },
   "dependencies": {
-    "electron": "45.6.1",
+    "electron": "45.8.2",
     "ooz-wasm": "2.0.0"
   }
 }
