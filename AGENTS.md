@@ -6,10 +6,10 @@ Run Compass Live adds a live memory reader, map, routes and enemy cards to Run C
 
 1. `node --version` must be 20.11 or newer. If Node is missing, ask the user to install the LTS version.
 2. The game must be closed: `tasklist /FI "IMAGENAME eq Remnant2*"`. If it's running, ask the user to close it; don't kill it.
-3. Tell the user that UE4SS will be placed in the game's folder, then run `node install.mjs --with-ue4ss` here. An existing UE4SS is left as it is.
+3. Run `node install.mjs` here. UE4SS isn't needed; if it's already in the game, the RunCompassLive mod is added to it. Only if the reader can't find the game's objects (see below), tell the user that UE4SS goes in the game's folder and run it with `--with-ue4ss`.
    - Game not found: add `--game "<library>\steamapps\common\Remnant2"`.
    - Access denied in the game's folder: the user must run the terminal as administrator.
-4. `node install.mjs --check` must show only `[ok]`.
+4. `node install.mjs --check` must show no `[MISSING]`.
 5. In `app/`: `node tests/nav-mesh.test.js` and `node scripts/validate.js` must pass.
 6. Start with `start.bat`. The user then starts the game in borderless window mode.
 
@@ -28,7 +28,7 @@ It works when, in the game, `Saved Games\Remnant2\RunCompassLive.json` keeps bei
 ## How data flows
 
 ```
-Remnant 2 ─ UE4SS.log (address of GUObjectArray)
+Remnant 2
    │  ReadProcessMemory, read only
 scripts/RemnantMemory.cs ← scripts/live-reader.ps1 (started by desktop/main.js while the game runs)
    │  JSON lines on stdout                    └→ Saved Games\Remnant2\RunCompassLive.json (steps, world)
@@ -59,12 +59,15 @@ Units are centimetres. The minimap's model is the world at 1:100, 10000 units lo
 ## After a game patch
 
 1. Run `node install.mjs` again: it rebuilds the map and enemy data.
-2. If the live part fails, read `Saved Games\Remnant2\RunCompassReader.log`, then `UE4SS.log` (it must have `Found GUObjectArray: 0x…`).
-3. Memory offsets are the constants in `scripts/RemnantMemory.cs`. Get new ones from a UE4SS object dump (`UE4SS_ObjectDump.txt`) by property name.
+2. If the live part fails, read these in `Saved Games\Remnant2`, instead of asking the user to describe it:
+   - `RunCompassReader-check.txt`: objects found, offsets read by name and which moved, area, map pieces, and every enemy class met;
+   - `RunCompassReader.log`: errors;
+   - `RunCompassReader-sample.jsonl`: some of the lines sent, to play back into `markers.html`.
+3. The reader finds the names and the list of objects by their shape in memory (`FindNames`, `FindObjects`; `Found GUObjectArray` in `UE4SS.log` is the fallback), and takes the offsets by property name from the game itself (`BY_NAME`). The numbers in `scripts/RemnantMemory.cs` are the fallback. A renamed property keeps the old number: find the new name in a UE4SS object dump (`UE4SS_ObjectDump.txt`).
 
 ## Changing it
 
-Edit in `app/`, test there, then run `node tools/make-changes.mjs <official v1.6.2 folder> app` and commit. `scripts\check.bat` in `app/` opens every page of the app; run `node tests/nav-mesh.test.js` for the routes.
+Edit in `app/`, test there, then run `node tools/make-changes.mjs <official v1.6.2 folder> app` and commit. `scripts\check.bat` in `app/` opens every page of the app; run `node tests/nav-mesh.test.js` for the routes. After touching the reader, with the game and the app closed: `powershell -ExecutionPolicy Bypass -File tests\live-reader.test.ps1 -Dump <UE4SS_ObjectDump.txt>`. It runs the real reader against a stand-in process laid out from the dump (as today, started at the main menu, offsets moved, fallbacks). The dump is game data: never commit it.
 
 - Reading only: never add writing to the game's memory.
 - Never commit `app/`, saves, logs or `progress.json`.
@@ -73,4 +76,4 @@ Edit in `app/`, test there, then run `node tools/make-changes.mjs <official v1.6
 
 ## Not verified in a live game yet
 
-`map` and `mon`, and so the map, radar, enemy card and way over the floors. The offsets come from an object dump; `HL_SIZE` (0x80), `C_SCALE` (0x280) and what a co-op guest can see are inferred. Offline, the floors were checked against a recorded walk in the Labyrinth: 95.5% of its points were over them. UE4SS 3.0.1 from `--with-ue4ss` hasn't been tried with this either; the live parts were used with another 3.0.1 build.
+`map` and `mon`, and so the map, radar, enemy card and way over the floors; finding the objects without UE4SS; what a co-op guest can see (an enemy's target may not reach guests). All of it passed against the stand-in, whose classes, names and offsets are the real ones from an object dump, but whose scene is made up. `C_QUAT`, `C_POS` and `C_SCALE` have no name in the game: the first two were used live, the third follows from them (FTransform). The floors were checked against a recorded walk in the Labyrinth: 95.5% of its points were over them. UE4SS 3.0.1 from `--with-ue4ss` hasn't been tried in the game either; another 3.0.1 build was.

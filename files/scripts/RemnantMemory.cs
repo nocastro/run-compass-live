@@ -25,24 +25,29 @@ public class RemnantMemory {
   public int I(long a) { var b = Read(a, 4); return b == null ? 0 : BitConverter.ToInt32(b, 0); }
   public int B(long a) { var b = Read(a, 1); return b == null ? 0 : b[0]; }
   static bool Ptr(long v) { return v > 0x10000 && v < 0x7FFFFFFFFFFF; }
+  /** A piece of the game's module; what can't be read in it stays 0, a page at a time. */
+  byte[] Module(long off, int n) {
+    var b = Read(Base + off, n); if (b != null) return b;
+    b = new byte[n]; for (int i = 0; i < n; i += 0x1000) { var p = Read(Base + off + i, Math.Min(0x1000, n - i)); if (p != null) Buffer.BlockCopy(p, 0, b, i, p.Length); }
+    return b;
+  }
 
   // ---------------------------------------------------------------- names (FNamePool)
-  long[] blocks = null;
+  long[] blocks = null; long pool = 0;
+  /** The pool's blocks. The game adds blocks as it loads (areas, enemies), so this is read again when a name is in one we don't have. */
+  void Blocks() { var list = new List<long>(); for (int k = 0; k < 8192; k++) { long bk = Q(pool + k * 8L); if (!Ptr(bk)) break; list.Add(bk); } blocks = list.ToArray(); }
   /** Finds the name pool: the module holds an array of pointers to blocks, and block 0 starts with "None", "ByteProperty". */
   public bool FindNames() {
     const int chunk = 4 << 20;
     for (long off = 0; off < Size; off += chunk) {
-      var buf = Read(Base + off, (int)Math.Min(chunk, Size - off));
-      if (buf == null) continue;
+      var buf = Module(off, (int)Math.Min(chunk, Size - off));
       for (int i = 0; i + 16 <= buf.Length; i += 8) {
         long v = BitConverter.ToInt64(buf, i);
         if (!Ptr(v) || (v & 0xF) != 0 || (v >= Base && v < Base + Size)) continue;
         var e = Read(v, 24);
         if (e == null || e[2] != 'N' || e[3] != 'o' || e[4] != 'n' || e[5] != 'e') continue;
         if (Encoding.ASCII.GetString(e, 8, 12) != "ByteProperty") continue;
-        var list = new List<long>();
-        for (int k = 0; k < 8192; k++) { long bk = Q(Base + off + i + k * 8L); if (!Ptr(bk)) break; list.Add(bk); }
-        blocks = list.ToArray();
+        pool = Base + off + i; Blocks();
         return true;
       }
     }
@@ -54,6 +59,7 @@ public class RemnantMemory {
     if (!names.TryGetValue(index, out s)) {
       s = "";
       int blk = (int)((uint)index >> 16), ofs = (index & 0xFFFF) * 2;
+      if (pool != 0 && blk < 8192 && blk >= blocks.Length) Blocks();
       if (blocks != null && blk < blocks.Length) {
         var hd = Read(blocks[blk] + ofs, 2);
         if (hd != null) {
@@ -61,7 +67,7 @@ public class RemnantMemory {
           if (len > 0 && len < 1024) { var raw = Read(blocks[blk] + ofs + 2, wide ? len * 2 : len); if (raw != null) s = wide ? Encoding.Unicode.GetString(raw) : Encoding.ASCII.GetString(raw); }
         }
       }
-      names[index] = s;
+      if (s != "") names[index] = s; // nothing there: maybe not yet
     }
     return number > 0 ? s + "_" + (number - 1) : s;
   }
@@ -91,8 +97,7 @@ public class RemnantMemory {
     long table = 0; int count = 0;
     const int chunk = 4 << 20;
     for (long off = 0; off < Size && table == 0; off += chunk) {
-      var buf = Read(Base + off, (int)Math.Min(chunk, Size - off));
-      if (buf == null) continue;
+      var buf = Module(off, (int)Math.Min(chunk, Size - off));
       for (int i = 0; i + 16 <= buf.Length; i += 8) {
         long p = BitConverter.ToInt64(buf, i); int num = BitConverter.ToInt32(buf, i + 8), max = BitConverter.ToInt32(buf, i + 12);
         if (num < 5000 || num > 4000000 || max < num || !Ptr(p) || (p & 0xF) != 0 || (p >= Base && p < Base + Size)) continue;
@@ -159,6 +164,23 @@ public class RemnantMemory {
     }
     return outl;
   }
+  /** Is this the game's list of objects? Its counts fit together, and the first object is the package /Script/CoreUObject. */
+  public bool IsObjects(long a) { var b = Read(a, 0x30); return b != null && Counts(b, 0) && First(BitConverter.ToInt64(b, 0x10)); }
+  // FUObjectArray: chunks +0x10, MaxElements +0x20, NumElements +0x24, MaxChunks +0x28, NumChunks +0x2C; 64k objects a chunk
+  static bool Counts(byte[] b, int i) {
+    int max = BitConverter.ToInt32(b, i + 0x20), num = BitConverter.ToInt32(b, i + 0x24), mc = BitConverter.ToInt32(b, i + 0x28), nc = BitConverter.ToInt32(b, i + 0x2C);
+    return num > 0 && num <= max && max <= 1 << 26 && mc > 0 && nc >= (num + 0xFFFF) >> 16 && nc <= mc && Math.Abs(mc - (max >> 16)) <= 1 && Ptr(BitConverter.ToInt64(b, i + 0x10));
+  }
+  bool First(long chunks) { long c = Q(chunks), o = Ptr(c) ? Q(c) : 0; return Ptr(o) && ObjName(o) == "/Script/CoreUObject"; }
+  /** Finds the list of objects in the module by its shape, so nothing else has to say where it is. After FindNames(). 0 when it isn't there (yet). */
+  public long FindObjects() {
+    const int chunk = 4 << 20;
+    for (long off = 0; off < Size; off += chunk) {
+      var buf = Module(off, (int)Math.Min(chunk + 0x30, Size - off)); // a bit over, for one across the edge
+      for (int i = 0; i + 0x30 <= buf.Length; i += 8) if (Counts(buf, i) && First(BitConverter.ToInt64(buf, i + 0x10))) return Base + off + i;
+    }
+    return 0;
+  }
   public string ObjName(long o) { return FName(o + 0x18); }
   /** The class and all it's built on (UStruct::SuperStruct +0x40), by name. */
   public List<string> ClassChain(long cls) {
@@ -179,30 +201,62 @@ public class LiveReader {
   readonly RemnantMemory m; readonly long guo;
   public LiveReader(RemnantMemory mem, long guobjectarray) { m = mem; guo = guobjectarray; }
 
-  // offsets, from the UE4SS object dump (DumpOffsetsAndSizes)
-  const int Z_ID = 0x2D0, Z_PARENT = 0x2E8, Z_QUEST = 0x2EC, Z_NAMEID = 0x2F0, Z_LABEL = 0x2F8, Z_LINKS = 0x468, Z_PLAYERS = 0x4C0;
-  const int L_SIZE = 144, L_NAMEID = 0xC, L_CATEGORY = 0x1C, L_LABEL = 0x28, L_TYPE = 0x70, L_USED = 0x75, L_DEST = 0x7C;
-  const int Q_ID = 0x330, Q_PARENT = 0x334, Q_SEED = 0x338, Q_STATE = 0x33C, Q_DIFF = 0x444, Q_ZONE = 0x454, Q_RESPZONE = 0x4F0, Q_RESPLINK = 0x4F4;
-  const int INV_ITEMS = 0x1D8, I_SIZE = 40, I_BP = 0x8, I_HIDDEN = 0x12, I_INST = 0x18, INST_QTY = 0x2C;
+  // offsets, from the UE4SS object dump (DumpOffsetsAndSizes): what's used when the game doesn't say (see BY_NAME)
+  int Z_ID = 0x2D0, Z_PARENT = 0x2E8, Z_QUEST = 0x2EC, Z_NAMEID = 0x2F0, Z_LABEL = 0x2F8, Z_LINKS = 0x468, Z_PLAYERS = 0x4C0;
+  int L_SIZE = 144, L_NAMEID = 0xC, L_CATEGORY = 0x1C, L_LABEL = 0x28, L_TYPE = 0x70, L_USED = 0x75, L_DEST = 0x7C;
+  int Q_ID = 0x330, Q_SEED = 0x338, Q_STATE = 0x33C, Q_DIFF = 0x444, Q_ZONE = 0x454, Q_RESPZONE = 0x4F0, Q_RESPLINK = 0x4F4;
+  int INV_ITEMS = 0x1D8, I_SIZE = 40, I_BP = 0x8, I_HIDDEN = 0x12, I_INST = 0x18, INST_QTY = 0x2C;
   static bool Ptr(long v) { return v > 0x10000 && v < 0x7FFFFFFFFFFF; }
-  const int SUB_QUESTID = 0x358, E_SPAWNS = 0x3F8, S_SIZE = 168, S_TYPE = 0x0, S_BP_PKG = 0x10, S_BP_ASSET = 0x18, S_DESTROYED = 0x90;
+  int SUB_QUESTID = 0x358, E_SPAWNS = 0x3F8, S_SIZE = 168, S_TYPE = 0x0, S_BP_PKG = 0x10, S_BP_ASSET = 0x18, S_DESTROYED = 0x90;
   static readonly string[] LINK = { "EZoneLinkType::Link", "EZoneLinkType::Checkpoint", "EZoneLinkType::Waypoint" };
   static readonly string[] STATE = { "EQuestState::None", "EQuestState::Active", "EQuestState::Complete" };
   static readonly string[] SPAWN = { "ESpawnType::All", "ESpawnType::Actor", "ESpawnType::Item", "ESpawnType::Character" };
 
   class Q { public long A, Cls; public string Name, Pkg; public bool Chest; }
-  List<Q> zones = new List<Q>(), quests = new List<Q>(), subs = new List<Q>(), parts = new List<Q>(); List<long> invs = new List<long>(); List<Q> icons = new List<Q>(), acts = new List<Q>(), pawns = new List<Q>(), cubes = new List<Q>(); long gameInstance, minimap; int hereZone = -1;
+  List<Q> zones = new List<Q>(), quests = new List<Q>(), subs = new List<Q>(), parts = new List<Q>(); List<long> invs = new List<long>(); List<Q> icons = new List<Q>(), acts = new List<Q>(), pawns = new List<Q>(), cubes = new List<Q>(); long gameInstance, minimap, manager; List<long> pieces = new List<long>(); int objects; int hereZone = -1;
   Dictionary<long, List<string>> chains = new Dictionary<long, List<string>>();
   public DateTime Scanned = DateTime.MinValue;
   string world = ""; // the world you're in (its seed): trails are kept per world
 
   List<string> Chain(long cls) { List<string> c; if (!chains.TryGetValue(cls, out c)) { c = m.ClassChain(cls); chains[cls] = c; } return c; }
+  /* The game knows where each of its properties is, by name (Field()). Asking it keeps the reader working when an update moves
+     them; a struct's size is there too (UStruct::PropertiesSize +0x58, MinAlignment +0x5C). */
+  static readonly string[] BY_NAME = {
+    "Z_ID ZoneActor.ID", "Z_PARENT ZoneActor.ParentZoneID", "Z_QUEST ZoneActor.QuestID", "Z_NAMEID ZoneActor.NameID", "Z_LABEL ZoneActor.Label", "Z_LINKS ZoneActor.ZoneLinks", "Z_PLAYERS ZoneActor.Players",
+    "L_SIZE ZoneLinkInfo", "L_NAMEID ZoneLinkInfo.NameID", "L_CATEGORY ZoneLinkInfo.Category", "L_LABEL ZoneLinkInfo.Label", "L_TYPE ZoneLinkInfo.Type", "L_USED ZoneLinkInfo.Used", "L_DEST ZoneLinkInfo.DestinationZone",
+    "Q_ID RemnantQuest.ID", "Q_SEED RemnantQuest.Seed", "Q_STATE RemnantQuest.QuestState", "Q_DIFF RemnantQuest.Difficulty", "Q_ZONE RemnantQuest.ZoneID", "Q_RESPZONE RemnantQuest.RespawnZoneID", "Q_RESPLINK RemnantQuest.RespawnLinkNameID",
+    "INV_ITEMS InventoryComponent.Items", "I_SIZE InventoryItem", "I_BP InventoryItem.ItemBP", "I_HIDDEN InventoryItem.Hidden", "I_INST InventoryItem.InstanceData", "INST_QTY ItemInstanceData.Quantity",
+    "SUB_QUESTID RemnantQuestSubQuest.QuestID", "E_SPAWNS RemnantQuestEntity.Spawns", "S_SIZE RemnantQuestEntityInfo", "S_DESTROYED RemnantQuestEntityInfo.Destroyed",
+    "A_ROOT Actor.RootComponent", "GI_PLAYERS GameInstance.LocalPlayers", "LP_PC Player.PlayerController", "PC_PAWN PlayerController.AcknowledgedPawn", "PC_CAMERA PlayerController.PlayerCameraManager", "CAM_CACHE PlayerCameraManager.CameraCachePrivate",
+    "MM_CAMERA ExplorableMinimapManager.CameraSceneComponent", "CAP_FOV SceneCaptureComponent2D.FOVAngle", "CAP_TARGET SceneCaptureComponent2D.TextureTarget", "RT_X TextureRenderTarget2D.SizeX",
+    "MM_MODEL ExplorableMinimapManager.ExplorableMinimapModel", "MODEL_SCENE ExplorableMinimapModel.MinimapScene", "SC_CHILDREN SceneComponent.AttachChildren", "SM_MESH StaticMeshComponent.StaticMesh",
+    "CH_MANAGER CharacterGunfire.CharacterManager", "MGR_CHARS CharacterManager.Characters", "CH_FACTION CharacterGunfire.Faction", "CH_HEALTH CharacterGunfire.HealthNormalized", "CH_TARGET CharacterGunfire.Target", "CH_HITLOG CharacterGunfire.HitLogComp",
+    "HL_LIST HitLogComponent.HitLocations", "HL_SIZE HitLocationInfo", "HL_WEAK HitLocationInfo.bIsWeakSpot", "HL_GONE HitLocationInfo.Destroyed",
+  };
+  static readonly HashSet<string> OWNERS = new HashSet<string>(Array.ConvertAll(BY_NAME, x => x.Split(' ')[1].Split('.')[0]));
+  bool resolved = false; int byName = 0; string moved = "";
+  void Resolve(Dictionary<string, long> owners) {
+    byName = 0; moved = "";
+    foreach (var e in BY_NAME) {
+      var p = e.Split(' ', '.'); long cls; if (!owners.TryGetValue(p[1], out cls)) continue;
+      int v; if (p.Length == 3) v = Field(cls, p[2])[0]; else { int al = Math.Max(1, m.I(cls + 0x5C)); v = al > 16 ? -1 : (m.I(cls + 0x58) + al - 1) / al * al; if (v == 0) v = -1; }
+      if (v < 0 || v > 0x8000) continue;
+      var f = typeof(LiveReader).GetField(p[0], System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+      byName++; int was = (int)f.GetValue(this); if (was == v) continue;
+      moved += " " + p[0] + ":" + was.ToString("X") + ">" + v.ToString("X"); f.SetValue(this, v);
+    }
+    resolved = byName > 0;
+  }
+
   /** Looks through every object for areas, quests and their parts. About a second. */
   public void Scan() {
-    var z = new List<Q>(); var q = new List<Q>(); var s = new List<Q>(); var p = new List<Q>(); var inv = new List<long>(); var ic = new List<Q>(); var ac = new List<Q>(); var pw = new List<Q>(); var cu = new List<Q>(); long gi = 0, mgr = 0;
+    var z = new List<Q>(); var q = new List<Q>(); var s = new List<Q>(); var p = new List<Q>(); var inv = new List<long>(); var ic = new List<Q>(); var ac = new List<Q>(); var pw = new List<Q>(); var cu = new List<Q>(); long gi = 0, mgr = 0, cm = 0; var pc = new List<long>(); var own = new Dictionary<string, long>();
+    int total = 0;
+    chains.Clear(); fields.Clear(); // an area's classes go with it, and another can take their place in memory
     foreach (var o in m.Objects(guo)) {
       var ch = Chain(o.Class); if (ch.Count == 0) continue;
-      string c = ch[0];
+      string c = ch[0]; total++;
+      if (c == "Class" || c == "ScriptStruct") { if (!resolved) { string on = m.Name(o.NameIndex, o.NameNumber); if (OWNERS.Contains(on)) own[on] = o.Addr; } continue; }
       if (c == "ZoneActor") z.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = m.Package(o.Addr) });
       else if (c == "RemnantPlayerInventoryComponent") inv.Add(o.Addr);
       else if (c.StartsWith("MiniMap_Icon_")) { string pk = m.Package(o.Addr); if (pk.StartsWith("/Game/Zone_")) ic.Add(new Q { A = o.Addr, Cls = o.Class, Name = c.Substring(13, c.Length - 15), Pkg = pk }); }
@@ -210,6 +264,8 @@ public class LiveReader {
       else if (ch.Contains("Character_Lab_Boss_C") && !c.Contains("Dummy") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) cu.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = "" }); // the Labyrinth Sentinel's cubes
       else if (ch.Contains("PlayerGunfire") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) pw.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = "" }); // you and the others in your game
       else if (c == "ExplorableMinimapManager" && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) mgr = o.Addr;
+      else if (c == "CharacterManager" && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) cm = o.Addr;
+      else if (ch.Contains("ExplorableStaticMeshComponent") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) pc.Add(o.Addr);
       else if (ch.Contains("GameInstance") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) gi = o.Addr;
       else if (c == "RemnantQuestSubQuest") s.Add(new Q { A = o.Addr, Cls = o.Class, Name = m.Name(o.NameIndex, o.NameNumber), Pkg = "" });
       else if (c == "RemnantQuestEntity" || ch.Contains("RemnantQuestEntity")) p.Add(new Q { A = o.Addr, Cls = o.Class, Name = m.Name(o.NameIndex, o.NameNumber), Pkg = "" });
@@ -218,7 +274,7 @@ public class LiveReader {
         q.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = m.Package(o.Addr) });
       }
     }
-    zones = z; quests = q; subs = s; parts = p; invs = inv; icons = ic; acts = ac; pawns = pw; cubes = cu; gameInstance = gi; minimap = mgr; Scanned = DateTime.Now;
+    zones = z; quests = q; subs = s; parts = p; invs = inv; icons = ic; acts = ac; pawns = pw; cubes = cu; gameInstance = gi; minimap = mgr; manager = cm; pieces = pc; objects = total; if (!resolved) Resolve(own); Scanned = DateTime.Now;
   }
   /** Still the same objects? (an area unloaded and memory reused: look again) */
   public bool Fresh() {
@@ -230,9 +286,9 @@ public class LiveReader {
   }
 
   // ---------------------------------------------------------------- where things are, for the markers
-  const int A_ROOT = 0x198, C_QUAT = 0x240, C_POS = 0x260; // AActor::RootComponent; USceneComponent::ComponentToWorld (rotation, translation)
-  const int GI_PLAYERS = 0x38, LP_PC = 0x30, PC_PAWN = 0x338, PC_CAMERA = 0x348, CAM_POV = 0x22B0 + 0x10; // POV: Location, Rotation (doubles), FOV +0x30
-  const int MM_CAMERA = 0x40, CAP_FOV = 0x35C, CAP_TARGET = 0x368, RT_X = 0x1E0;
+  int A_ROOT = 0x198; const int C_QUAT = 0x240, C_POS = 0x260; // AActor::RootComponent; USceneComponent::ComponentToWorld (rotation, translation)
+  int GI_PLAYERS = 0x38, LP_PC = 0x30, PC_PAWN = 0x338, PC_CAMERA = 0x348, CAM_CACHE = 0x22B0; // +0x10 the POV: Location, Rotation (doubles), FOV +0x30
+  int MM_CAMERA = 0x40, CAP_FOV = 0x35C, CAP_TARGET = 0x368, RT_X = 0x1E0;
   static string F(double v) { return Math.Round(v, 2).ToString(System.Globalization.CultureInfo.InvariantCulture); }
   static string F4(double v) { return Math.Round(v, 5).ToString(System.Globalization.CultureInfo.InvariantCulture); }
   double[] Ds(long a, int n) { var b = m.Read(a, n * 8); if (b == null) return null; var d = new double[n]; for (int i = 0; i < n; i++) d[i] = BitConverter.ToDouble(b, i * 8); return d; }
@@ -244,9 +300,9 @@ public class LiveReader {
     long lp = m.Q(m.Q(gameInstance + GI_PLAYERS)), pc = Ptr(lp) ? m.Q(lp + LP_PC) : 0;
     if (!Ptr(pc)) return null;
     long pawn = m.Q(pc + PC_PAWN), cam = m.Q(pc + PC_CAMERA);
-    var me = Ptr(pawn) ? At(pawn) : null; var pov = Ptr(cam) ? Ds(cam + CAM_POV, 6) : null;
+    var me = Ptr(pawn) ? At(pawn) : null; var pov = Ptr(cam) ? Ds(cam + CAM_CACHE + 0x10, 6) : null;
     if (me == null || pov == null) return null;
-    var b = m.Read(cam + CAM_POV + 0x30, 4); float fov = b == null ? 90 : BitConverter.ToSingle(b, 0);
+    var b = m.Read(cam + CAM_CACHE + 0x40, 4); float fov = b == null ? 90 : BitConverter.ToSingle(b, 0);
     var sb = new StringBuilder("{\"t\":\"nav\",\"me\":[");
     sb.Append(F(me[0])).Append(',').Append(F(me[1])).Append(',').Append(F(me[2])).Append("],\"cam\":[");
     for (int i = 0; i < 6; i++) sb.Append(F(pov[i])).Append(',');
@@ -352,8 +408,8 @@ public class LiveReader {
   }
 
   // ---------------------------------------------------------------- the rooms of the area, and who's in it
-  const int MM_MODEL = 0x78, MODEL_SCENE = 0x3A0, SC_CHILDREN = 0xC0, C_SCALE = 0x280, SM_MESH = 0x5B0;
-  string mapSent = "";
+  int MM_MODEL = 0x78, MODEL_SCENE = 0x3A0, SC_CHILDREN = 0xC0, SM_MESH = 0x5B0; const int C_SCALE = C_QUAT + 0x40; // FTransform: rotation, translation, scale, 0x20 each
+  string mapSent = "", mapFrom = "";
   /** Send the map again next time (a markers window that just opened has none). */
   public void MapAgain() { mapSent = ""; }
   /* The game's minimap is a model of the area: one ExplorableStaticMeshComponent per piece of a room, the world at 1:100 and
@@ -379,13 +435,15 @@ public class LiveReader {
     long model = Ptr(minimap) ? m.Q(minimap + MM_MODEL) : 0; if (hereZone <= 0 || !Ptr(model)) return null;
     var sb = new StringBuilder(); var seen = new Dictionary<long, bool>();
     Pieces(m.Q(model + MODEL_SCENE), 0, seen, sb); Pieces(m.Q(model + A_ROOT), 0, seen, sb);
-    if (sb.Length == 0) return null;
+    mapFrom = "model"; if (sb.Length == 0) { mapFrom = "objects"; foreach (long c in pieces) if (m.Q(c + 0x20) == model) Pieces(c, 4, seen, sb); } // not in its tree: those the model owns, from the last look at every object
+    if (sb.Length == 0 || m.Q(model + 0x10) == 0) return null; // gone while we read it (the game closing): half a map is worse than none
     string line = "{\"t\":\"map\",\"zone\":" + hereZone + ",\"pieces\":[" + sb + "]}";
     if (line == mapSent) return null;
     mapSent = line; return line;
   }
 
-  const int CH_MANAGER = 0xB10, MGR_CHARS = 0x38, CH_FACTION = 0x6A8, CH_HEALTH = 0x890, CH_TARGET = 0xA10, CH_HITLOG = 0x660, HL_LIST = 0xA8, HL_SIZE = 0x80, HL_WEAK = 0x49, HL_GONE = 0x4A;
+  int CH_MANAGER = 0xB10, MGR_CHARS = 0x38, CH_FACTION = 0x6A8, CH_HEALTH = 0x890, CH_TARGET = 0xA10, CH_HITLOG = 0x660, HL_LIST = 0xA8, HL_SIZE = 0x80, HL_WEAK = 0x49, HL_GONE = 0x4A;
+  string monFrom = ""; int monMax = 0; readonly SortedDictionary<string, string> met = new SortedDictionary<string, string>();
   long Me() {
     if (!Ptr(gameInstance)) return 0;
     long lp = m.Q(m.Q(gameInstance + GI_PLAYERS)), pc = Ptr(lp) ? m.Q(lp + LP_PC) : 0; return Ptr(pc) ? m.Q(pc + PC_PAWN) : 0;
@@ -393,7 +451,8 @@ public class LiveReader {
   /** The characters near you that aren't players, from the game's own list (CharacterManager.Characters): class and what it's
       built on (c), faction (f), health 0..1 (hp), after you (on), weak spots not broken yet, by the game's name for them (w). */
   public string Monsters() {
-    var sb = new StringBuilder("{\"t\":\"mon\",\"list\":["); bool first = true; long me = Me(), mgr = Ptr(me) ? m.Q(me + CH_MANAGER) : 0;
+    var sb = new StringBuilder("{\"t\":\"mon\",\"list\":["); bool first = true; int near = 0; long me = Me(), mgr = Ptr(me) ? m.Q(me + CH_MANAGER) : 0;
+    monFrom = "you"; if (!Ptr(mgr) || !Chain(m.Q(mgr + 0x10)).Contains("CharacterManager")) { mgr = manager; monFrom = "objects"; } // you don't have it: the one found among the objects
     var my = Ptr(me) ? At(me) : null;
     if (my != null && Ptr(mgr) && Chain(m.Q(mgr + 0x10)).Contains("CharacterManager")) {
       long list = m.Q(mgr + MGR_CHARS); int n = Math.Min(m.I(mgr + MGR_CHARS + 8), 1024);
@@ -404,7 +463,8 @@ public class LiveReader {
         float hp = BitConverter.ToSingle(hb, 0); if (!(hp > 0) || hp > 10) continue; // dead (or not a number)
         double d = Math.Sqrt((p[0] - my[0]) * (p[0] - my[0]) + (p[1] - my[1]) * (p[1] - my[1]) + (p[2] - my[2]) * (p[2] - my[2])); if (d > 15000) continue;
         long fac = m.Q(c + CH_FACTION);
-        sb.Append(first ? "" : ",").Append("{\"c\":["); first = false;
+        sb.Append(first ? "" : ",").Append("{\"c\":["); first = false; near++;
+        if (!met.ContainsKey(ch[0])) met[ch[0]] = (Ptr(fac) ? m.ObjName(fac) : "no faction") + " hp " + F(hp);
         for (int k = 0; k < ch.Count && ch[k] != "AICharacter"; k++) sb.Append(k == 0 ? "" : ",").Append(J(ch[k]));
         sb.Append("],\"f\":").Append(J(Ptr(fac) ? m.ObjName(fac) : "")).Append(",\"p\":[").Append(F(p[0])).Append(',').Append(F(p[1])).Append(',').Append(F(p[2]))
           .Append("],\"hp\":").Append(F(hp)).Append(",\"on\":").Append(m.Q(c + CH_TARGET) == me ? 1 : 0).Append(",\"w\":[");
@@ -416,7 +476,18 @@ public class LiveReader {
         sb.Append("]}");
       }
     }
+    if (near > monMax) monMax = near;
     return sb.Append("]}").ToString();
+  }
+  /** What works and what doesn't, in words, for RunCompassReader-check.txt: read it instead of asking the player. */
+  public string Check() {
+    var sb = new StringBuilder(); int n = 0; long model = Ptr(minimap) ? m.Q(minimap + MM_MODEL) : 0; foreach (char c in mapSent) if (c == '[') n++;
+    sb.Append("objects ").Append(objects).Append(", offsets by name ").Append(byName).Append(" of ").Append(BY_NAME.Length).Append(moved == "" ? "" : ", moved:" + moved).Append('\n');
+    sb.Append("areas ").Append(zones.Count).Append(", in area ").Append(hereZone).Append(", players ").Append(pawns.Count).Append(", position ").Append(Frame() != null ? "yes" : "NO").Append('\n');
+    sb.Append("minimap ").Append(Ptr(minimap) ? "yes" : "NO").Append(", its model ").Append(Ptr(model) ? "yes" : "NO").Append(", pieces ").Append(Math.Max(0, n - 1)).Append(" (").Append(mapFrom).Append(")\n");
+    sb.Append("enemies: most at once ").Append(monMax).Append(" (").Append(monFrom).Append(")\n");
+    foreach (var k in met) sb.Append("  ").Append(k.Key).Append(": ").Append(k.Value).Append('\n');
+    return sb.ToString();
   }
 
   /* A property of a class (or what it's built on) by name, from the game's own reflection: FField Next +0x20, Name +0x28,

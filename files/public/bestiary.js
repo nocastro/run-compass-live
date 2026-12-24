@@ -9,7 +9,7 @@
     crystal: ["Blue crystals, while they glow", "Cristais azuis, enquanto brilham"], maw: ["Mouth in the belly", "Boca na barriga"], none: ["None", "Nenhum"], gas: ["Gas sac", "Bolsa de gás"],
     mouth: ["Open mouth", "Boca aberta"], suit: ["Tear in the suit", "Rasgo no traje"], spine: ["Open spine", "Coluna exposta"], torso: ["Open torso", "Torso exposto"], belly: ["Belly, once the armor breaks", "Abdômen, depois de quebrar a armadura"],
     lights: ["Lights on the torso", "Luzes do torso"], heart: ["Heart", "Coração"], thrown: ["The heart it throws", "O coração que ele arremessa"], back: ["Growth on its back", "Massa nas costas"], hole: ["Orb between its hands", "Orbe entre as mãos"],
-    all: ["Whole body", "O corpo todo"], face: ["Crystal in the face, while it moves", "Cristal no rosto, enquanto se move"], cub: ["The cub it carries", "O filhote que carrega"], sentinel: ["Purple spots on the cubes", "Pontos roxos nos cubos"],
+    all: ["Whole body", "O corpo todo"], face: ["Crystal in the face, while it moves", "Cristal no rosto, enquanto se move"], cub: ["The cub it carries", "O filhote que carrega"], spines: ["Glowing spines", "Espinhos brilhantes"], tendril: ["Tendril, as it charges up", "Tentáculo, enquanto carrega"], glow: ["Glowing back", "Costas brilhantes"], sentinel: ["Purple spots on the cubes", "Pontos roxos nos cubos"],
   };
   // row: [English, Portuguese, weak spot, how it fights (English), (Portuguese)]
   const E = {
@@ -62,6 +62,12 @@
     Sunken_Witch: ["Sunken Witch", "Bruxa Submersa", "", "Anchor uppercut, then a slam from above", "Gancho com a âncora e depois pancada de cima"],
     Sunken_Witch_MiniBoss: ["The Sunken Witch", "Bruxa Submersa", "head", "The second overhead hit comes late and reaches farther", "O segundo golpe de cima demora e alcança mais"],
     True_King: ["The One True King", "O Rei Legítimo", "mouth", "A glowing circle shows where he reappears", "Um círculo brilhante mostra onde ele reaparece"],
+    Fae_Knight: ["Fae Knight", "Cavaleiro Fae", "", "", ""],
+    RitualPig: ["Ritual Pig", "Porco do Ritual", "", "", ""],
+    Dran_CH_Bloat: ["Bloat", "Inchado", "none", "Hides in water and on ceilings; stay out of deep water", "Se esconde na água e no teto; fique fora da água funda"],
+    Dran_Bloat_Mini_Boss_Bomb: ["Bloat King's Bomb", "Bomba do Rei Inchado", "", "", ""],
+    Dran_Bloat_Mini_Boss_Orb: ["Bloat King's Orb", "Orbe do Rei Inchado", "all", "", ""],
+    Fae_Archon_Mini_Boss_Add: ["Dullain's Corpse", "Cadáver de Dullain", "", "", ""],
     // Yaesha
     Pan_Root_Infected: ["Root Infected", "Raiz de Infecção", "", "Hides on trunks and in the ground; spits from far", "Se esconde em troncos e no chão; cospe de longe"],
     Pan_Root_Infected_Variant: ["Burrowing Root Infected", "Infectado Escavador", "", "Its thorns stick around and blow up: move away", "Os espinhos ficam presos e explodem: afaste-se"],
@@ -104,6 +110,11 @@
     Pan_Lydusa: ["Lydusa", "Lydusa", "head", "Her crystal lance homes in: strafing isn't enough, dodge", "A lança de cristal persegue: só andar de lado não basta, esquive"],
     Deer: ["Sanctuary Deer", "Cervo do Santuário", "head", "Charges in a straight line", "Investe em linha reta"],
     Harsgaard_Variant: ["Stonescarred Spriggan", "Spriggan de Pedra", "", "The third hit lunges and shatters rocks", "O terceiro golpe avança e estilhaça pedras"],
+    Pan_NobleSword_Aberration: ["Pan Swordsman", "Espadachim Pan", "", "", ""],
+    Pan_RedDoe: ["Red Doe", "Corça Vermelha", "", "", ""],
+    Pan_Flautist: ["Pan Flautist", "Flautista Pan", "", "", ""],
+    Pan_Root_Wolf_Flea: ["Ravager's Pod", "Casulo do Devastador", "", "", ""],
+    Pan_Root_ManyFaces_Hand: ["Corruptor's Hand", "Mão do Corruptor", "", "", ""],
     // N'Erud
     Riot_Sentinel: ["Riot Sentinel", "Vigia de Contenção", "eye", "Can call others; some wait under the sand", "Pode chamar outros; alguns esperam sob a areia"],
     Riot_Sentinel_Heavy: ["Heavy Riot Sentinel", "Vigia de Contenção Pesado", "eye", "Its shield doesn't come back; four missiles follow you", "O escudo não volta; quatro mísseis perseguem você"],
@@ -156,19 +167,29 @@
     // Root Earth
     Root_Knight: ["Root Knight", "Cavaleiro da Raiz", "core", "Cape and spear cut 75%: shoot the core", "Capa e lança cortam 75% do dano: atire no núcleo"],
     Root_Fodder: ["Root Fodder", "Cria da Raiz", "", "Drops from ceilings; a scream, then a charge", "Cai do teto; um grito e depois a investida"],
+    Root_Fodder_Hound: ["Root Hound", "Cão da Raiz", "spines", "Up close it lets out a blast, then burrows", "De perto solta uma explosão e se enterra"],
+    Root_Fodder_Thresher: ["Root Thresher", "Debulhador da Raiz", "tendril", "Up close its tendril swings in a wide arc", "De perto, o tentáculo varre um arco largo"],
+    Root_Mantis: ["Root Mantis", "Louva-a-Deus da Raiz", "", "Long arms: its reach is bigger than it looks", "Braços longos: alcança mais do que parece"],
+    Root_Walker: ["Root Walker", "Andarilho da Raiz", "eye", "", ""],
+    Root_Walker_Aberration: ["Bane", "Ruína", "eye", "", ""],
+    Root_Spriggan: ["Root Spriggan", "Spriggan da Raiz", "glow", "The whole body is weak while it's unstable", "O corpo todo fica vulnerável enquanto está instável"],
+    Root_Spriggan_Miniboss: ["Cancer", "Câncer", "glow", "", ""],
+    Root_Knight_Miniboss: ["Venom", "Peçonha", "core", "The arms always resist: aim at the chest", "Os braços sempre resistem: mire no peito"],
+    Root_WorldBoss: ["Annihilation", "Aniquilação", "head", "", ""],
+    Root_Brute: ["Root Brute", "Brutamontes da Raiz", "", "", ""],
     Root_Intro_Miniboss: ["Root Mantis", "Louva-a-deus da Raiz", "head", "Long arms: its reach is bigger than it looks", "Braços longos: alcança mais do que parece"],
   };
-  const LOOKS = { LighthouseAberration_Chainsaw: "Dran_Chainsaw", LighthouseAberration_Shotgunner: "Dran_Shotgunner", Impaler_Variant: "Impaler", Fae_Crimson_King_Clone: "Fae_Crimson_King", Phantom_SplitStasis: "Phantom_Stasis", Phantom_SplitTowers: "Phantom_Towers", Pan_Root_ManyFaces_Motherbrain: "Pan_Root_ManyFaces", Root_Hollow: "Pan_Root_Hollow", Crab_Hatchery_Miniboss_HealthBar: "Crab_Hatchery_Miniboss", Crab_Hatchery_Miniboss_HealthBar_V2: "Crab_Hatchery_Miniboss", FaeBoneHarvestorMiniBoss: "Fae_Bone_Harvestor" };
+  const LOOKS = { Root_Spriggan_Miniboss_TEMP_HARDMODE: "Root_Spriggan_Miniboss", Pan_Sightline: "Pan_Root_Sightline", LighthouseAberration_Chainsaw: "Dran_Chainsaw", LighthouseAberration_Shotgunner: "Dran_Shotgunner", Impaler_Variant: "Impaler", Fae_Crimson_King_Clone: "Fae_Crimson_King", Phantom_SplitStasis: "Phantom_Stasis", Phantom_SplitTowers: "Phantom_Towers", Pan_Root_ManyFaces_Motherbrain: "Pan_Root_ManyFaces", Root_Hollow: "Pan_Root_Hollow", Crab_Hatchery_Miniboss_HealthBar: "Crab_Hatchery_Miniboss", Crab_Hatchery_Miniboss_HealthBar_V2: "Crab_Hatchery_Miniboss", FaeBoneHarvestorMiniBoss: "Fae_Bone_Harvestor" };
   const ELEMENT = { bleed: ["Bleed", "Sangramento"], fire: ["Fire", "Fogo"], shock: ["Shock", "Choque"], acid: ["Corrosive", "Corrosivo"], blight: ["Blight", "Praga"], physical: ["Physical", "Físico"], all: ["Everything", "Tudo"] };
 
   /** Its row in the game's tables: from its class, or the nearest class it's built on that has one. */
   function rowOf(data, classes) { for (const c of classes) if (data.classes[c]) return data.classes[c]; return null; }
-  /** Is it against you? The players', the townspeople's and neutral ones aren't. */
-  const hostile = (mon) => (mon.f ? /^Faction_Enemy/.test(mon.f) : true) && !/NPC|Companion|Summon|Critter|Drone_Player|Perk_/i.test(mon.c[0] || "");
+  /** Is it against you? The players', the townspeople's and neutral ones aren't. Nor is what only counts as a character: loose tendrils, planted staves, health bars. */
+  const hostile = (mon) => (mon.f ? /^Faction_Enemy/.test(mon.f) : true) && !/NPC|Companion|Summon|Critter|Drone_Player|Perk_|_Tendril|PlantedStaff|Health_Displayer|Penitent_Variant_Wall|_Caged_/i.test(mon.c[0] || "");
   /** boss, aberration, elite or plain. */
   function rank(key, r) {
     if (/Aberration/.test(key)) return "aberration";
-    if (/Mini_?Boss|Champion$/i.test(key) || /^(Dran_Miniboss|Fae_King|Fae_Crimson_King|Fae_Huntress|Nightweaver|True_King|Pan_Lydusa|Alepsis_Taura|Tal_Ratha|TalRatha_MP|Guardian|Guardian_Phantom|Pan_Root_Wolf|Pan_Root_ManyFaces|Lab_Cube)$/.test(key)) return "boss";
+    if (/Mini_?Boss$|Champion$|Miniboss_TEMP_HARDMODE$/i.test(key) || /^(Dran_Miniboss|Fae_King|Fae_Crimson_King|Fae_Huntress|Nightweaver|True_King|Pan_Lydusa|Alepsis_Taura|Tal_Ratha|TalRatha_MP|Guardian|Guardian_Phantom|Pan_Root_Wolf|Pan_Root_ManyFaces|Lab_Cube|Root_WorldBoss)$/.test(key)) return "boss";
     return r && r.xp >= 120 ? "elite" : "plain";
   }
   /** Its card: { key, rank, name, spot, tip, weak, resist, immune, hp } in lang ("pt" or "en"); null when the game's tables don't know it. */

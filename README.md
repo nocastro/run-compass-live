@@ -25,11 +25,11 @@ Você precisa de:
 3. No terminal, dentro da pasta, rode:
 
    ```
-   .\install.bat --with-ue4ss
+   .\install.bat
    ```
 
-   `--with-ue4ss` baixa o [UE4SS 3.0.1](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v3.0.1) oficial e o coloca no jogo, só se ele ainda não estiver lá. Sem o UE4SS nada ao vivo funciona.
-4. Confira se a lista do final está toda com `[ok]`.
+   A pasta do jogo não é alterada, a não ser que você já tenha o UE4SS: aí o mod RunCompassLive também entra.
+4. Confira se a lista do final não tem nenhum `[MISSING]`.
 5. Dê dois cliques em `start.bat`, abra o jogo e deixe-o em **janela sem bordas**.
 
 Para atualizar, extraia a versão nova por cima e rode `.\install.bat` de novo. Seu progresso fica em `app/progress.json` e é mantido.
@@ -49,18 +49,18 @@ No mapa, a seta é você, o verde é por onde já passaram, o dourado é a rota,
 | Sintoma | O que fazer |
 |---|---|
 | Nada aparece sobre o jogo | Use janela sem bordas e aperte `Ctrl+Shift+O` |
-| Aparece o painel, mas não a posição | Rode `.\install.bat --check`. Veja se `UE4SS.log` foi criado ao abrir o jogo, em `Remnant2\Binaries\Win64` |
+| Aparece o painel, mas não a posição | Espere até 1 minuto dentro de uma área. Se continuar, feche o jogo e rode `.\install.bat --with-ue4ss`, que instala o [UE4SS 3.0.1](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v3.0.1) oficial como segundo caminho |
 | "Faltam os dados do mapa" | Rode `.\install.bat` de novo |
 | O jogo não abre depois do UE4SS | Renomeie `dwmapi.dll` em `Remnant2\Binaries\Win64` para desligá-lo |
 | Parou depois de uma atualização do jogo | Rode `.\install.bat` de novo. Se continuar, veja "Depois de um patch" no [AGENTS.md](AGENTS.md) |
 
-O erro mais recente do leitor fica em `Jogos Salvos\Remnant2\RunCompassReader.log`.
+Em `Jogos Salvos\Remnant2` ficam `RunCompassReader-check.txt` (o que o leitor encontrou na última partida), `RunCompassReader.log` (erros) e `RunCompassReader-sample.jsonl` (uma amostra dos dados). Mostre os três à IA se algo falhar: ela não precisa do jogo aberto.
 
 ## Limites
 
-- **Só leitura**: o leitor não escreve na memória do jogo. O UE4SS, porém, é carregado dentro dele; use por sua conta.
+- **Só leitura**: o leitor não escreve na memória do jogo nem precisa de nada dentro dele. O UE4SS, se você usar, é carregado dentro do jogo; use por sua conta.
 - A rota não sabe se uma porta está trancada. Um `~` antes da distância indica que ela cruza um vão não confirmado.
-- Mapa, radar, ficha e rota pelos pisos foram testados com dados gravados e simulados, **ainda não numa partida ao vivo**. O resto já foi usado em jogo.
+- Mapa, radar, ficha e rota pelos pisos foram testados com dados gravados e com um jogo simulado, montado a partir de um retrato da memória do jogo real, **ainda não numa partida ao vivo**. O resto já foi usado em jogo.
 - Nomes e avisos aparecem em português; as explicações longas do guia, em inglês.
 
 ## Por que o app não está aqui dentro

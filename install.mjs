@@ -1,6 +1,6 @@
 // Puts the whole thing together on this computer. Run install.bat, or: node install.mjs [options]
 //   --game "<...>\steamapps\common\Remnant2"   where the game is (found through Steam otherwise)
-//   --with-ue4ss   also download UE4SS 3.0.1 from its official releases and put it in the game, if it isn't there
+//   --with-ue4ss   also put UE4SS 3.0.1, from its official releases, in the game if it isn't there. Not needed: the reader works without it
 //   --no-game      only the app: leave the game's folder alone, no map data
 //   --check        say what's in place and what isn't; change nothing
 // Safe to run again: progress.json and the map data stay.
@@ -51,7 +51,7 @@ function state() {
   if (!game) return;
   say("  game: " + game);
   ok(fs.existsSync(path.join(app, "public/gamedata/map.bin")), "map and enemy data, made from your game");
-  ok(fs.existsSync(path.join(bin, "UE4SS.dll")), "UE4SS in the game");
+  if (!fs.existsSync(path.join(bin, "UE4SS.dll"))) { say("  [--] UE4SS isn't in the game: fine, it's optional"); return; }
   ok(fs.existsSync(path.join(bin, "Mods/RunCompassLive/Scripts/main.lua")) && fs.existsSync(modsTxt) && /^\s*RunCompassLive\s*:\s*1/m.test(fs.readFileSync(modsTxt, "utf8")), "the RunCompassLive mod in the game, switched on");
 }
 if (has("--check")) { state(); process.exit(0); }
@@ -69,7 +69,7 @@ run("npm install --no-save --no-audit --no-fund electron@45.6.1 ooz-wasm", app);
 if (game) {
   say("4/5 Map and enemy data, from your own game files");
   run(`node scripts/build-game-data.mjs "${paks}"`, app);
-  say("5/5 The mod in the game");
+  say("5/5 The mod in the game (only with UE4SS)");
   if (!fs.existsSync(path.join(bin, "UE4SS.dll")) && has("--with-ue4ss")) {
     await unzip(UE4SS_ZIP, bin);
     const ini = path.join(bin, "UE4SS-settings.ini"), set = (s, k, v) => s.replace(new RegExp(`^${k}[ \\t]*=.*$`, "m"), `${k} = ${v}`);
@@ -80,6 +80,6 @@ if (game) {
     fs.cpSync(path.join(root, "files/mod/RunCompassLive"), path.join(bin, "Mods/RunCompassLive"), { recursive: true });
     const s = fs.existsSync(modsTxt) ? fs.readFileSync(modsTxt, "utf8") : "";
     if (!/^\s*RunCompassLive\s*:/m.test(s)) fs.writeFileSync(modsTxt, s.replace(/^\uFEFF?/, "$&RunCompassLive : 1\r\n")) /* after its byte order mark */;
-  } else say("  UE4SS isn't in the game: run again with --with-ue4ss, or see the README. Without it there's nothing live (position, map, enemies).");
+  } else say("  no UE4SS in the game: skipped, it's optional. The game's folder stays as it is.");
 }
 say("\nIn place now:"); state(); say("\nStart it with start.bat.");
