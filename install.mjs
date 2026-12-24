@@ -79,7 +79,7 @@ if (game) {
   if (fs.existsSync(path.join(bin, "UE4SS.dll"))) {
     fs.cpSync(path.join(root, "files/mod/RunCompassLive"), path.join(bin, "Mods/RunCompassLive"), { recursive: true });
     const s = fs.existsSync(modsTxt) ? fs.readFileSync(modsTxt, "utf8") : "";
-    if (!/^\s*RunCompassLive\s*:/m.test(s)) fs.writeFileSync(modsTxt, "RunCompassLive : 1\r\n" + s);
+    if (!/^\s*RunCompassLive\s*:/m.test(s)) fs.writeFileSync(modsTxt, s.replace(/^\uFEFF?/, "$&RunCompassLive : 1\r\n")) /* after its byte order mark */;
   } else say("  UE4SS isn't in the game: run again with --with-ue4ss, or see the README. Without it there's nothing live (position, map, enemies).");
 }
 say("\nIn place now:"); state(); say("\nStart it with start.bat.");
