@@ -1,7 +1,6 @@
-# Run Compass: reads Remnant 2's memory from outside (read only) and writes RunCompassLive.json, the same file the
-# RunCompassLive mod writes (mod/RunCompassLive), for while that mod isn't running yet: it only starts with the game.
-# Started by the desktop app while the game runs; stops by itself when the game closes, and stands aside for the mod.
-# Works without UE4SS: it finds the game's lists of names and objects by itself.
+# Reads Remnant 2's memory from outside (read only). The world you're in goes to the file -Out; where you are, the camera,
+# enemies, marks and the map go to standard output as JSON lines. Started by src/main.js while the game runs; stops with it.
+# Finds the game's lists of names and objects by itself: nothing has to be installed in the game.
 param([Parameter(Mandatory = $true)][string]$Out)
 $ErrorActionPreference = "Stop"
 
@@ -73,9 +72,7 @@ while (-not $game.HasExited) {
       $n = $visited.Count
       $json = $reader.Json($started, $visited)
       if ($visited.Count -ne $n) { [IO.File]::WriteAllLines($visitedFile, [string[]]@($visited), $utf8) }
-      # the mod running writes the file itself: it knows better, so leave it to it
-      $modOn = (Test-Path $Out) -and ($now - (Get-Item $Out).LastWriteTime).TotalSeconds -lt 60 -and -not ([IO.File]::ReadAllText($Out)).Contains('"reader":true')
-      if ($json -and $json -ne $written -and -not $modOn) {
+      if ($json -and $json -ne $written) {
         $tmp = "$Out.tmp"
         [IO.File]::WriteAllText($tmp, $json, $utf8)
         if (Test-Path $Out) { [IO.File]::Replace($tmp, $Out, [NullString]::Value) } else { [IO.File]::Move($tmp, $Out) }

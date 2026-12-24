@@ -1,7 +1,7 @@
 "use strict";
 /* The floors of the area you're in, and the way over them. Pure functions: no page, no storage (tests/nav-mesh.test.js).
    - pieces: which room pieces the game's minimap shows and where they stand (LiveReader.Map); their floors come from
-     public/gamedata (scripts/build-game-data.mjs).
+     data (reader/game-data.mjs).
    - The floors become a grid of 50 cm cells, each with the heights you can stand at. A step goes to a neighbour cell up to
      60 cm higher or lower. Dropping off a ledge (up to 3.5 m) and crossing a gap (up to 1.5 m: a door sill, a seam between
      two rooms) cost extra, so they're only used when there's no plain way.

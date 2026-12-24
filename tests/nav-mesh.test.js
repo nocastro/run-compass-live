@@ -1,5 +1,5 @@
 /* The way over the floors and the enemy cards, on made-up floors: node tests/nav-mesh.test.js (no game or game data needed). */
-const assert = require("assert"), N = require("../public/nav-mesh.js"), B = require("../public/bestiary.js");
+const assert = require("assert"), N = require("../ui/nav-mesh.js"), B = require("../ui/bestiary.js");
 const slab = (x0, y0, x1, y1, z0, z1 = z0) => ({ verts: [x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0], tris: [0, 1, 2, 0, 2, 3] });
 const go = (floors, a, b, links) => { const G = N.build(floors, links), f = N.flow(G, b); return f && N.way(G, f, a); };
 const P = (x, y, z = 0) => [x, y, z + 95]; // players' middles are 95 above the floor

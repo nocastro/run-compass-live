@@ -1,0 +1,18 @@
+// What the pages (ui/) get and what they can ask for. The panel and the marks use hud.js; the small window only gets "home".
+const { contextBridge, ipcRenderer } = require("electron");
+const on = (ch) => (cb) => ipcRenderer.on(ch, (e, x) => cb(x));
+
+contextBridge.exposeInMainWorld("hud", {
+  onHome: on("home"), // how it's going: state, place, keys
+  onModel: on("overlay-model"), // what to do (guide.js)
+  onMode: on("overlay-mode"), // { mouse, fight, prefs, taken }
+  onNav: on("nav"), // the memory reader's lines
+  onMap: on("map"), // the map key
+  size: (height) => ipcRenderer.send("overlay-size", height),
+  mouse: (yes) => ipcRenderer.send("overlay-mouse", yes),
+  set: (key, value) => ipcRenderer.send("overlay-set", key, value),
+  touch: () => ipcRenderer.send("overlay-touch"),
+  capture: (yes) => ipcRenderer.send("overlay-capture", yes), // waiting for a new key: let go of the current ones
+  fight: (yes) => ipcRenderer.send("overlay-fight", yes),
+  act: (what, id) => ipcRenderer.send("overlay-do", what, id), // skip, pin, restore
+});

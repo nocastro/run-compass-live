@@ -1,0 +1,153 @@
+"use strict";
+/* What's on top of Remnant 2: two see-through windows that clicks go through, shown only while the game is the window in front.
+   - the panel (ui/panel.html): the step you're on;
+   - the markers (ui/marks.html), over the whole screen: the arrow, the way on the floor, the map, enemies.
+   src/guide.js works out what to show; reader/live-reader.ps1 says where you are.
+   Keys, while the game is in front (they can be changed in the options): F6 use the panel with the mouse, F7 the map, F8 show / hide.
+   Ctrl+Shift+M / K / O do the same. In mouse mode a click beside the panel, Esc or F6 goes back to the game. */
+const { BrowserWindow, app, globalShortcut, ipcMain, screen } = require("electron");
+const { spawn } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+
+const WIDTH = 348;
+const KEYS = { panel: "F6", map: "F7", hide: "F8" }, CHORDS = { panel: "Control+Shift+M", map: "Control+Shift+K", hide: "Control+Shift+O" };
+// what can be set in the panel's options, and to what; the first is the default
+const OPTIONS = {
+  size: [1, 0.88, 1.15, 1.3], ground: [0.86, 0.6, 0.72, 0.96], panel: ["focus", "full"], arrow: [true, false], trail: ["chevrons", "line", "off"],
+  radar: [true, false], card: ["strong", "all", "off"], chests: [true, false], calm: [true, false],
+};
+const key = (k) => typeof k === "string" && /^(F([1-9]|1\d|2[0-4])|Insert|Delete|Home|End|PageUp|PageDown|((Control|Alt|Shift)\+)+[A-Z0-9])$/.test(k);
+/** The saved settings, with anything missing or odd back to its default. */
+function clean(p) {
+  const o = { off: false, x: null, y: null, arrowX: null, arrowY: null, met: false, keys: { ...KEYS } };
+  p = p && typeof p === "object" ? p : {};
+  for (const k of ["off", "met"]) if (typeof p[k] === "boolean") o[k] = p[k];
+  for (const k of ["x", "y", "arrowX", "arrowY"]) if (Number.isFinite(p[k])) o[k] = p[k];
+  for (const k in OPTIONS) o[k] = OPTIONS[k].includes(p[k]) ? p[k] : OPTIONS[k][0];
+  for (const k in KEYS) if (p.keys && key(p.keys[k])) o.keys[k] = p.keys[k];
+  if (new Set(Object.values(o.keys)).size < 3) o.keys = { ...KEYS };
+  return o;
+}
+
+/** opts: dir (where overlay.json is kept), origin, onDo(what, id), front (false: don't watch which program is in front; tests say it) */
+function createHud(opts) {
+  const file = path.join(opts.dir, "overlay.json");
+  let prefs; try { prefs = clean(JSON.parse(fs.readFileSync(file, "utf8"))); } catch { prefs = clean(); }
+  const save = () => { try { fs.writeFileSync(file, JSON.stringify(prefs)); } catch { /* not important */ } };
+  let panel = null, marks = null, marksReady = false, model = null, mouse = false, front = false, fight = false, capture = false, taken = [];
+
+  const web = { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false };
+  function make(page, title, bounds) {
+    const w = new BrowserWindow({ ...bounds, title, frame: false, transparent: true, backgroundColor: "#00000000", hasShadow: false, resizable: false, maximizable: false, minimizable: false,
+      skipTaskbar: true, focusable: false, show: false, alwaysOnTop: true, webPreferences: web });
+    w.setAlwaysOnTop(true, "screen-saver"); // above a borderless full-screen game
+    w.setIgnoreMouseEvents(true);
+    w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    w.webContents.on("will-navigate", (e) => e.preventDefault());
+    w.loadURL(opts.origin + page);
+    return w;
+  }
+  const width = () => Math.round(WIDTH * prefs.size);
+  /** Top right, under the game's own minimap. */
+  function home() { const wa = screen.getPrimaryDisplay().workArea; return { x: wa.x + wa.width - width() - 16, y: wa.y + Math.round(wa.height * 0.29) }; }
+  function spot() {
+    const on = prefs.x !== null && screen.getAllDisplays().some(({ workArea: a }) => prefs.x >= a.x - 40 && prefs.x < a.x + a.width - 80 && prefs.y >= a.y - 10 && prefs.y < a.y + a.height - 40);
+    return on ? { x: prefs.x, y: prefs.y } : home();
+  }
+  const send = (w, ch, x) => { if (w && !w.isDestroyed()) w.webContents.send(ch, x); };
+  function state() {
+    const s = { mouse, fight, prefs, taken };
+    send(panel, "overlay-mode", s); if (marksReady) send(marks, "overlay-mode", s);
+  }
+  function show() {
+    for (const [w, want] of [[marks, !prefs.off && front], [panel, !prefs.off && (mouse || front)]]) {
+      if (!w) continue;
+      if (want && !w.isVisible()) { w.showInactive(); w.setAlwaysOnTop(true, "screen-saver"); } else if (!want && w.isVisible()) w.hide();
+    }
+    keys();
+  }
+
+  // ---- keys: taken only while the game (or the panel, in mouse mode) is in front, so they stay free everywhere else
+  const doKey = { panel: () => setMouse(!mouse), map: () => { if (marks && marks.isVisible()) send(marks, "map"); }, hide: () => { prefs.off = !prefs.off; save(); if (prefs.off && mouse) setMouse(false); show(); } };
+  let held = "";
+  function keys() {
+    const want = capture ? "" : front || mouse ? JSON.stringify(prefs.keys) : "-";
+    if (want === held) return;
+    held = want; globalShortcut.unregisterAll(); taken = [];
+    if (!want || want === "-") return;
+    for (const k in doKey) { if (!globalShortcut.register(prefs.keys[k], doKey[k])) taken.push(k); if (prefs.keys[k] !== CHORDS[k]) globalShortcut.register(CHORDS[k], doKey[k]); }
+  }
+
+  function setMouse(on) {
+    if (!panel || on === mouse) return;
+    mouse = on; capture = false;
+    if (on) { prefs.off = false; prefs.met = true; save(); }
+    for (const w of [marks, panel]) if (w) w.setIgnoreMouseEvents(!on);
+    panel.setFocusable(on);
+    show();
+    if (on) { panel.moveTop(); panel.focus(); }
+    state();
+  }
+  function set(k, v) {
+    if (k === "keys") { if (!v || !(v.name in KEYS) || !key(v.key)) return; const other = Object.keys(KEYS).find((n) => n !== v.name && prefs.keys[n] === v.key); if (other) prefs.keys[other] = prefs.keys[v.name]; prefs.keys[v.name] = v.key; capture = false; } // the other one had it: they swap
+    else if (k === "arrowAt") { if (v && !(v.x >= 0 && v.x <= 1 && v.y >= 0 && v.y <= 1)) return; prefs.arrowX = v ? v.x : null; prefs.arrowY = v ? v.y : null; }
+    else if (k === "home") { prefs.x = prefs.y = prefs.arrowX = prefs.arrowY = null; place(); }
+    else if (k === "defaults") { prefs = { ...clean(), met: true }; place(); }
+    else if (OPTIONS[k] && OPTIONS[k].includes(v)) { prefs[k] = v; if (k === "size") resize(); }
+    else return;
+    save(); keys(); state();
+  }
+  let tall = 120, placing = 0;
+  const place = () => { placing = Date.now(); if (panel) { panel.setBounds({ ...spot(), width: width(), height: panel.getBounds().height }); resize(); } };
+  function resize() {
+    if (!panel) return;
+    const b = panel.getBounds(), wa = screen.getDisplayMatching(b).workArea, height = Math.max(40, Math.min(tall, wa.y + wa.height - b.y - 8)), w = width();
+    if (height === b.height && w === b.width) return;
+    placing = Date.now(); panel.setBounds({ x: prefs.x === null ? home().x : b.x, y: b.y, width: w, height });
+  }
+
+  const mine = (e, w) => w && !w.isDestroyed() && e.sender === w.webContents;
+  ipcMain.on("overlay-size", (e, h) => { if (mine(e, panel)) { tall = Math.ceil(Number(h) || 0); resize(); } });
+  ipcMain.on("overlay-mouse", (e, on) => { if (mine(e, panel) || mine(e, marks)) setMouse(!!on); });
+  ipcMain.on("overlay-set", (e, k, v) => { if (mine(e, panel) || mine(e, marks)) { set(k, v); if (mine(e, marks) && mouse) panel.moveTop(); } });
+  ipcMain.on("overlay-touch", (e) => { if (mine(e, marks) && mouse) panel.moveTop(); }); // a click on the markers brings them up: the panel stays on top
+  ipcMain.on("overlay-capture", (e, on) => { if (mine(e, panel)) { capture = !!on; keys(); } });
+  ipcMain.on("overlay-fight", (e, on) => { if (mine(e, marks) && fight !== !!on) { fight = !!on; state(); } });
+  ipcMain.on("overlay-do", (e, what, id) => { if (mine(e, panel) && ["skip", "pin", "restore"].includes(what)) opts.onDo(what, String(id || "")); });
+
+  /** Which program is in front? A small PowerShell loop says so whenever it changes (Windows has no event for it in Node). */
+  function setFront(name) {
+    front = /^Remnant2/i.test(name) || (mouse && /^(electron)$/i.test(name)); // or this app itself: the panel in mouse mode
+    if (!front && mouse) setMouse(false); // went to another program: the panel lets go of the mouse
+    show();
+  }
+  function watchFront() {
+    if (process.platform !== "win32") { front = true; return; }
+    const ps = `Add-Type -Namespace RC -Name F -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);'
+$last = -1
+while ($true) {
+  $p = 0; [void][RC.F]::GetWindowThreadProcessId([RC.F]::GetForegroundWindow(), [ref]$p)
+  if ($p -ne $last) { $last = $p; $n = (Get-Process -Id $p -ErrorAction SilentlyContinue).ProcessName; [Console]::Out.WriteLine("$n"); [Console]::Out.Flush() }
+  Start-Sleep -Milliseconds 300
+}`;
+    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(ps, "utf16le").toString("base64")], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+    child.stdout.on("data", (d) => setFront(String(d).trim().split(/\r?\n/).pop().trim()));
+    child.on("exit", () => { if (!app.isQuitting) setTimeout(watchFront, 3000); });
+    app.on("before-quit", () => { app.isQuitting = true; child.kill(); });
+  }
+
+  panel = make("/ui/panel.html", "Run Compass overlay", { width: width(), height: 120, ...spot() });
+  panel.webContents.on("did-finish-load", () => { state(); if (model) send(panel, "overlay-model", model); });
+  panel.on("moved", () => { if (!mouse || Date.now() - placing < 400) return; const b = panel.getBounds(); prefs.x = b.x; prefs.y = b.y; save(); });
+  panel.on("closed", () => { panel = null; });
+  marks = make("/ui/marks.html", "Run Compass markers", screen.getPrimaryDisplay().bounds);
+  marks.webContents.on("did-finish-load", () => { marksReady = true; state(); if (model) send(marks, "overlay-model", model); });
+  marks.on("closed", () => { marks = null; marksReady = false; });
+  app.on("will-quit", () => globalShortcut.unregisterAll());
+  if (opts.front !== false) watchFront();
+
+  const tell = (m) => { model = m; send(panel, "overlay-model", m); if (marksReady) send(marks, "overlay-model", m); };
+  return { model: tell, line: (l) => { if (marksReady) send(marks, "nav", l); }, close: () => { for (const w of [panel, marks]) if (w) w.close(); }, setFront, setMouse, set, get: () => ({ prefs, mouse, front, fight, taken, panel, marks }) };
+}
+module.exports = { createHud, clean, OPTIONS, KEYS };

@@ -1,6 +1,6 @@
 "use strict";
 /* Who you're facing and how to beat it. The memory reader says which characters are around you (LiveReader.Monsters: "mon");
-   health, damage and resistances come from the game's own tables (public/gamedata/enemies.json, scripts/build-game-data.mjs).
+   health, damage and resistances come from the game's own tables (data/enemies.json, reader/game-data.mjs).
    Written here: names, the weak spot and one line on how it fights, by the name of its row in those tables. Summed up in our
    own words from the enemy pages of remnant2.wiki.gg (Dec 2026). Portuguese names are the game's own where it has one. */
 (function (root) {
@@ -194,7 +194,11 @@
   }
   /** Its card: { key, rank, name, spot, tip, weak, resist, immune, hp } in lang ("pt" or "en"); null when the game's tables don't know it. */
   function card(data, classes, lang) {
-    const key = rowOf(data, classes); if (!key) return null;
+    const key = rowOf(data, classes); return key ? cardOf(data, key, lang) : null;
+  }
+  /** The same, by its row in the game's tables. */
+  function cardOf(data, key, lang) {
+    if (!data.rows[key]) return null;
     const r = data.rows[key], L = lang === "pt" ? 1 : 0, kind = rank(key, r), base = key.replace(/_Aberration(_Clone)?$/, "");
     const e = E[key] || E[LOOKS[key]] || E[base] || E[LOOKS[base]], raw = base.replace(/_/g, " ");
     const res = Object.entries(r.res).filter(([k]) => ELEMENT[k]), say = (xs) => xs.map(([k, v]) => `${ELEMENT[k][L]}${Math.abs(v) >= 100 ? "" : ` ${v > 0 ? "−" : "+"}${Math.abs(v)}%`}`);
@@ -203,6 +207,6 @@
       weak: say(res.filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1])), resist: say(res.filter(([, v]) => v > 0 && v < 100).sort((a, b) => b[1] - a[1])), immune: say(res.filter(([, v]) => v >= 100)),
     };
   }
-  const api = { card, rowOf, rank, hostile, entries: E, LOOKS, SPOT };
+  const api = { card, cardOf, rowOf, rank, hostile, entries: E, LOOKS, SPOT };
   if (typeof module !== "undefined") module.exports = api; else root.Bestiary = api;
 })(typeof self !== "undefined" ? self : this);

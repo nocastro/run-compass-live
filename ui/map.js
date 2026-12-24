@@ -1,16 +1,16 @@
 "use strict";
-/* In the markers window (public/markers.html), next to markers.js: the area's floors, who's around you, and what's drawn from them.
+/* In the marks window (ui/marks.html), next to marks.js: the area's floors, who's around you, and what's drawn from them.
    - the way over the floors, for where nobody has walked yet (floorWay; the grid and the search are in nav-mesh.js);
-   - the map of the whole area (Ctrl+Shift+K: around you, the whole area, off);
+   - the map of the whole area (its key, F7: around you, the whole area, off);
    - the enemies near you on the game's minimap, and a card on the one you face (bestiary.js).
-   Needs public/gamedata (scripts/build-game-data.mjs). Without it only this is missing: markers.js works as before. */
+   Needs data/ (reader/game-data.mjs). Without it only this is missing. */
 const area = { index: null, bin: null, enemies: null, pieces: "", zone: 0, grid: null, trailN: 0, flows: new Map(), mon: null, monAt: 0, view: 0, img: null, imgZ: NaN, imgAt: 0, face: null, faceAt: 0 };
 (async () => {
   try {
-    const get = async (f) => { const r = await fetch("gamedata/" + f); if (!r.ok) throw new Error(f + ": " + r.status); return r; };
+    const get = async (f) => { const r = await fetch("/data/" + f); if (!r.ok) throw new Error(f + ": " + r.status); return r; };
     const [i, b, e] = await Promise.all([get("map.json"), get("map.bin"), get("enemies.json")]);
     area.index = await i.json(); area.bin = await b.arrayBuffer(); area.enemies = await e.json(); areaBuild();
-  } catch (err) { console.warn("No game data (run scripts/build-game-data.mjs):", err.message); }
+  } catch (err) { console.warn("No game data (run install.bat):", err.message); }
 })();
 const areaFloor = (n) => { const [o, v, t] = area.index[n]; return { verts: new Int32Array(area.bin, o, v * 3), tris: new Uint16Array(area.bin, o + v * 12, t * 3) }; };
 
@@ -85,18 +85,18 @@ function wrap(str, width) {
   for (const w of String(str).split(" ")) { const t = line ? line + " " + w : w; if (line && g.measureText(t).width > width) { out.push(line); line = w; } else line = t; }
   return line ? [...out, line] : out;
 }
+/** Who you face: its health, weak spot, what hurts it. The boss the panel already explains doesn't get its line of advice again. */
 function drawCard(m, s, H) {
-  const c = m.card, t = (model && model.t) || {}, w = 300 * s, pad = 12 * s, x = 24 * s, rows = [];
-  g.save(); g.textAlign = "left"; g.textBaseline = "top";
-  const add = (label, value, color) => { if (!value) return; g.font = `500 ${13 * s}px Inter, Segoe UI, sans-serif`; wrap(label ? `${label}: ${value}` : value, w - 2 * pad).forEach((line) => rows.push([line, color])); };
-  add(t.spot, c.spot, "#c98bff"); add(t.weakTo, c.weak.join(", "), "#8fd694"); add(t.resists, c.resist.join(", "), "#b3ab9d"); add(t.immune, c.immune.join(", "), "#e0715f"); add("", c.tip, "#ece6da");
-  const h = pad * 2 + 32 * s + rows.length * 18 * s, y = H * 0.36;
-  g.fillStyle = "rgba(13,12,11,.82)"; g.fillRect(x, y, w, h); g.fillStyle = RANK[c.rank][0]; g.fillRect(x, y, 3 * s, h);
-  g.font = `700 ${15 * s}px Inter, Segoe UI, sans-serif`; g.fillStyle = "#fff6e4"; g.fillText(c.name, x + pad, y + pad, w - 2 * pad);
-  g.fillStyle = "rgba(255,255,255,.14)"; g.fillRect(x + pad, y + pad + 21 * s, w - 2 * pad, 4 * s);
-  g.fillStyle = RANK[c.rank][0]; g.fillRect(x + pad, y + pad + 21 * s, (w - 2 * pad) * Math.max(0, Math.min(1, m.hp)), 4 * s);
-  g.font = `500 ${13 * s}px Inter, Segoe UI, sans-serif`;
-  rows.forEach(([line, color], i) => { g.fillStyle = color; g.fillText(line, x + pad, y + pad + 33 * s + i * 18 * s); });
+  const c = m.card, { say } = words(), w = 290 * s, pad = 14 * s, x = 28 * s, rows = [], told = model && model.boss && model.boss.row === c.key;
+  g.save();
+  const add = (label, value, color) => { if (!value) return; g.font = `500 ${13.5 * s}px ${FACE}`; wrap(label ? `${say(label)}: ${value}` : value, w - 2 * pad).forEach((line) => rows.push([line, color])); };
+  add("Weak spot", c.spot, "#d9b3ff"); add("Weak to", c.weak.join(", "), "#a5e0a9"); add("Resists", c.resist.join(", "), "#c4bbaa"); add("Immune to", c.immune.join(", "), "#ff9d86"); if (!told) add("", c.tip, "#f4eee2");
+  const h = pad * 2 + 34 * s + rows.length * 19 * s - (rows.length ? 0 : 8 * s), y = H * 0.36;
+  g.fillStyle = `rgba(17,15,13,${mode.prefs.ground})`; g.beginPath(); g.roundRect(x, y, w, h, 8 * s); g.fill();
+  g.textAlign = "left"; g.textBaseline = "top"; g.font = `650 ${16 * s}px ${FACE}`; g.fillStyle = "#fff6e4"; g.fillText(short(c.name, w - 2 * pad, 16 * s), x + pad, y + pad - 2 * s);
+  g.fillStyle = "rgba(236,224,200,.16)"; g.fillRect(x + pad, y + pad + 22 * s, w - 2 * pad, 4 * s);
+  g.fillStyle = RANK[c.rank][0]; g.fillRect(x + pad, y + pad + 22 * s, (w - 2 * pad) * Math.max(0, Math.min(1, m.hp)), 4 * s);
+  g.font = `500 ${13.5 * s}px ${FACE}`; rows.forEach(([line, color], i) => { g.fillStyle = color; g.fillText(line, x + pad, y + pad + 36 * s + i * 19 * s); });
   g.restore();
 }
 
@@ -115,29 +115,41 @@ function areaPicture(feet) {
   }
   cx.putImageData(im, 0, 0); return c;
 }
-function drawArea(all, w, enemies, W, H, s, mb, now) {
-  const t = (model && model.t) || {}, bx = 40 * s, by = 60 * s, bw = mb.left - 80 * s, bh = H - 120 * s, G = area.grid;
-  g.save(); g.fillStyle = "rgba(9,8,8,.86)"; g.fillRect(bx, by, bw, bh); g.strokeStyle = "rgba(217,169,78,.45)"; g.lineWidth = 1; g.strokeRect(bx, by, bw, bh);
-  g.beginPath(); g.rect(bx, by, bw, bh); g.clip();
-  if (!G || !poi || poi.zone !== area.zone) { text(area.bin ? t.mapNone : t.mapNoData, bx + bw / 2, by + bh / 2, 16 * s, "#ece6da"); g.restore(); return; }
-  const feet = nav.me[2] - 95, C = NavMesh.CELL;
+function drawArea(main, others, w, enemies, W, H, s, mb) {
+  const { say } = words(), bx = 40 * s, by = 50 * s, bw = mb.left - 70 * s, bh = H - 100 * s, top = 44 * s, foot = 40 * s, G = area.grid, ox = bx + bw / 2, oy = by + top + (bh - top - foot) / 2, ih = bh - top - foot;
+  g.save(); g.fillStyle = "rgba(13,12,11,.92)"; g.beginPath(); g.roundRect(bx, by, bw, bh, 8 * s); g.fill();
+  const whole = area.view === 2, key = ((mode.prefs && mode.prefs.keys.map) || "").replace("Control", "Ctrl"), yT = by + top / 2, yF = by + bh - foot / 2;
+  const plain = (str, x, y, size, color, align, weight = 500) => { g.font = `${weight} ${size}px ${FACE}`; g.textAlign = align; g.textBaseline = "middle"; g.fillStyle = color; g.fillText(str, x, y); return g.measureText(str).width; };
+  const tw = plain((model && model.place) || "", bx + 18 * s, yT, 17 * s, "#fff6e4", "left", 650);
+  plain(say(whole ? "The whole area" : "Around you"), bx + 32 * s + tw, yT, 14 * s, "#c4bbaa", "left"); plain(`${key}: ${say("next view")}`, bx + bw - 18 * s, yT, 14 * s, "#c4bbaa", "right");
+  if (!G || !poi || poi.zone !== area.zone) { plain(say(area.bin ? "No map of this area yet" : "Map data missing: run install.bat"), ox, oy, 17 * s, "#f4eee2", "center"); g.restore(); return; }
+  g.save(); g.beginPath(); g.rect(bx, by + top, bw, ih); g.clip();
+  const feet = nav.me[2] - 95, C = NavMesh.CELL, now = performance.now();
   if (!area.img || (Math.abs(feet - area.imgZ) > 200 && now - area.imgAt > 1000)) { area.img = areaPicture(feet); area.imgZ = feet; area.imgAt = now; }
   // around you: 160 m from top to bottom; the whole area: as much as fits
-  const whole = area.view === 2, k = whole ? Math.min((bw - 40 * s) / (G.H * C), (bh - 40 * s) / (G.W * C)) : bh / 16000;
-  const mx = whole ? (G.cx0 + G.W / 2) * C : nav.me[0], my = whole ? (G.cy0 + G.H / 2) * C : nav.me[1], ox = bx + bw / 2, oy = by + bh / 2;
-  const at = (p) => [ox + (p[1] - my) * k, oy - (p[0] - mx) * k];
-  const [ix, iy] = at([(G.cx0 + G.W) * C, G.cy0 * C]); g.imageSmoothingEnabled = true; g.drawImage(area.img, ix, iy, G.H * C * k, G.W * C * k);
+  const k = whole ? Math.min((bw - 40 * s) / (G.H * C), (ih - 40 * s) / (G.W * C)) : ih / 16000, mx = whole ? (G.cx0 + G.W / 2) * C : nav.me[0], my = whole ? (G.cy0 + G.H / 2) * C : nav.me[1];
+  const at = (p) => [ox + (p[1] - my) * k, oy - (p[0] - mx) * k], [ix, iy] = at([(G.cx0 + G.W) * C, G.cy0 * C]);
+  g.imageSmoothingEnabled = true; g.drawImage(area.img, ix, iy, G.H * C * k, G.W * C * k);
   if (trail && trail.zone === area.zone) { // where you've all been
     g.beginPath(); for (const p of trail.pts) { const q = p[3] >= 0 && trail.pts[p[3]]; if (!q || Math.abs(p[2]) > 1e6 || Math.abs(q[2]) > 1e6) continue; g.moveTo(...at(q)); g.lineTo(...at(p)); }
     g.strokeStyle = "rgba(127,207,131,.55)"; g.lineWidth = 2 * s; g.stroke();
   }
   if (w) { g.beginPath(); w.forEach((p, i) => (i ? g.lineTo(...at(p)) : g.moveTo(...at(p)))); g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = 6 * s; g.stroke(); g.strokeStyle = GOLD; g.lineWidth = 3 * s; g.stroke(); }
-  for (const l of poi.links || []) { if (!l.label) continue; const [x, y] = at(l.p); g.fillStyle = "#9ec7ff"; g.strokeStyle = INK; g.lineWidth = 2; g.fillRect(x - 4 * s, y - 4 * s, 8 * s, 8 * s); g.strokeRect(x - 4 * s, y - 4 * s, 8 * s, 8 * s); text(l.label, x, y - 13 * s, 12 * s, "#cfe2ff"); }
-  for (const a of poi.acts || []) if (a.open === false) { const [x, y] = at(a.p); g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillStyle = /Rare/.test(a.c) ? "#ffd76a" : "#cdbb93"; g.strokeStyle = INK; g.lineWidth = 2; g.fillRect(-4 * s, -4 * s, 8 * s, 8 * s); g.strokeRect(-4 * s, -4 * s, 8 * s, 8 * s); g.restore(); }
-  for (const m of enemies) { const [x, y] = at(m.p), [color, r] = RANK[m.card.rank]; dotAt(x, y, r * s, color, m.on); if (m.card.rank !== "plain") text(m.card.name, x, y - 13 * s, 11 * s, color); }
-  for (const tg of all) if (!tg.chest) { const [x, y] = at(tg.p); diamond(x, y, 9 * s, tg.main, (now % 1400) / 1400); text(tg.label, x, y + 18 * s, 13 * s, "#fff"); }
-  const [x, y] = at(nav.me), yaw = nav.cam[4] * D; arrow(x, y, Math.atan2(-Math.cos(yaw), Math.sin(yaw)), 12 * s);
-  text(whole ? t.mapWhole : t.mapNear, bx + 16 * s, by + 20 * s, 14 * s, GOLD, "left"); text("Ctrl+Shift+K", bx + bw - 16 * s, by + 20 * s, 12 * s, "#b3ab9d", "right");
+  // names never on top of each other: the first one to take a place keeps it
+  const taken = [], names = [], label = (str, x, y, size, color) => { if (!str) return; g.font = `600 ${size}px ${FACE}`; const a = g.measureText(str).width / 2 + 3 * s, r = [x - a, y - size * 0.7, x + a, y + size * 0.7]; if (taken.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) return; taken.push(r); names.push([str, x, y, size, color]); };
+  if (main) { const [x, y] = at(main.p); diamond(x, y, 10 * s, GOLD); label(short(main.label, 260 * s, 14 * s), x, y + 21 * s, 14 * s, "#fff6e4"); }
+  for (const l of poi.links || []) { if (!l.label) continue; const [x, y] = at(l.p); exitMark(x, y, s); label(l.label, x, y - 15 * s, 13 * s, "#cfe2ff"); }
+  for (const t of others) if (!t.chest) { const [x, y] = at(t.p); diamond(x, y, 7 * s, t.color); label(t.label, x, y + 16 * s, 12.5 * s, "#fff6e4"); }
+  for (const a of poi.acts || []) if (a.open === false) diamond(...at(a.p), 6 * s, /Rare/.test(a.c) ? "#ffd76a" : "#cdbb93");
+  for (const m of enemies) { const [x, y] = at(m.p), [color, r] = RANK[m.card.rank]; dotAt(x, y, r * s, color, m.on); if (m.card.rank !== "plain") label(m.card.name, x, y - 14 * s, 12.5 * s, color); }
+  const [x, y] = at(nav.me), yaw = nav.cam[4] * D; pointer(x, y, Math.atan2(-Math.cos(yaw), Math.sin(yaw)), 13 * s, "#ffffff");
+  for (const n of names) text(...n);
+  g.restore();
+  // what the marks are
+  let lx = bx + 24 * s; const item = (mark, str) => { mark(lx, yF); lx += 14 * s + plain(say(str), lx + 14 * s, yF, 13 * s, "#c4bbaa", "left") + 26 * s; };
+  item((a, b) => pointer(a, b, -Math.PI / 2, 8 * s, "#ffffff"), "You"); if (main) item((a, b) => diamond(a, b, 7 * s, GOLD), "Objective"); item((a, b) => exitMark(a, b, s), "Exit"); item((a, b) => diamond(a, b, 6 * s, "#cdbb93"), "Chest");
+  item((a, b) => { g.strokeStyle = "rgb(127,207,131)"; g.lineWidth = 2 * s; g.beginPath(); g.moveTo(a - 8 * s, b); g.lineTo(a + 8 * s, b); g.stroke(); }, "Where you've been");
   g.restore();
 }
-if (window.hud.onMap) window.hud.onMap(() => { area.view = (area.view + 1) % 3; });
+function exitMark(x, y, s) { g.fillStyle = "#9ec7ff"; g.strokeStyle = INK; g.lineWidth = 2; g.fillRect(x - 4.5 * s, y - 4.5 * s, 9 * s, 9 * s); g.strokeRect(x - 4.5 * s, y - 4.5 * s, 9 * s, 9 * s); }
+window.hud.onMap(() => { area.view = (area.view + 1) % 3; });

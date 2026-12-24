@@ -1,0 +1,17 @@
+{
+  "name": "run-compass-live",
+  "productName": "Run Compass Live",
+  "version": "2.0.0",
+  "private": true,
+  "description": "A live guide on top of Remnant 2: where to go, the map, enemies. Reads the game's memory, never writes to it.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "game-data": "node reader/game-data.mjs",
+    "test": "node tests/nav-mesh.test.js && node tests/guide.test.js"
+  },
+  "dependencies": {
+    "electron": "45.6.1",
+    "ooz-wasm": "2.0.0"
+  }
+}

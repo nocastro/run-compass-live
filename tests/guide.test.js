@@ -1,0 +1,53 @@
+// The guide, the words and the settings, on a small made-up world laid out like the game's. node tests/guide.test.js
+const assert = require("assert"), G = require("../src/guide"), W = require("../ui/words"), Module = require("module");
+const load = Module._load; Module._load = (n, ...a) => (n === "electron" ? {} : load(n, ...a)); const { clean, OPTIONS, KEYS } = require("../src/hud"); Module._load = load;
+
+const link = (id, to, cat = "Fae") => ({ Type: "EZoneLinkType::Link", NameID: id, DestinationZone: to, Category: cat, Label: "" });
+const zone = (ID, QuestID, NameID, Label, ZoneLinks) => ({ ID, QuestID, NameID, Label, LocalLabel: Label, ZoneLinks });
+const ev = (cls, ID, ZoneID, done, components = {}) => ({ cls: cls + "_C", props: { ID, ...(ZoneID ? { ZoneID } : {}), QuestState: "EQuestState::" + (done ? "Complete" : "Active") }, components });
+const world = (here, o = {}) => ({
+  here, been: o.been || [1], meta: { props: { Seed: 1 }, components: { RemnantPlayerInventory: { Items: (o.carry || []).map((ItemBP) => ({ ItemBP })) } } },
+  zones: [zone(1, 100, "City", "City", [link("toCrypt", "Crypt"), link("toArena", "Arena"), link("toLab", "103_Zone_Labyrinth"), link("toFar", "Suburb")]), zone(2, 119, "Crypt", "Crypt", [link("cryptOut", "City")]), zone(3, 122, "Arena", "Arena", [link("arenaOut", "City")]),
+    zone(4, 100, "Suburb", "Suburb", [link("back", "City"), link("toCave", "Cave")]), zone(5, 130, "Cave", "Cave", [link("caveOut", "Suburb")]), zone(9, 103, "103_Zone_Labyrinth", "The Labyrinth", [link("labOut", "City", "Labyrinth"), link("toSand", "Sand", "Labyrinth")]), zone(10, 101, "Sand", "Sand", [link("sandOut", "103_Zone_Labyrinth", "Nerud")])],
+  events: [ev("Quest_Story_OneTrueKing", 100, 0, o.story), ev("Quest_Story_Labyrinth", 103), ev("Quest_Story_TheCore", 101), ev("Quest_Miniboss_Witch", 119, 1, o.witch), ev("Quest_Boss_OneTrueKing", 122, 1, o.king), ev("Quest_SideD_Ravenous", 130, 4),
+    ev("Quest_Event_Ring_StoneOfBalance", 140, 1, false, { Loot: { Spawns: [{ Destroyed: !!o.taken }] } }), ev("Quest_Event_TraitBook_Fae", 141, 1), ev("Quest_Global_X", 99)],
+});
+const pt = { [W.hash("Stone of Balance")]: "Pedra do Equilíbrio" }, en = W.words("en", null);
+const run = (here, o = {}, x = {}) => G.model({ live: world(here, o), poi: x.poi || null, me: [0, 0, 0], L: x.L || en, enemies: null, skipped: x.skipped, pinned: x.pinned });
+const ids = (m) => m.steps.map((s) => s.id);
+
+// what's here, the next part, the world's boss, what's elsewhere, then the next world
+let m = run(1);
+assert.deepEqual(ids(m), ["d:119", "z:4", "d:122", "d:130", "s:103"]);
+assert.equal(m.steps[0].text, "Go to Crypt"); assert.equal(m.world, "Losomn"); assert.equal(m.place, "City");
+assert(m.steps[3].sub.includes("Through Suburb"));
+// finished things go away; so do skipped ones, and they're counted; a picked one comes first
+assert.deepEqual(ids(run(1, { witch: 1, been: [1, 4] })), ["d:122", "d:130", "s:103"]);
+m = run(1, {}, { skipped: ["d:119"], pinned: "d:122" }); assert.equal(m.steps[0].id, "d:122"); assert.equal(m.skipped, 1); assert(!ids(m).includes("d:119"));
+// inside a dungeon: its boss; once it's beaten, the way out
+m = run(2); assert.equal(m.steps[0].text, "Defeat The Sunken Witch"); assert.equal(m.boss.row, "Sunken_Witch_MiniBoss"); assert.equal(m.world, "Losomn");
+m = run(2, { witch: 1 }); assert.equal(m.steps[0].kind, "back"); assert.equal(m.steps[0].text, "Back to City");
+// the arrow: at the nearest way that leads there
+const poi = { zone: 1, acts: [{ c: "Chest", open: false, p: [1, 1, 1] }, { c: "Chest", open: true, p: [2, 2, 2] }], icons: [], weak: [], links: [{ name: "toArena", p: [9, 0, 0] }, { name: "toCrypt", p: [500, 0, 0] }] };
+m = run(1, {}, { poi }); assert.deepEqual(m.nav.at, [500, 0, 0]); assert.equal(m.chests, 1);
+assert.equal(run(1, {}, { poi: { ...poi, zone: 7 } }).nav.at, null); // marks of the area you just left
+// the Labyrinth: what's behind you is known by a checkpoint or by what you carry
+assert.equal(run(9).steps[0].id, "r:103:0"); assert.equal(run(9, { carry: ["Quest_Item_MasterPortalKey_C"] }).steps[0].id, "r:103:3"); assert.equal(run(9, { carry: ["X_BiomePortalKey_C"] }).steps[0].id, "s:101");
+assert.equal(run(9, { carry: ["X_BiomePortalKey_C"], story: 1 }).steps[0].text, "Go to N'Erud");
+// a finished story sends you on, with what's left after it
+assert.deepEqual(ids(run(1, { story: 1, king: 1 })), ["s:103", "d:119", "d:130"]);
+// what's in the area, by the game's own names, until it's picked up
+assert.deepEqual(run(1).finds.map((f) => f.name), ["Stone Of Balance".replace("Of", "of"), "Tome of Knowledge"]);
+assert.equal(run(1, {}, { L: W.words("pt", pt) }).finds[0].name, "Pedra do Equilíbrio"); assert.deepEqual(run(1, { taken: 1 }).finds.map((f) => f.kind), ["book"]);
+assert.equal(run("town").status, "town"); assert.equal(run(77).status, "loading"); assert.equal(G.model({ live: null, L: en, status: "closed" }).status, "closed");
+for (const h of [1, 2, 3, 4, 5, 9, 10]) { const s = ids(run(h)); assert(s.length); assert.equal(new Set(s).size, s.length); }
+
+// every word the pages and the guide say has its Portuguese, with the same places to fill in
+const fs = require("fs"), path = require("path"), all = ["src/guide.js", "ui/panel.js", "ui/marks.js", "ui/map.js", "ui/home.js"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8")).join("\n");
+for (const [, s] of all.matchAll(/\bsay\("([^"]+)"/g)) assert(W.PT[s], "no Portuguese for: " + s);
+for (const [a, b] of Object.entries(W.PT)) assert.deepEqual((a.match(/\{\w\}/g) || []).sort(), (b.match(/\{\w\}/g) || []).sort(), a);
+
+// the settings: anything odd in the file goes back to its default
+assert.deepEqual(clean(null).keys, KEYS); assert.equal(clean({ size: 9, trail: "line", ground: "x" }).size, OPTIONS.size[0]); assert.equal(clean({ trail: "line" }).trail, "line");
+assert.deepEqual(clean({ keys: { panel: "F7" } }).keys, KEYS); assert.equal(clean({ keys: { panel: "Control+Shift+P" } }).keys.panel, "Control+Shift+P"); assert.equal(clean({ keys: { map: "A" } }).keys.map, "F7"); assert.equal(clean({ x: "1" }).x, null);
+console.log("OK: guide, words and settings");

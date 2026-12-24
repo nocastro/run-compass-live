@@ -1,8 +1,8 @@
-/* Makes public/gamedata/ from the game installed on this PC (only reads it): what the overlay needs to draw a whole area and
+/* Makes data/ from the game installed on this PC (only reads it): what the overlay needs to draw a whole area and
    to know the enemies. Run it again after a game patch:
 
      npm i --no-save ooz-wasm        (the game's files are packed with Oodle; ooz-wasm unpacks them, GPL-3, not shipped)
-     node scripts/build-game-data.mjs ["C:\...\Remnant2\Remnant2\Content\Paks"]
+     node reader/game-data.mjs ["C:\...\Remnant2\Remnant2\Content\Paks"]
 
    - map.bin / map.json: the floors of every room. The game builds its minimap from one mesh per piece of a room (SM_MM_*), in
      the world's own units; the memory reader says which pieces are in your area and where they stand (LiveReader.Map).
@@ -15,7 +15,7 @@ import * as ooz from "ooz-wasm";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PAKS = process.argv[2] || "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Remnant2\\Remnant2\\Content\\Paks";
-const OUT = path.join(here, "..", "public", "gamedata");
+const OUT = path.join(here, "..", "data");
 
 // ---------------------------------------------------------------- the packages (IoStore .utoc / .ucas)
 class Pak {

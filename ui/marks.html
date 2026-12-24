@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+  <title>Run Compass Live</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <!-- Over the whole screen, see-through: the arrow, the way on the floor, marks in the world and on the minimap, the map. See marks.js. -->
+  <canvas id="c"></canvas>
+  <script src="words.js"></script>
+  <script src="nav-mesh.js"></script>
+  <script src="bestiary.js"></script>
+  <script src="map.js"></script>
+  <script src="marks.js"></script>
+</body>
+</html>

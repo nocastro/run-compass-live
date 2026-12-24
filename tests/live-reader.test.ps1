@@ -1,5 +1,5 @@
-# Runs scripts/live-reader.ps1 against a stand-in for the game (tests/fake-game.cs) and checks what it says. The game must be closed.
-# Needs a UE4SS object dump of the game (UE4SS_ObjectDump.txt, Ctrl+J in the game with UE4SS) and public/gamedata.
+# Runs reader/live-reader.ps1 against a stand-in for the game (tests/fake-game.cs) and checks what it says. The game must be closed.
+# Needs a UE4SS object dump of the game (UE4SS_ObjectDump.txt, Ctrl+J in the game with UE4SS) and data.
 #   powershell -ExecutionPolicy Bypass -File tests\live-reader.test.ps1 -Dump "<game>\Remnant2\Binaries\Win64\UE4SS_ObjectDump.txt"
 param([Parameter(Mandatory = $true)][string]$Dump, [string]$Keep = "")
 $ErrorActionPreference = "Stop"; $root = Split-Path $PSScriptRoot
@@ -11,9 +11,9 @@ $exe = Join-Path $tmp "Remnant2-Win64-Shipping.exe"; $scene = Join-Path $tmp "sc
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 "/out:$exe" "/resource:$res" (Join-Path $PSScriptRoot "fake-game.cs"); if ($LASTEXITCODE) { throw "fake-game.cs doesn't compile" }
 # the scene: every floor piece of the Labyrinth, and one of each enemy the game's tables know, around you
 $ci = [Globalization.CultureInfo]::InvariantCulture; $lines = New-Object Collections.Generic.List[string]; $lines.Add("me 1000 2000 95 30")
-$meshes = [regex]::Matches([IO.File]::ReadAllText("$root\public\gamedata\map.json"), '"(SM_MM_Labyrinth_Main_\d+)"') | ForEach-Object { $_.Groups[1].Value }
+$meshes = [regex]::Matches([IO.File]::ReadAllText("$root\data\map.json"), '"(SM_MM_Labyrinth_Main_\d+)"') | ForEach-Object { $_.Groups[1].Value }
 foreach ($n in $meshes) { $lines.Add("piece $n 0 0 0 1 0 0 -10000 0.01 0.01 0.01") }
-$classes = (ConvertFrom-Json ([IO.File]::ReadAllText("$root\public\gamedata\enemies.json"))).classes.PSObject.Properties.Name; $i = 0
+$classes = (ConvertFrom-Json ([IO.File]::ReadAllText("$root\data\enemies.json"))).classes.PSObject.Properties.Name; $i = 0
 foreach ($c in $classes) { $lines.Add([string]::Format($ci, "mob {0} {1:0.##} {2:0.##} 95 0.75", $c, 1000 + 3000 * [Math]::Cos($i), 2000 + 3000 * [Math]::Sin($i))); $i++ }
 [IO.File]::WriteAllLines($scene, $lines)
 $failed = 0; function Check($ok, $what) { if ($ok) { "  ok    $what" } else { $script:failed++; "  WRONG $what" } }
@@ -23,7 +23,7 @@ function Try-Reader($title, $shift, $late, $flags) {
   $g = Start-Process $exe -ArgumentList "`"$Dump`" `"$scene`" $shift $late $flags" -WindowStyle Hidden -PassThru -RedirectStandardOutput $ready
   try {
     for ($k = 0; $k -lt 180 -and -not ((Test-Path $ready) -and (Get-Item $ready).Length); $k++) { Start-Sleep 1; if ($g.HasExited) { throw "the stand-in stopped" } }
-    $r = Start-Process powershell.exe -ArgumentList "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$root\scripts\live-reader.ps1`" -Out `"$out`"" -WindowStyle Hidden -PassThru -RedirectStandardOutput $said -RedirectStandardError $err
+    $r = Start-Process powershell.exe -ArgumentList "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$root\reader\live-reader.ps1`" -Out `"$out`"" -WindowStyle Hidden -PassThru -RedirectStandardOutput $said -RedirectStandardError $err
     Start-Sleep (45 + $late)
   } finally { Stop-Process -Id $g.Id -ErrorAction SilentlyContinue }
   if (-not $r.WaitForExit(15000)) { Check $false "the reader stops with the game"; Stop-Process -Id $r.Id } else { Check $true "the reader stops with the game" }
