@@ -15,6 +15,11 @@ function bossHtml(b, full, say) {
   const body = (b.spot ? `<p>${esc(say("Weak spot"))}: ${esc(b.spot)}</p>` : "") + (b.weak.length ? `<p>${esc(say("Weak to"))}: ${esc(b.weak.join(", "))}</p>` : "") + list("How to beat it", b.tips.length ? b.tips : b.tip ? [b.tip] : []) + (b.phases ? `<h2>${esc(say("Phases"))}</h2><p>${esc(b.phases)}</p>` : "") + list("Attacks", b.attacks);
   return body ? `<section class="row boss">${body}</section>` : "";
 }
+/** What the boss gives. When the way you win decides it, it's a choice, and it has to be seen before the fight. */
+function prizeHtml(p, say) {
+  if (!p.choice) return `<section class="row prize"><p>${esc(say("Reward"))}: <b>${esc(p.get.map((g) => g.name).join(", "))}</b></p></section>`;
+  return `<section class="row prize"><h2>${esc(p.boss)}: ${esc(say("how you win decides what you get"))}</h2><ul>${p.get.map((g) => `<li>${esc(g.name)}<small>${esc(g.how)}</small></li>`).join("")}</ul></section>`;
+}
 function optionsHtml(p, say) {
   const seg = (k, label, xs) => `<div class="opt" role="radiogroup" aria-label="${esc(say(label))}"><span>${esc(say(label))}</span><span class="seg">${xs.map(([v, t]) => `<button role="radio" aria-checked="${p[k] === v}" data-set="${k}" data-value='${JSON.stringify(v)}'>${esc(typeof t === "string" ? say(t) : t)}</button>`).join("")}</span></div>`;
   const onOff = [[true, "On"], [false, "Off"]], sizes = [0.88, 1, 1.15, 1.3], grounds = [0.6, 0.72, 0.86, 0.96];
@@ -38,13 +43,16 @@ function draw() {
     s += `<section class="now ${now.id !== nowId ? "fresh" : ""}">${icon(now.kind)}<div><h1>${esc(now.text)}</h1>${now.sub ? `<p>${esc(now.sub)}</p>` : ""}</div>${mouse && now.kind !== "done" ? `<button class="icon" data-do="skip" data-id="${esc(now.id)}" title="${esc(say("Skip this step"))}" aria-label="${esc(say("Skip this step"))}">${icon("skip")}</button>` : "<i></i>"}</section>`;
     if (model.steps[1] && !full && !mouse) s += `<p class="then">${esc(say("Then"))}: <b>${esc(model.steps[1].text)}</b></p>`;
     if (model.boss) s += bossHtml(model.boss, full, say);
+    if (model.prize) s += prizeHtml(model.prize, say);
     if (full || mouse) { const rest = model.steps.slice(1, 7); if (rest.length) s += `<section class="row"><ol>${rest.map((x) => stepRow(x, mouse, say("Do this one now"))).join("")}</ol></section>`; }
     if (mouse && model.skipped) s += `<div class="row"><button data-do="restore">${esc(say("Bring back {n} skipped", { n: model.skipped }))}</button></div>`;
-    const finds = [...new Map(model.finds.map((f) => [f.kind + f.name, f])).values()];
-    if (finds.length || model.chests) s += `<section class="row finds" aria-label="${esc(say("In this area"))}">${(full || mouse ? finds : finds.slice(0, 4)).map((f) => `<span class="${f.kind}">${icon(f.kind)}<span>${esc(f.name)}${f.how && (full || mouse) ? `<small>${esc(f.how)}</small>` : ""}</span></span>`).join("")}${model.chests ? `<span>${icon("chest")}${esc(L.sayN(model.chests, "{n} chest", "{n} chests"))}</span>` : ""}</section>`;
+    const finds = [...new Map(model.finds.map((f) => [f.kind + f.name, f])).values()], fresh = finds.filter((f) => !f.have);
+    if ((full || mouse ? finds : fresh).length || model.chests) s += `<section class="row finds" aria-label="${esc(say("In this area"))}">${(full || mouse ? finds : fresh.slice(0, 4)).map((f) => `<span class="${f.kind}${f.have ? " have" : ""}">${icon(f.kind)}<span>${esc(f.name)}${f.have ? `<small>${esc(say("You have it"))}</small>` : f.how && (full || mouse) ? `<small>${esc(f.how)}</small>` : ""}</span></span>`).join("")}${model.chests ? `<span>${icon("chest")}${esc(L.sayN(model.chests, "{n} chest", "{n} chests"))}</span>` : ""}</section>`;
   } else {
     const text = model.status === "town" ? "Ward 13: go through the World Stone" : model.status === "closed" ? "Waiting for Remnant 2" : "Loading";
     s += `<section class="now">${icon(model.status === "town" ? "story" : "explore")}<div><h1>${esc(say(text))}</h1>${model.status === "town" ? `<p>${esc(say("The guide starts when you're in a world"))}</p>` : ""}</div><i></i></section>`;
+    const make = model.crafts || []; // what waits for you in town
+    if (make.length) s += `<section class="row prize"><h2>${esc(say("What your materials can become"))}</h2><ul>${(full || mouse ? make : make.slice(0, 4)).map((c) => `<li>${esc(c.name)}<small>${esc(`${c.who} · ${c.from}`)}${c.lack ? ` · ${esc(L.sayN(c.lack, "{n} Lumenite Crystal short", "{n} Lumenite Crystals short"))}` : ""}</small></li>`).join("")}</ul>${!full && !mouse && make.length > 4 ? `<small>${esc(say("and {n} more", { n: make.length - 4 }))}</small>` : ""}</section>`;
   }
   if (mouse) s += `<div class="row foot"><button data-do="options" aria-expanded="${options}">${icon("options")}<span>${esc(say("Options"))}</span></button><button data-do="game">${icon("back")}<span>${esc(say("Back to the game"))}</span></button></div>${options ? optionsHtml(p, say) : `<p class="row hint">${esc(say("Drag the panel or the arrow to move them"))}</p>`}`;
   else if (!p.met) s += `<p class="row hint"><span><kbd>${esc(keyName(p.keys.panel))}</kbd> ${esc(say("options"))}</span><span><kbd>${esc(keyName(p.keys.map))}</kbd> ${esc(say("map"))}</span><span><kbd>${esc(keyName(p.keys.hide))}</kbd> ${esc(say("hide"))}</span></p>`;

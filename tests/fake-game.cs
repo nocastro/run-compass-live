@@ -93,6 +93,10 @@ static class Fake {
     Action<int, int> show = (cnt, bl) => { for (int i = 0; i < bl; i++) Q(pool + 8 * i, blocks[i]); I(guo + 0x20, objs.Count); I(guo + 0x24, cnt); I(guo + 0x28, n); I(guo + 0x2C, (cnt + 0xFFFF) >> 16); Q(guo + 0x10, chunks); };
     show(first, firstBlocks); Console.WriteLine("ready objects " + objs.Count + " names " + ids.Count + " blocks " + blocks.Count + " guo " + guo.ToString("X")); Console.Out.Flush();
     if (late > 0) { Thread.Sleep(late * 1000); show(objs.Count, blocks.Count); }
+    // what you own: a material (3 of it), another all used up, a weapon
+    long bag = New(3 * 0x28), inv = ofClass["RemnantPlayerInventoryComponent"].Find(x => RQ(x + 0x20) == me); string[] own = { "Material_HexWreath_C", "Material_SoulSliver_C", "Weapon_Nightfall_C" };
+    for (int i = 0; i < 3; i++) { long bp; if (!byPath.TryGetValue(own[i], out bp)) bp = Obj("BlueprintGeneratedClass", byPath["BlueprintGeneratedClass"], own[i], 0, 0x80); long inst = New(0x80); I(inst + P("ItemInstanceData.Quantity"), i == 0 ? 3 : 0); Q(bag + i * 0x28 + P("InventoryItem.ItemBP"), bp); Q(bag + i * 0x28 + P("InventoryItem.InstanceData"), inst); }
+    Q(me + P("CharacterGunfire.CachedInventory"), inv); Q(inv + P("InventoryComponent.Items"), bag); I(inv + P("InventoryComponent.Items") + 8, 3);
     // the game's list of open screens, in turns: none, the menu, the item wheel (you play on with it)
     long hud = one("TPSHud_C"), open = New(8), menu = one("Dialog_InGameMenu_C"), stack = hud + P("UIHud.UIActorStack"); Q(pc + P("PlayerController.MyHUD"), hud); Q(stack, open);
     for (int i = 0; ; i++) { if (i % 3 > 0) Q(open, i % 3 == 1 ? menu : wheel); I(stack + 8, i % 3 == 0 ? 0 : 1); Thread.Sleep(3000); }

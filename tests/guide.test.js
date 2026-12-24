@@ -55,6 +55,16 @@ const tal = (here, done, been) => G.model({ live: { here, been, meta: {}, zones:
   events: [ev("Quest_Story_TalRatha", 101), ev("Quest_Miniboss_Hatchery_V2_OneShot", 167, 2, done), ev("Quest_Boss_TalRatha", 168)] }, L: en }).steps[0];
 assert.equal(tal(5, false, [5]).text, "Go to Rift"); assert.equal(tal(2, false, [2, 5]).text, "Go to Dun"); assert.equal(tal(3, false, [2, 3, 5]).text, "Defeat Primogenitor"); assert.equal(tal(2, true, [2, 3, 5]).text, "Go to Vault");
 const last = tal(1, true, [1, 2, 3, 5]); assert.equal(last.text, "Go to Prison"); assert(last.sub.includes("it takes Soul Spark Cylinder")); assert.equal(tal(5, true, [1, 2, 3, 5]).text, "Defeat Tal Ratha");
+// what you own: rewards you don't have yet, what town can make, and what's left in the area
+const I = require("../src/items.json"), wolf = (have) => G.prize("Pan_Root_Wolf", en, have, "Ravager");
+assert.equal(wolf(null).get.length, 4); assert(wolf(null).choice); assert(!wolf({ Weapon_Merciless: 1 }).get.some((g) => g.name.includes("Merciless")));
+assert.equal(wolf({ [I.classes["Red Doe Staff"]]: 1 }).get.find((g) => /Rebellion/.test(g.name)).name, "Rebellion Spear"); // half of it
+assert.equal(G.prize("Pan_Root_Wraith_Champion", en, { Mod_RottedArrow: 1 }, ""), null); assert.equal(G.prize("Nothing", en, null, ""), null);
+const town = (have) => G.crafts(en, have).map((c) => [c.name, c.who, c.lack]);
+assert.deepEqual(town({ Material_TormentorsPommel: 1, Material_HexWreath: 1, Material_LumeniteCrystal: 6 }), [["Creeping Mist", "McCabe", 0], ["Wrathbringer", "McCabe", 1]]);
+assert.deepEqual(town({ Material_TormentorsPommel: 1, Weapon_Wrathbringer: 1 }), []); assert.deepEqual(town(null), []); assert.deepEqual(town({}), []);
+for (const [, b] of Object.entries(I.bosses)) for (const [names, h, pt] of b.get) { for (const n of names) assert(I.classes[n], n); assert(!b.or || (h && pt), names[0]); }
+for (const [mat, , r, who] of I.crafts) assert(/^Material_/.test(mat) && I.classes[r] && !/^Material_/.test(I.classes[r]) && who, r); // some wiki pages give the material's class for what it makes
 // side rooms say what they give
 const P = require("../src/places.json"); for (const [k, x] of Object.entries(P)) assert(/^(Quest_Injectable|(Quest_)?OverworldPOI)_/.test(k) && x.items.length && x.how.length === 2 && x.how.every(Boolean), k);
 

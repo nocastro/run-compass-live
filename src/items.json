@@ -1,0 +1,1062 @@
+{
+"classes": {
+"Abrasive Rounds": "Mod_AbrasiveRounds",
+"All-Seeing Eye": "Consumable_AllSeeingEye",
+"Alpha / Omega": "Weapon_AlphaOmega",
+"Anguish": "Weapon_Anguish",
+"Aphelion": "Weapon_Aphelion",
+"Archer's Crest": "Ring_ArchersCrest",
+"Astral Burst": "Mod_AstralBurst",
+"Atom Splitter": "Weapon_AtomSplitter",
+"Band Band": "Ring_BandBand",
+"Bandit": "MetaGem_Bandit",
+"Barkskin": "Trait_Barkskin",
+"Berserker's Crest": "Ring_BerserkersCrest",
+"Black Greatsword": "Weapon_BlackGreatsword",
+"Black Pawn Stamp": "Ring_BlackPawnStamp",
+"Blackout Ring": "Ring_BlackoutRing",
+"Blasting Cap Ring": "Ring_BlastingCapRing",
+"Blood Bond": "Trait_BloodBond",
+"Blood Draw": "Mod_BloodDraw",
+"Bloodstream": "Trait_Bloodstream",
+"Blooming Heart": "Relic_Consumable_BloomingHeart",
+"Bore": "Mod_Bore",
+"Broken Timepiece": "Material_BrokenTimepiece",
+"Bulletweaver": "MetaGem_Bulletweaver",
+"Burden of the Departed": "Ring_BurdenOfTheDeparted",
+"Burden of the Divine": "Ring_BurdenOfTheDivine",
+"Burden of the Follower": "Ring_BurdenOfTheFollower",
+"Burden of the Protector": "Ring_BurdenOfTheProtector",
+"Burden of the Stargazer": "Ring_BurdenOfTheStargazer",
+"Burden of the Warlock": "Ring_BurdenOfTheWarlock",
+"Bypass Primer": "Ring_BypassPrimer",
+"Caduceus Idol": "Engram_Medic",
+"Cervine Keepsake": "Amulet_CervineKeepsake",
+"Cleansing Stone": "Amulet_CleansingStone",
+"Combat Shield Generator": "Ring_CombatShieldGenerator",
+"Command Module": "Engram_Warden",
+"Constant Variable Ring": "Ring_ConstantVariableRing",
+"Corrosive Rounds": "Mod_CorrosiveRounds",
+"Creeping Mist": "Mod_CreepingMist",
+"Crescent Moon": "Weapon_CrescentMoon",
+"Crimson Dreamstone": "Ring_CrimsonDreamstone",
+"Crown of the Red Prince": "Armor_Head_RedPrince",
+"Cube Gun": "Weapon_CubeGun",
+"Cursed Effigy": "Engram_Ritualist",
+"Dark Matter Gauntlets": "Weapon_DarkMatterGauntlets",
+"Death-Soaked Idol": "Amulet_DeathSoakedIdol",
+"Deceit": "Weapon_Deceit",
+"Defrag": "Mod_Defrag",
+"Detonation Trigger": "Amulet_DetonationTrigger",
+"Disengage": "MetaGem_Disengage",
+"Drakestone Pearl": "Ring_DrakestonePearl",
+"Drzyr Caliper": "Engram_Engineer",
+"Effigy Pendant": "Amulet_EffigyPendant",
+"Embrace of Sha'Hala": "Ring_DowngradedRing",
+"Energy Wall": "Mod_EnergyWall",
+"Enigma": "Weapon_Enigma",
+"Excess Coil": "Ring_ExcessCoil",
+"Extender": "MetaGem_Extender",
+"Faelin's Sigil": "Ring_FaelinsSigil",
+"Faerin's Sigil": "Ring_FaerinsSigil",
+"Familiar": "Mod_Familiar",
+"Fargazer": "Mod_Fargazer",
+"Feral Judgement": "Weapon_FeralJudgment",
+"Firestorm": "Mod_Firestorm",
+"Flying Bomb Trap": "Mod_FlyingBombTrap",
+"Focusing Shard": "Ring_FocusedJewel",
+"Gas Giant": "Weapon_TalRatha_Hammer",
+"Generating Band": "Ring_GeneratingBand",
+"Godsplitter": "Weapon_Godsplitter",
+"Golden Compass": "Engram_Explorer",
+"Golden Ribbon": "Amulet_GoldenRibbon",
+"Gossamer Heart": "Relic_Consumable_GossamerHeart",
+"Hallowed Egg": "Amulet_HallowedEgg",
+"Hardcore Metal Band": "Ring_HardcoreMetalBand",
+"Hardened Coil": "Ring_HardenedCoil",
+"Harvester Bots": "Mod_HarvesterBots",
+"Heatwave": "Mod_Heatwave",
+"Helix": "Mod_Helix",
+"Hexahedron": "Engram_Archon",
+"Huntress Spear": "Weapon_HuntressSpear",
+"Insight": "Trait_Insight",
+"Insipid Talon": "Amulet_InsipidTalon",
+"Insulation Driver": "Amulet_InsulationDriver",
+"Iron Cylinder": "Engram_Gunslinger",
+"Knight Guard": "Mod_KnightGuard",
+"Kuri Kuri Charm": "Amulet_KuriKuriCharm",
+"Lithic Signet": "Ring_LithicSignet",
+"Low Yield Recovery Ring": "Ring_LowYieldRecoveryRing",
+"Mark of the Destroyer": "Ring_MarkOfTheDestroyer",
+"Merciless": "Weapon_Merciless",
+"Meridian": "Weapon_Meridian",
+"Mirage": "Weapon_Mirage",
+"Momentum Driver": "Ring_MomentumDriver",
+"Monarch": "Weapon_Monarch",
+"Monolith": "Weapon_Monolith",
+"Monorail": "Weapon_Monorail",
+"Moon Stone": "Amulet_MoonStone",
+"Mysterious Stone": "Material_Engram_Alchemist",
+"Navigator's Helm": "Armor_Head_PilotsHelm",
+"Nebula": "Weapon_Nebula",
+"Necklace of Flowing Life": "Amulet_NecklaceOfFlowingLife",
+"Nightfall": "Weapon_Nightfall",
+"Nightshade": "Weapon_Nightshade",
+"Ornate Flail": "Weapon_OrnateFlail",
+"Overflow": "Mod_Overflow",
+"Pan War Band": "Ring_PanWarBand",
+"Philosopher's Stone": "Engram_Alchemist",
+"Plasma Cutter": "Weapon_PlasmaCutter",
+"Prismatic Driver": "Mod_PrismaticDriver",
+"Propulsion Loop": "Ring_PropulsionLoop",
+"Quantum Memory": "Amulet_QuantumMemory",
+"Quilted Heart": "Relic_Consumable_QuiltedHeart",
+"Ravager's Mark": "Amulet_RavagersMark",
+"Rebellion Spear": "Weapon_RebellionSpear",
+"Recovery": "Trait_Recovery",
+"Red Doe Staff": "Weapon_RedDoeStaff",
+"Repercussion": "MetaGem_Repercussion",
+"Rerouting Cable": "Ring_ReroutingCable",
+"Ring of Crisis": "Ring_RingOfCrisis",
+"Ring of Deflection": "Ring_RingOfDeflection",
+"Ring of Spears": "Mod_RingOfSpears",
+"Ring of Spirits": "Ring_RingOfSpirits",
+"Ring of the Castaway": "Ring_RingOfTheCastaway",
+"Ring of the Damned": "Ring_StrongArmBand",
+"Rootlash": "Mod_Rootlash",
+"Rotted Arrow": "Mod_RottedArrow",
+"Rune Pistol": "Weapon_RunePistol",
+"Rusted Heirloom": "Ring_RustedHeirloom",
+"Sapphire Dreamstone": "Ring_SapphireDreamstone",
+"Scholar": "Trait_Scholar",
+"Serrated Root Blade": "Engram_Invader",
+"Shaed Stone": "Ring_ShaedStone",
+"Shielding Shot": "Mod_ShieldingShot",
+"Shiny Hog Lure": "Ring_ShinyHogLure",
+"Short Circuit": "Amulet_ShortCircuit",
+"Silent Whistle": "Engram_Handler",
+"Silver Ribbon": "Amulet_SilverRibbon",
+"Skewer 2.0": "Mod_Skewer",
+"Slayer's Crest": "Ring_SlayersCrest",
+"Sniper War Medal": "Engram_Hunter",
+"Song of Eafir": "Mod_SongOfEafir",
+"Soulbinder": "Mod_Soulbinder",
+"Space Crabs": "Mod_SpaceCrabs",
+"Spectral Blade": "Weapon_SpectralBlade",
+"Spirit Flute": "Engram_Invoker",
+"Stasis Beam": "Mod_StasisBeam",
+"Steadfast": "MetaGem_Steadfast",
+"Steel Enswell": "Engram_Challenger",
+"Stockpile Charger": "Ring_StockpileCharger",
+"Stonebreaker": "Weapon_Stonebreaker",
+"Subterfuge Link": "Ring_SubterfugeLink",
+"Talisman of the Sun": "Amulet_TalismanOfTheSun",
+"Tear of Lydusa": "Ring_TearOfLydusa",
+"Thorn": "Weapon_Thorn",
+"Thousand Cuts": "MetaGem_ThousandCuts",
+"Time Lapse": "Mod_TimeLapse",
+"Timekeeper's Jewel": "Ring_TimekeepersJewel",
+"Timewave": "MetaGem_Timewave",
+"Token of Favor": "Ring_TokenOfFavor",
+"Tomb Dweller's Ring": "Ring_TombDwellersRing",
+"Tome of the Bringer": "Engram_Summoner",
+"Transpose": "MetaGem_Transpose",
+"Tremor": "Mod_Tremor",
+"Twisted Arbalest": "Weapon_TwistedArbalest",
+"Twisting Wounds": "MetaGem_TwistingWounds",
+"Venerated Spearhead": "Material_VeneratedSpearhead",
+"Void Heart": "Relic_Consumable_VoidHeart",
+"Void Idol": "Amulet_VoidIdol",
+"Voidlight": "Mod_Voidlight",
+"Voltaic Rondure": "Mod_VoltaicRondure",
+"White Pawn Stamp": "Ring_WhitePawnStamp",
+"Wind Hollow Circlet": "Ring_WindHollowCirclet",
+"Witchfire": "Mod_Witchfire",
+"Wrathbringer": "Weapon_Wrathbringer"
+},
+"crafts": [
+[
+"Material_AcidicJawbone",
+"Acidic Jawbone",
+"Gas Giant",
+"McCabe"
+],
+[
+"Material_AlkahestPowder",
+"Alkahest Powder",
+"Witchfire",
+"McCabe"
+],
+[
+"Material_Engram_Engineer",
+"Alien Device",
+"Drzyr Caliper",
+"Wallace"
+],
+[
+"Material_AgnosiaDriftwood",
+"Agnosia Driftwood",
+"Fargazer",
+"McCabe"
+],
+[
+"Material_AgonySpike",
+"Agony Spike",
+"Monarch",
+"McCabe"
+],
+[
+"Material_AnamysEcho",
+"Anamy's Echo",
+"Crescent Moon",
+"McCabe"
+],
+[
+"Material_BlackMetalBars",
+"Black Metal Bars",
+"Black Greatsword",
+"McCabe"
+],
+[
+"Material_BlackMass",
+"Black Mass",
+"Dark Matter Gauntlets",
+"McCabe"
+],
+[
+"Material_BoneSap",
+"Bone Sap",
+"Voltaic Rondure",
+"McCabe"
+],
+[
+"Material_BloodySteelSplinter",
+"Bloody Steel Splinter",
+"Blood Draw",
+"McCabe"
+],
+[
+"Material_BlossomingCore",
+"Blossoming Core",
+"Mirage",
+"McCabe"
+],
+[
+"Material_BrokenTimepiece",
+"Broken Timepiece",
+"Time Lapse",
+"McCabe"
+],
+[
+"Material_Engram_Explorer",
+"Broken Compass",
+"Golden Compass",
+"Wallace"
+],
+[
+"Material_CeramicFlask",
+"Ceramic Flask",
+"Flying Bomb Trap",
+"McCabe"
+],
+[
+"Material_CipherRod",
+"Cipher Rod",
+"Enigma",
+"McCabe"
+],
+[
+"Material_ConfluxPrism",
+"Conflux Prism",
+"Cube Gun",
+"McCabe"
+],
+[
+"Material_CordycepGland",
+"Cordyceps Gland",
+"Tremor",
+"McCabe"
+],
+[
+"Material_CrimsonMembrane",
+"Crimson Membrane",
+"Merciless",
+"McCabe"
+],
+[
+"Material_CrackedShell",
+"Cracked Shell",
+"Space Crabs",
+"McCabe"
+],
+[
+"Material_CrematedSoulAsh",
+"Cremated Soul Ash",
+"Knight Guard",
+"McCabe"
+],
+[
+"Material_CursedDreamSilks",
+"Cursed Dream Silks",
+"Nightfall",
+"McCabe"
+],
+[
+"Material_DecrepitRune",
+"Decrepit Rune",
+"Rune Pistol",
+"McCabe"
+],
+[
+"Material_DoesAntler",
+"Doe's Antler",
+"Red Doe Staff",
+"McCabe"
+],
+[
+"Material_EidolonShard",
+"Eidolon Shard",
+"Spectral Blade",
+"McCabe"
+],
+[
+"Material_DreadCore",
+"Dread Core",
+"Skewer 2.0",
+"McCabe"
+],
+[
+"Material_Engram_Summoner",
+"Faded Grimoire",
+"Tome of the Bringer",
+"Wallace"
+],
+[
+"Material_EscalationCircuit",
+"Escalation Circuit",
+"Overflow",
+"McCabe"
+],
+[
+"Material_EternityChamber",
+"Eternity Chamber",
+"Monorail",
+"McCabe"
+],
+[
+"Material_EyeOfLydusa",
+"Eye of Lydusa",
+"Monolith",
+"McCabe"
+],
+[
+"Material_FaithSeed",
+"Faith Seed",
+"Astral Burst",
+"McCabe"
+],
+[
+"Material_ForgottenMemory",
+"Forgotten Memory",
+"Alpha / Omega",
+"McCabe"
+],
+[
+"Material_ForlornFragment",
+"Forlorn Fragment",
+"Firestorm",
+"McCabe"
+],
+[
+"Material_ForgeEmber",
+"Forge Ember",
+"Heatwave",
+"McCabe"
+],
+[
+"Material_HollowHeart",
+"Hollow Heart",
+"Stonebreaker",
+"McCabe"
+],
+[
+"Material_HexWreath",
+"Hex Wreath",
+"Creeping Mist",
+"McCabe"
+],
+[
+"Material_HeartSeed",
+"Heart Seed",
+"Soulbinder",
+"McCabe"
+],
+[
+"Material_IonRod",
+"Ion Rod",
+"Shielding Shot",
+"McCabe"
+],
+[
+"Material_ImpostersHeart",
+"Imposter's Heart",
+"Deceit",
+"McCabe"
+],
+[
+"Material_IonicCrystal",
+"Ionic Crystal",
+"Energy Wall",
+"McCabe"
+],
+[
+"Material_MeldedHilt",
+"Melded Hilt",
+"Godsplitter",
+"McCabe"
+],
+[
+"Material_Engram_Medic",
+"Medic Pin",
+"Caduceus Idol",
+"Wallace"
+],
+[
+"Material_Engram_Alchemist",
+"Mysterious Stone",
+"Philosopher's Stone",
+"Wallace"
+],
+[
+"Material_MutatedGrowth",
+"Mutated Growth",
+"Bore",
+"McCabe"
+],
+[
+"Material_Engram_Challenger",
+"Old Metal Tool",
+"Steel Enswell",
+"Wallace"
+],
+[
+"Material_NightweaversFinger",
+"Nightweaver's Finger",
+"Nightshade",
+"McCabe"
+],
+[
+"Material_NecrocyteStrand",
+"Necrocyte Strand",
+"Defrag",
+"McCabe"
+],
+[
+"Material_OccultVessel",
+"Occult Vessel",
+"Anguish",
+"McCabe"
+],
+[
+"Material_Engram_Invoker",
+"Old Flute",
+"Spirit Flute",
+"Wallace"
+],
+[
+"Material_Engram_Handler",
+"Old Whistle",
+"Silent Whistle",
+"Wallace"
+],
+[
+"Material_PallidLodestone",
+"Pallid Lodestone",
+"Abrasive Rounds",
+"McCabe"
+],
+[
+"Material_RavagersMaw",
+"Ravager's Maw",
+"Feral Judgement",
+"McCabe"
+],
+[
+"Material_Engram_Ritualist",
+"Ragged Poppet",
+"Cursed Effigy",
+"Wallace"
+],
+[
+"Material_RegurgitatedSpinySac",
+"Regurgitated Spiny Sac",
+"Thorn",
+"McCabe"
+],
+[
+"Material_ReplicationPod",
+"Replication Pod",
+"Harvester Bots",
+"McCabe"
+],
+[
+"Material_Engram_Hunter",
+"Rusty Medal",
+"Sniper War Medal",
+"Wallace"
+],
+[
+"Material_SacredHuntFeather",
+"Sacred Hunt Feather",
+"Familiar",
+"McCabe"
+],
+[
+"Material_ScrollOfBinding",
+"Scroll of Binding",
+"Song of Eafir",
+"McCabe"
+],
+[
+"Material_SentrysOldIris",
+"Sentry's Old Iris",
+"Prismatic Driver",
+"McCabe"
+],
+[
+"Material_SeekerResidue",
+"Seeker Residue",
+"Helix",
+"McCabe"
+],
+[
+"Material_SoulSliver",
+"Soul Sliver",
+"Rotted Arrow",
+"McCabe"
+],
+[
+"Material_SpicedBile",
+"Spiced Bile",
+"Nebula",
+"McCabe"
+],
+[
+"Material_StasisCore",
+"Stasis Core",
+"Stasis Beam",
+"McCabe"
+],
+[
+"Material_Engram_Archon",
+"Strange Box",
+"Hexahedron",
+"Wallace"
+],
+[
+"Material_TaintedIchor",
+"Tainted Ichor",
+"Corrosive Rounds",
+"McCabe"
+],
+[
+"Material_TormentorsPommel",
+"Tormentor's Pommel",
+"Wrathbringer",
+"McCabe"
+],
+[
+"Material_TwistedLazurite",
+"Twisted Lazurite",
+"Twisted Arbalest",
+"McCabe"
+],
+[
+"Material_TwilightDactylus",
+"Twilight Dactylus",
+"Rootlash",
+"McCabe"
+],
+[
+"Material_VoidCinder",
+"Void Cinder",
+"Aphelion",
+"McCabe"
+],
+[
+"Material_VoidlightCore",
+"Voidlight Core",
+"Voidlight",
+"McCabe"
+],
+[
+"Material_VeneratedSpearhead",
+"Venerated Spearhead",
+"Huntress Spear",
+"McCabe"
+],
+[
+"Material_Engram_Invader",
+"Wooden Shiv",
+"Serrated Root Blade",
+"Wallace"
+],
+[
+"Material_WretchedSkull",
+"Wretched Skull",
+"Ring of Spears",
+"McCabe"
+],
+[
+"Material_Engram_Gunslinger",
+"Worn Cylinder",
+"Iron Cylinder",
+"Wallace"
+],
+[
+"Material_Engram_Warden",
+"Weathered Mechanism",
+"Command Module",
+"Wallace"
+]
+],
+"bosses": {
+"Pan_Root_Wolf": {
+"or": 1,
+"get": [
+[
+[
+"Merciless"
+],
+"Let him eat the Doe",
+"Deixe ele comer a Corça"
+],
+[
+[
+"Red Doe Staff",
+"Rebellion Spear"
+],
+"Heal the Doe with your relic; afterwards talk to Bedel for the spear",
+"Cure a Corça com a sua relíquia; depois fale com Bedel para ganhar a lança"
+],
+[
+[
+"Feral Judgement"
+],
+"Start the fight and kill the Doe before he eats her",
+"Comece a luta e mate a Corça antes que ele a coma"
+],
+[
+[
+"Ravager's Mark"
+],
+"Kill the Doe without touching him: he won't fight you",
+"Mate a Corça sem encostar nele: ele não luta com você"
+]
+]
+},
+"Alepsis_Taura": {
+"or": 1,
+"at": [
+"Agronomy Sector",
+"Withered Necropolis"
+],
+"get": [
+[
+[
+"Dark Matter Gauntlets",
+"Insight"
+],
+"Destroy only one of its two manifestations before the fight",
+"Destrua só uma das duas manifestações antes da luta"
+],
+[
+[
+"Monorail",
+"Insight"
+],
+"Leave both manifestations alone",
+"Não toque em nenhuma das duas manifestações"
+]
+]
+},
+"Pan_Root_ManyFaces_Motherbrain": {
+"or": 1,
+"get": [
+[
+[
+"Twisted Arbalest"
+],
+"Kill the guardian, let the Corruptor revive it once, then kill the Corruptor",
+"Mate o guardião, deixe o Corruptor revivê-lo uma vez e só então mate o Corruptor"
+],
+[
+[
+"Stonebreaker"
+],
+"Kill the Corruptor without letting it revive the guardian",
+"Mate o Corruptor sem deixar que ele reviva o guardião"
+]
+]
+},
+"Fae_King": {
+"or": 1,
+"get": [
+[
+[
+"Deceit",
+"Faerin's Sigil"
+],
+"Defeat Faelin in Beatific Gallery, then talk to Faerin",
+"Derrote Faelin na Galeria Beatífica e depois fale com Faerin"
+],
+[
+[
+"Godsplitter",
+"Faelin's Sigil"
+],
+"Defeat Faerin in Malefic Gallery, then talk to Faelin",
+"Derrote Faerin na Galeria Maléfica e depois fale com Faelin"
+]
+]
+},
+"Pan_Lydusa": {
+"or": 1,
+"get": [
+[
+[
+"Monolith"
+],
+"Fight her",
+"Lute com ela"
+],
+[
+[
+"Mirage"
+],
+"Don't fight: light the 5 braziers in Goddess's Rest and offer the Cherished Fracture",
+"Não lute: acenda os 5 braseiros no Repouso da Deusa e ofereça a Fratura Querida"
+],
+[
+[
+"Tear of Lydusa"
+],
+"Either way: leave, come back, and it's on the ground where she was",
+"Nos dois casos: saia, volte, e ele está no chão onde ela estava"
+]
+]
+},
+"Guardian_Phantom": {
+"or": 1,
+"get": [
+[
+[
+"Spectral Blade",
+"Void Heart"
+],
+"Don't use the Override Pin. The heart: a day later, in real time, the Custodian's ship reaches Alepsis-Taura",
+"Não use o item Sobrepor Pin. O coração: um dia depois, no tempo real, a nave do Vigia chega a Alepsis-Taura"
+],
+[
+[
+"Aphelion"
+],
+"Put the Override Pin, from a tower in Timeless Horizon, in the console up the elevator",
+"Coloque o item Sobrepor Pin, que fica numa torre do Horizonte Eterno, no console no alto do elevador"
+],
+[
+[
+"Embrace of Sha'Hala"
+],
+"Talk to the Custodian afterwards",
+"Fale com o Vigia depois"
+]
+]
+},
+"Tal_Ratha": {
+"or": 1,
+"get": [
+[
+[
+"Nebula"
+],
+"Refuse to be preserved and fight him",
+"Recuse ser preservado e lute com ele"
+],
+[
+[
+"Gas Giant"
+],
+"Agree to be preserved: the fight is another one",
+"Aceite ser preservado: a luta é outra"
+],
+[
+[
+"Void Idol"
+],
+"Either way: use the echo at the Drzyr Replicator",
+"Nos dois casos: use o eco no Replicador Drzyr"
+]
+]
+},
+"Nightweaver": {
+"or": 1,
+"get": [
+[
+[
+"Nightshade"
+],
+"Destroy her heart, easiest while she calls the insects; a grab brings it back, so break it again",
+"Destrua o coração, mais fácil enquanto ela chama os insetos; se ela agarrar você, ele volta: quebre de novo"
+],
+[
+[
+"Nightfall"
+],
+"Kill her with her heart still whole",
+"Mate-a com o coração ainda inteiro"
+]
+]
+},
+"Fae_Crimson_King": {
+"or": 1,
+"get": [
+[
+[
+"Firestorm"
+],
+"Kill him",
+"Mate-o"
+],
+[
+[
+"Blood Draw"
+],
+"Pay him 3 Crimson King Coins",
+"Pague 3 Moedas do Rei Carmesim"
+],
+[
+[
+"Crown of the Red Prince"
+],
+"Kill him with the Assassin's Dagger: only the last blow counts",
+"Mate-o com a Adaga do Assassino: só o último golpe conta"
+]
+]
+},
+"True_King": {
+"or": 1,
+"get": [
+[
+[
+"Monarch"
+],
+"Kill him with his weapon still whole",
+"Mate-o com a arma dele ainda inteira"
+],
+[
+[
+"Wrathbringer"
+],
+"Destroy his weapon first",
+"Destrua a arma dele antes"
+],
+[
+[
+"Burden of the Departed"
+],
+"Win wearing Burden of the Divine",
+"Vença usando o Fardo do Divino"
+],
+[
+[
+"Insipid Talon"
+],
+"Win without taking any damage",
+"Vença sem levar nenhum dano"
+]
+]
+},
+"Root_WorldBoss": {
+"get": [
+[
+[
+"Alpha / Omega"
+]
+],
+[
+[
+"Golden Compass"
+]
+],
+[
+[
+"Scholar"
+]
+]
+]
+},
+"Lab_Cube": {
+"get": [
+[
+[
+"Cube Gun"
+]
+]
+]
+},
+"Dran_Bloat_Mini_Boss": {
+"get": [
+[
+[
+"Voltaic Rondure"
+]
+]
+]
+},
+"Impaler_MiniBoss": {
+"get": [
+[
+[
+"Ring of Spears"
+]
+]
+]
+},
+"Pan_Kiln_Miniboss": {
+"get": [
+[
+[
+"Heatwave"
+]
+]
+]
+},
+"Dran_Miniboss": {
+"get": [
+[
+[
+"Witchfire"
+]
+]
+]
+},
+"Pan_Root_Horror_Champion": {
+"get": [
+[
+[
+"Rootlash"
+]
+]
+]
+},
+"Pan_Root_Cultist_Champion": {
+"get": [
+[
+[
+"Fargazer"
+]
+]
+]
+},
+"Fae_Archon_Mini_Boss": {
+"get": [
+[
+[
+"Corrosive Rounds"
+]
+]
+]
+},
+"Pan_Root_Flyer_Champion": {
+"get": [
+[
+[
+"Tremor"
+]
+]
+]
+},
+"Harvester_Miniboss": {
+"get": [
+[
+[
+"Harvester Bots"
+]
+]
+]
+},
+"Pan_Root_Wraith_Champion": {
+"get": [
+[
+[
+"Rotted Arrow"
+]
+]
+]
+},
+"Phantom_Miniboss": {
+"get": [
+[
+[
+"Helix"
+]
+]
+]
+},
+"Amalgam_Miniboss": {
+"get": [
+[
+[
+"Voidlight"
+]
+]
+]
+},
+"CustodianEye_Miniboss": {
+"get": [
+[
+[
+"Prismatic Driver"
+]
+]
+]
+},
+"Sunken_Witch_MiniBoss": {
+"get": [
+[
+[
+"Creeping Mist"
+]
+]
+]
+},
+"Pan_ShiftingSoldier_Miniboss": {
+"get": [
+[
+[
+"Abrasive Rounds"
+]
+]
+]
+},
+"Crab_Hatchery_Miniboss": {
+"get": [
+[
+[
+"Space Crabs"
+]
+]
+]
+},
+"Abomination_Miniboss": {
+"get": [
+[
+[
+"Bore"
+]
+]
+]
+}
+}
+}

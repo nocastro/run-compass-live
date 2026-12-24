@@ -6,6 +6,7 @@
 const { WORLD } = require("../ui/words");
 const Bestiary = require("../ui/bestiary");
 const TACTICS = require("./bosses.json");
+const ITEMS = require("./items.json"); // from the wiki, by the game's own classes: { classes: name -> class, crafts: [material, its name, what it makes, who], bosses: row -> what it gives }
 const PLACES = require("./places.json"); // side rooms and encounters: what they give and how, by the class of their quest
 
 // a quest's boss -> its row in the game's tables (ui/bestiary.js), checked against each boss's page and row name in remnant2.wiki.gg
@@ -51,26 +52,40 @@ function spellings(s) {
   const own = low.replace(/^(\w+)s /, "$1's "); // ScavengersBauble: Scavenger's Bauble
   return [...new Set([low, w, own])];
 }
+/** Whether you own an item, by its English name (have: what the reader says you own, or null). */
+const owns = (have, n) => !!have && ITEMS.classes[n] in have;
+/** What beating a boss gives, and how: which way you win decides it, once a run. Only what you don't own yet; null when that's nothing. */
+function prize(row, L, have, boss) {
+  const p = ITEMS.bosses[row]; if (!p) return null;
+  const get = p.get.filter(([names]) => !names.every((n) => owns(have, n))).map(([names, en, pt]) => ({ name: names.filter((n) => !owns(have, n)).map(L.name).join(", "), how: (L.lang === "pt" ? pt : en) || "" }));
+  return get.length ? { row, boss, choice: !!p.or, get } : null;
+}
+/** What the people of Ward 13 can make for you with the materials you carry, what you can pay for first. */
+function crafts(L, have) {
+  const crystals = (have || {}).Material_LumeniteCrystal || 0;
+  return ITEMS.crafts.filter(([mat, , result]) => have && mat in have && !owns(have, result))
+    .map(([, from, result, who]) => ({ name: L.name(result), from: L.name(from), who, lack: Math.max(0, (/^Weapon_/.test(ITEMS.classes[result]) ? 7 : 5) - crystals) })).sort((a, b) => a.lack - b.lack);
+}
 /** The rings, amulets, books and side rooms the game put in this area and that are still there: [{ id, kind, name }]. Where exactly, it doesn't say. */
-function finds(events, zones, here, L) {
+function finds(events, zones, here, L, have = null) {
   const out = [], dungeons = new Set(zones.map((z) => z.QuestID));
   for (const e of events) {
     const p = e.props || {}, cls = base(e.cls);
     if (p.ZoneID !== here.ID || complete(e) || dungeons.has(p.ID)) continue;
     const loot = ((e.components || {}).Loot || {}).Spawns || [];
     if (loot.length && loot.every((s) => s.Destroyed)) continue; // picked up
-    let m, kind = "", name = "", how = "";
-    if ((m = /^Quest_Event_(Ring|Amulet)_(.+)$/.exec(cls))) { kind = m[1].toLowerCase(); const real = spellings(m[2]).map(L.known).find(Boolean); name = real || (/^\d+$/.test(m[2]) ? L.say(m[1]) : spellings(m[2])[0]); }
+    let m, kind = "", name = "", how = "", mine = false;
+    if ((m = /^Quest_Event_(Ring|Amulet)_(.+)$/.exec(cls))) { kind = m[1].toLowerCase(); const real = spellings(m[2]).map(L.known).find(Boolean); name = real || (/^\d+$/.test(m[2]) ? L.say(m[1]) : spellings(m[2])[0]); mine = !!have && `${m[1]}_${m[2]}` in have; }
     else if (/^Quest_Event_Trait_?[Bb]ook/.test(cls)) { kind = "book"; name = L.name("Tome of Knowledge"); }
     else if (/^Quest_Event_.*Simulacrum/.test(cls)) { kind = "simulacrum"; name = L.name("Simulacrum"); }
     else if (/^Quest_Event_Bloodmoon/.test(cls)) { kind = "place"; name = L.say("Blood Moon altar"); }
-    else if (PLACES[cls]) { const x = PLACES[cls], got = x.items.map(L.name).join(", "); kind = "place"; name = x.name ? L.name(x.name) + ": " + got : got; how = x.how[L.lang === "pt" ? 1 : 0]; }
+    else if (PLACES[cls]) { const x = PLACES[cls], left = x.items.filter((n) => !owns(have, n)), got = (left.length ? left : x.items).map(L.name).join(", "); mine = !left.length; kind = "place"; name = x.name ? L.name(x.name) + ": " + got : got; how = x.how[L.lang === "pt" ? 1 : 0]; }
     else if (/^Quest_Injectable_/.test(cls)) { kind = "place"; name = L.say("Side room with a reward"); }
     else if (/^Quest_OverworldPOI_/.test(cls)) { kind = "place"; name = L.say("Special encounter"); }
-    if (kind) out.push({ id: "f:" + p.ID, kind, name, how });
+    if (kind) out.push({ id: "f:" + p.ID, kind, name, how, have: mine });
   }
   const order = ["ring", "amulet", "simulacrum", "book", "place"];
-  return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  return out.sort((a, b) => a.have - b.have || order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 /** The first way to take from `here` towards an area in `ends` (NameIDs), and the area it leads to: { links, next, hops }, or null.
     enter(from, to): can you go in that way? */
@@ -96,9 +111,9 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
     if (!isBoss(e) || !e.props || e.props.ZoneID != null) return e;
     const l = zones.filter((z) => z.QuestID === e.props.ID).flatMap((z) => z.ZoneLinks || []).filter((x) => zones.some((z) => z.NameID === x.DestinationZone && z.QuestID !== e.props.ID && z.NameID !== "103_Zone_Labyrinth")), way = l.find((x) => /Boss/.test(x.NameID)) || l[0];
     return way ? { ...e, props: { ...e.props, ZoneID: zones.find((z) => z.NameID === way.DestinationZone).ID } } : e;
-  }), base0 = { status, lang: L.lang, place: "", world: "", steps: [], finds: [], chests: 0, skipped: 0, nav: null, boss: null };
+  }), base0 = { status, lang: L.lang, place: "", world: "", steps: [], finds: [], chests: 0, skipped: 0, nav: null, boss: null, prize: null, crafts: [] };
   if (status !== "game" || !live || live.here == null) return { ...base0, status: status === "closed" ? "closed" : "loading" };
-  if (live.here === "town") return { ...base0, status: "town", place: L.name("Ward 13") };
+  if (live.here === "town") return { ...base0, status: "town", place: L.name("Ward 13"), crafts: crafts(L, live.have) };
   const here = zones.find((z) => String(z.ID) === String(live.here));
   if (!here) return { ...base0, status: "loading" };
   const P = poi && String(poi.zone) === String(here.ID) ? poi : null, name = (z) => z.LocalLabel || z.Label || "";
@@ -124,7 +139,7 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
   /** The dungeon of quest e, seen from outside. */
   const dungeon = (e) => {
     const cls = base(e.cls), ends = zones.filter((z) => z.QuestID === e.props.ID), world = /^Quest_Boss_/.test(cls), mini = /^Quest_Miniboss_|TowerBoss/.test(cls), needed = !world && ends.some((z) => through(z, e));
-    return ends.length > 0 && go("d:" + e.props.ID, ends, { text: L.say("Go to {x}", { x: name(ends[0]) }), sub: [L.say(world ? "World boss" : mini ? "Boss dungeon" : "Side dungeon"), needed ? L.say("the story goes through it") : "", ...missing(e)].filter(Boolean).join(" · "), rank: world ? 2 : e.props.ZoneID === here.ID ? 0 : needed ? 1 : 3 });
+    return ends.length > 0 && go("d:" + e.props.ID, ends, { text: L.say("Go to {x}", { x: name(ends[0]) }), sub: [L.say(world ? "World boss" : mini ? "Boss dungeon" : "Side dungeon"), needed ? L.say("the story goes through it") : "", ...missing(e)].filter(Boolean).join(" · "), rank: world ? 2 : e.props.ZoneID === here.ID ? 0 : needed ? 1 : 3, prize: BOSS[cls] });
   };
 
   const carried = ((((live.meta || {}).components || {}).RemnantPlayerInventory || {}).Items || []).map((i) => String(i.ItemBP || ""));
@@ -187,11 +202,14 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
   const i = left.findIndex((s) => s.id === pinned); if (i > 0) left.unshift(...left.splice(i, 1));
   if (left[0] && P && !left[0].at && /^(go|back|story)$/.test(left[0].kind)) left[0].sub = [left[0].sub, L.say("no arrow: the way there isn't known yet")].filter(Boolean).join(" · ");
   const now = left[0] || null, boss = now && now.row ? bossInfo(now.row, L, enemies, bossName(now.row), ((P && P.weak) || []).length) : null;
+  // a choice made before you get to the boss: said where it's made
+  const early = Object.keys(ITEMS.bosses).find((r) => (ITEMS.bosses[r].at || []).some((n) => n === here.Label || L.name(n) === name(here)) && events.some((e) => BOSS[base(e.cls)] === r && !complete(e)));
+  const won = early || (now && (now.row || now.prize));
   const wq = own && !isStory(own) ? (zones.find((z) => z.ID === own.props.ZoneID) || here).QuestID : here.QuestID;
   return {
     ...base0, status: "game", place: name(here), world: worldOf(wq),
     steps: left.map(({ id, kind, text, sub }) => ({ id, kind, text, sub: sub || "" })), skipped: steps.length - left.length,
-    finds: finds(events, zones, here, L), chests: ((P && P.acts) || []).filter((a) => a.open === false).length, boss,
+    finds: finds(events, zones, here, L, live.have), chests: ((P && P.acts) || []).filter((a) => a.open === false).length, boss, prize: won ? prize(won, L, live.have, bossName(won)) : null,
     nav: now ? { id: now.id, at: now.at || null, text: now.text, next: now.next, ends: now.ends, hops: now.hops } : null,
   };
 }
@@ -201,4 +219,4 @@ function bossInfo(row, L, enemies, name, weakLeft) {
   const n = L.lang === "pt" ? 1 : 0, t = TACTICS[row] || {}, c = enemies && Bestiary.cardOf(enemies, row, L.lang), pick = (x) => x[n];
   return { row, name, weakLeft, spot: c ? c.spot : "", weak: c ? c.weak : [], tip: c ? c.tip : "", phases: t.phases ? pick(t.phases) : "", attacks: (t.attacks || []).map(pick), tips: (t.tips || []).map(pick) };
 }
-module.exports = { model, route, finds, spellings };
+module.exports = { prize, crafts, model, route, finds, spellings };

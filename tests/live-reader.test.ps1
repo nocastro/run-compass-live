@@ -36,6 +36,7 @@ function Try-Reader($title, $shift, $late, $flags) {
   Check ($json.mon -and $json.mon.list.Count -eq $classes.Count) "enemies: $($json.mon.list.Count) of $($classes.Count)"
   Check ($json.mon -and @($json.mon.list | Where-Object { $_.f -eq "Faction_Enemy_C" -and $_.hp -eq 0.75 -and $_.on -eq 1 -and "$($_.w)" -eq "Head" }).Count -eq $classes.Count) "their health, faction, target and unbroken weak spot"
   $live = if (Test-Path $out) { ConvertFrom-Json ([IO.File]::ReadAllText($out)) }; Check ($live -and $live.here -eq 48 -and $live.meta.props.Seed -eq 777) "the world and area in RunCompassLive.json"
+  Check ($live -and $live.have.Material_HexWreath -eq 3 -and $live.have.Weapon_Nightfall -eq 1 -and -not $live.have.Material_SoulSliver) "what you own: $($live.have | ConvertTo-Json -Compress)"
   "  --- RunCompassReader-check.txt"; Get-Content (Join-Path $tmp "RunCompassReader-check.txt") -ErrorAction SilentlyContinue | Select-Object -First 6 | ForEach-Object { "  $_" }
   $log = Join-Path $tmp "RunCompassReader.log"; if (Test-Path $log) { "  --- RunCompassReader.log"; Get-Content $log | ForEach-Object { "  $_" } }
   if ($Keep) { Copy-Item (Join-Path $tmp "RunCompassReader-sample.jsonl") $Keep -Force }

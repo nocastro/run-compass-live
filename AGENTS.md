@@ -40,7 +40,9 @@ Centimetres. The minimap's model is the world at 1:100, 10000 units lower. `me` 
 
 `data/` is made by `reader/game-data.mjs` from the user's own game. It's game content: never commit it.
 
-Facts about the game come from its own files and from remnant2.wiki.gg, never from memory: `src/places.json` (side rooms and encounters, by quest class), `src/bosses.json` (tactics, by enemy row), `BOSS` in `src/guide.js` and `ui/bestiary.js`. The wiki gives the class in an item's `filepath` and the row in a creature's `key`: join by those, not by a name that looks alike.
+Facts about the game come from its own files and from remnant2.wiki.gg, never from memory: `src/places.json` (side rooms and encounters, by quest class), `src/items.json` (each boss's rewards and the way to win that gives each, what every material makes and who makes it, and the game class of every item named), `src/bosses.json` (tactics, by enemy row), `BOSS` in `src/guide.js` and `ui/bestiary.js`. The wiki gives the class in an item's `filepath` and the row in a creature's `key`: join by those, not by a name that looks alike.
+
+`have` in the world file is what the character owns (`{class: quantity}`); it hides rewards and finds you already have and lists in Ward 13 what your materials can become. Some wiki pages give the material's class for the mod it makes: the test refuses that. Portuguese texts use the game's own names (`RunCompassText.json`), also inside sentences.
 
 What the guide takes from the world: a dungeon is the area whose quest has its ID, and the quest's `ZoneID` is where its entrance is. One with a door on to somewhere else is part of the story. The exceptions, from the wiki, are the constants at the top of `src/guide.js`.
 

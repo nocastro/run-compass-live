@@ -230,7 +230,7 @@ public class LiveReader {
     "A_ROOT Actor.RootComponent", "GI_PLAYERS GameInstance.LocalPlayers", "LP_PC Player.PlayerController", "PC_PAWN PlayerController.AcknowledgedPawn", "PC_CAMERA PlayerController.PlayerCameraManager", "PC_HUD PlayerController.MyHUD", "HUD_STACK UIHud.UIActorStack", "CAM_CACHE PlayerCameraManager.CameraCachePrivate",
     "MM_CAMERA ExplorableMinimapManager.CameraSceneComponent", "CAP_FOV SceneCaptureComponent2D.FOVAngle", "CAP_TARGET SceneCaptureComponent2D.TextureTarget", "RT_X TextureRenderTarget2D.SizeX",
     "MM_MODEL ExplorableMinimapManager.ExplorableMinimapModel", "MODEL_SCENE ExplorableMinimapModel.MinimapScene", "SC_CHILDREN SceneComponent.AttachChildren", "SM_MESH StaticMeshComponent.StaticMesh",
-    "CH_MANAGER CharacterGunfire.CharacterManager", "MGR_CHARS CharacterManager.Characters", "CH_FACTION CharacterGunfire.Faction", "CH_HEALTH CharacterGunfire.HealthNormalized", "CH_TARGET CharacterGunfire.Target", "CH_HITLOG CharacterGunfire.HitLogComp",
+    "CH_INVENTORY CharacterGunfire.CachedInventory", "CH_MANAGER CharacterGunfire.CharacterManager", "MGR_CHARS CharacterManager.Characters", "CH_FACTION CharacterGunfire.Faction", "CH_HEALTH CharacterGunfire.HealthNormalized", "CH_TARGET CharacterGunfire.Target", "CH_HITLOG CharacterGunfire.HitLogComp",
     "HL_LIST HitLogComponent.HitLocations", "HL_SIZE HitLocationInfo", "HL_WEAK HitLocationInfo.bIsWeakSpot", "HL_GONE HitLocationInfo.Destroyed",
   };
   static readonly HashSet<string> OWNERS = new HashSet<string>(Array.ConvertAll(BY_NAME, x => x.Split(' ')[1].Split('.')[0]));
@@ -252,7 +252,7 @@ public class LiveReader {
   public void Scan() {
     var z = new List<Q>(); var q = new List<Q>(); var s = new List<Q>(); var p = new List<Q>(); var inv = new List<long>(); var ic = new List<Q>(); var ac = new List<Q>(); var pw = new List<Q>(); var cu = new List<Q>(); long gi = 0, mgr = 0, cm = 0; var pc = new List<long>(); var own = new Dictionary<string, long>();
     int total = 0;
-    chains.Clear(); fields.Clear(); // an area's classes go with it, and another can take their place in memory
+    chains.Clear(); fields.Clear(); itemNames.Clear(); // an area's classes go with it, and another can take their place in memory
     foreach (var o in m.Objects(guo)) {
       var ch = Chain(o.Class); if (ch.Count == 0) continue;
       string c = ch[0]; total++;
@@ -500,6 +500,7 @@ public class LiveReader {
     sb.Append("areas ").Append(zones.Count).Append(", in area ").Append(hereZone).Append(", players ").Append(pawns.Count).Append(", position ").Append(Frame() != null ? "yes" : "NO").Append('\n');
     sb.Append("minimap ").Append(Ptr(minimap) ? "yes" : "NO").Append(", its model ").Append(Ptr(model) ? "yes" : "NO").Append(", pieces ").Append(Math.Max(0, n - 1)).Append(" (").Append(mapFrom).Append(")\n");
     sb.Append("enemies: most at once ").Append(monMax).Append(" (").Append(monFrom).Append(")\n");
+    sb.Append("items you own: ").Append(hadCount).Append('\n');
     sb.Append("screens opened: ").Append(string.Join(", ", screens)).Append('\n');
     foreach (var k in met) sb.Append("  ").Append(k.Key).Append(": ").Append(k.Value).Append('\n');
     return sb.ToString();
@@ -541,6 +542,23 @@ public class LiveReader {
   }
   static string E(string[] t, int v) { return v >= 0 && v < t.Length ? t[v] : ""; }
 
+  int CH_INVENTORY = 0x9F0; int hadCount = 0; readonly Dictionary<long, string> itemNames = new Dictionary<long, string>();
+  /** What your character owns: {"class":quantity}. null when it can't be read now (between areas). */
+  string Have() {
+    long me = Me(), inv = Ptr(me) ? m.Q(me + CH_INVENTORY) : 0, list = Ptr(inv) ? m.Q(inv + INV_ITEMS) : 0; int n = Ptr(list) ? m.I(inv + INV_ITEMS + 8) : 0;
+    if (n < 1 || n > 4096) return null;
+    var b = m.Read(list, n * I_SIZE); if (b == null) return null;
+    var have = new SortedDictionary<string, int>(StringComparer.Ordinal);
+    for (int i = 0; i < n; i++) {
+      long bp = BitConverter.ToInt64(b, i * I_SIZE + I_BP), inst = BitConverter.ToInt64(b, i * I_SIZE + I_INST); string name; if (!Ptr(bp)) continue;
+      if (!itemNames.TryGetValue(bp, out name)) { name = m.ObjName(bp); if (name.EndsWith("_C")) name = name.Substring(0, name.Length - 2); itemNames[bp] = name; }
+      int q = name.StartsWith("Material_") && Ptr(inst) ? m.I(inst + INST_QTY) : 1, was; if (q < 1) continue; // all used up
+      have[name] = have.TryGetValue(name, out was) ? was + q : q;
+    }
+    hadCount = have.Count; var sb = new StringBuilder("{");
+    foreach (var k in have) sb.Append(sb.Length > 1 ? "," : "").Append(J(k.Key)).Append(':').Append(k.Value);
+    return sb.Append('}').ToString();
+  }
   /** The JSON, or null when there's no world (main menu, loading). visited: areas you've been in (kept by the caller). */
   public string Json(long started, HashSet<string> visited) {
     Q meta = null; string box = null, mode = null;
@@ -622,6 +640,7 @@ public class LiveReader {
       sb.Append("}}");
     }
     sb.Append("],\"been\":[").Append(string.Join(",", been)).Append("]");
+    string have = Have(); if (have != null) sb.Append(",\"have\":").Append(have);
     sb.Append(",\"here\":").Append(here == null ? "null" : here == "town" ? "\"town\"" : here).Append("}");
     return sb.ToString();
   }
