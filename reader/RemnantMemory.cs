@@ -207,13 +207,14 @@ public class LiveReader {
   int Q_ID = 0x330, Q_SEED = 0x338, Q_STATE = 0x33C, Q_DIFF = 0x444, Q_ZONE = 0x454, Q_RESPZONE = 0x4F0, Q_RESPLINK = 0x4F4;
   int INV_ITEMS = 0x1D8, I_SIZE = 40, I_BP = 0x8, I_HIDDEN = 0x12, I_INST = 0x18, INST_QTY = 0x2C;
   static bool Ptr(long v) { return v > 0x10000 && v < 0x7FFFFFFFFFFF; }
+  int Q_GOALS = 0x350, G_LABEL = 0xA0, G_TEXT = 0xB8, G_HIDDEN = 0xD4, G_STATE = 0xD6;
   int SUB_QUESTID = 0x358, E_SPAWNS = 0x3F8, S_SIZE = 168, S_TYPE = 0x0, S_BP_PKG = 0x10, S_BP_ASSET = 0x18, S_DESTROYED = 0x90;
   static readonly string[] LINK = { "EZoneLinkType::Link", "EZoneLinkType::Checkpoint", "EZoneLinkType::Waypoint" };
   static readonly string[] STATE = { "EQuestState::None", "EQuestState::Active", "EQuestState::Complete" };
   static readonly string[] SPAWN = { "ESpawnType::All", "ESpawnType::Actor", "ESpawnType::Item", "ESpawnType::Character" };
 
   class Q { public long A, Cls; public string Name, Pkg; public bool Chest; }
-  List<Q> zones = new List<Q>(), quests = new List<Q>(), subs = new List<Q>(), parts = new List<Q>(); List<long> invs = new List<long>(); List<Q> icons = new List<Q>(), acts = new List<Q>(), pawns = new List<Q>(), cubes = new List<Q>(); long gameInstance, minimap, manager; List<long> pieces = new List<long>(); int objects; int hereZone = -1;
+  List<Q> zones = new List<Q>(), quests = new List<Q>(), subs = new List<Q>(), parts = new List<Q>(); List<long> invs = new List<long>(); List<Q> icons = new List<Q>(), acts = new List<Q>(), pawns = new List<Q>(), cubes = new List<Q>(); long gameInstance, minimap, manager; List<long> pieces = new List<long>(); int objects; int hereZone = -1; bool inTown; List<Q> people = new List<Q>();
   Dictionary<long, List<string>> chains = new Dictionary<long, List<string>>();
   public DateTime Scanned = DateTime.MinValue;
   string world = ""; // the world you're in (its seed): trails are kept per world
@@ -226,6 +227,7 @@ public class LiveReader {
     "L_SIZE ZoneLinkInfo", "L_NAMEID ZoneLinkInfo.NameID", "L_CATEGORY ZoneLinkInfo.Category", "L_LABEL ZoneLinkInfo.Label", "L_TYPE ZoneLinkInfo.Type", "L_USED ZoneLinkInfo.Used", "L_DEST ZoneLinkInfo.DestinationZone",
     "Q_ID RemnantQuest.ID", "Q_SEED RemnantQuest.Seed", "Q_STATE RemnantQuest.QuestState", "Q_DIFF RemnantQuest.Difficulty", "Q_ZONE RemnantQuest.ZoneID", "Q_RESPZONE RemnantQuest.RespawnZoneID", "Q_RESPLINK RemnantQuest.RespawnLinkNameID",
     "INV_ITEMS InventoryComponent.Items", "I_SIZE InventoryItem", "I_BP InventoryItem.ItemBP", "I_HIDDEN InventoryItem.Hidden", "I_INST InventoryItem.InstanceData", "INST_QTY ItemInstanceData.Quantity",
+    "Q_GOALS Quest.QuestObjectives", "G_LABEL QuestObjective.Label", "G_TEXT QuestObjective.Description", "G_HIDDEN QuestObjective.Hidden", "G_STATE QuestObjective.State",
     "SUB_QUESTID RemnantQuestSubQuest.QuestID", "E_SPAWNS RemnantQuestEntity.Spawns", "S_SIZE RemnantQuestEntityInfo", "S_DESTROYED RemnantQuestEntityInfo.Destroyed",
     "A_ROOT Actor.RootComponent", "GI_PLAYERS GameInstance.LocalPlayers", "LP_PC Player.PlayerController", "PC_PAWN PlayerController.AcknowledgedPawn", "PC_CAMERA PlayerController.PlayerCameraManager", "PC_HUD PlayerController.MyHUD", "HUD_STACK UIHud.UIActorStack", "CAM_CACHE PlayerCameraManager.CameraCachePrivate",
     "MM_CAMERA ExplorableMinimapManager.CameraSceneComponent", "CAP_FOV SceneCaptureComponent2D.FOVAngle", "CAP_TARGET SceneCaptureComponent2D.TextureTarget", "RT_X TextureRenderTarget2D.SizeX",
@@ -250,7 +252,7 @@ public class LiveReader {
 
   /** Looks through every object for areas, quests and their parts. About a second. */
   public void Scan() {
-    var z = new List<Q>(); var q = new List<Q>(); var s = new List<Q>(); var p = new List<Q>(); var inv = new List<long>(); var ic = new List<Q>(); var ac = new List<Q>(); var pw = new List<Q>(); var cu = new List<Q>(); long gi = 0, mgr = 0, cm = 0; var pc = new List<long>(); var own = new Dictionary<string, long>();
+    var z = new List<Q>(); var q = new List<Q>(); var s = new List<Q>(); var p = new List<Q>(); var inv = new List<long>(); var ic = new List<Q>(); var ac = new List<Q>(); var pw = new List<Q>(); var cu = new List<Q>(); long gi = 0, mgr = 0, cm = 0; var pc = new List<long>(); var pe = new List<Q>(); var own = new Dictionary<string, long>();
     int total = 0;
     chains.Clear(); fields.Clear(); itemNames.Clear(); // an area's classes go with it, and another can take their place in memory
     foreach (var o in m.Objects(guo)) {
@@ -263,6 +265,7 @@ public class LiveReader {
       else if ((ch.Contains("BP_TriggerActor_C") || ch.Contains("LootContainer")) && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) { string pk = m.Package(o.Addr); if (pk.StartsWith("/Game/Zone_")) ac.Add(new Q { A = o.Addr, Cls = o.Class, Name = c.EndsWith("_C") ? c.Substring(0, c.Length - 2) : c, Pkg = pk, Chest = ch.Contains("Interactive_LootContainer_Base_C") }); }
       else if (ch.Contains("Character_Lab_Boss_C") && !c.Contains("Dummy") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) cu.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = "" }); // the Labyrinth Sentinel's cubes
       else if (ch.Contains("PlayerGunfire") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) pw.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = "" }); // you and the others in your game
+      else if (c.StartsWith("Character_NPC_") && ch.Contains("CharacterGunfire") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) pe.Add(new Q { A = o.Addr, Cls = o.Class, Name = c.Substring(14, c.Length - (c.EndsWith("_C") ? 16 : 14)), Pkg = "" }); // who lives in Ward 13
       else if (c == "ExplorableMinimapManager" && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) mgr = o.Addr;
       else if (c == "CharacterManager" && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) cm = o.Addr;
       else if (ch.Contains("ExplorableStaticMeshComponent") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) pc.Add(o.Addr);
@@ -274,7 +277,7 @@ public class LiveReader {
         q.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = m.Package(o.Addr) });
       }
     }
-    zones = z; quests = q; subs = s; parts = p; invs = inv; icons = ic; acts = ac; pawns = pw; cubes = cu; gameInstance = gi; minimap = mgr; manager = cm; pieces = pc; objects = total; if (!resolved) Resolve(own); Scanned = DateTime.Now;
+    zones = z; quests = q; subs = s; parts = p; invs = inv; icons = ic; acts = ac; pawns = pw; cubes = cu; gameInstance = gi; minimap = mgr; manager = cm; pieces = pc; people = pe; objects = total; if (!resolved) Resolve(own); Scanned = DateTime.Now;
   }
   /** Still the same objects? (an area unloaded and memory reused: look again) */
   public bool Fresh() {
@@ -345,7 +348,7 @@ public class LiveReader {
   public void TrailAgain() { trailSent = -1; }
   /** Once a second: adds where each player is now. */
   public void Track() {
-    if (hereZone <= 0 || world == "") return;
+    if (hereZone <= 0 || inTown || world == "") return;
     if (world != trailWorld) { // a world of its own: its trail
       trail.Clear(); lastOf.Clear(); trailWorld = world; trailSent = -1;
       if (trailFile != null && System.IO.File.Exists(trailFile))
@@ -401,6 +404,8 @@ public class LiveReader {
       sb.Append(first ? "" : ",").Append("{\"c\":").Append(J(a.Name));
       // Interactive_LootContainer_Base_C.Open (0x398): 1 once someone opened it (seen in the game: the chest you opened, and only it)
       if (a.Chest) sb.Append(",\"open\":").Append((m.B(a.A + 0x398) & 1) != 0 ? "true" : "false");
+      Lock(a, sb);
+      int[] main = Field(a.Cls, "IsObjective"); if (main[0] >= 0 && (m.B(a.A + main[0]) & main[1]) != 0) sb.Append(",\"main\":true"); // the game's own "!": the main path goes through here
       sb.Append(",\"p\":[").Append(F(p[0])).Append(',').Append(F(p[1])).Append(',').Append(F(p[2])).Append("]}"); first = false;
     }
     sb.Append("],\"weak\":["); first = true; // the boss's weak spots still there (the Labyrinth Sentinel's cubes)
@@ -417,7 +422,34 @@ public class LiveReader {
       }
       break;
     }
+    sb.Append("],\"people\":["); first = true;
+    if (inTown) foreach (var n in people) {
+      var p = m.Q(n.A + 0x10) == n.Cls ? At(n.A) : null; if (p == null) continue;
+      sb.Append(first ? "" : ",").Append("{\"c\":").Append(J(n.Name)).Append(",\"p\":[").Append(F(p[0])).Append(',').Append(F(p[1])).Append(',').Append(F(p[2])).Append("]}"); first = false;
+    }
     return sb.Append("]}").ToString();
+  }
+  /** What the game says to do now for a quest, in its own words and language: ,"goals":[[label, text]]. Only the active ones it shows. */
+  void Goals(long quest, StringBuilder sb) {
+    long at = m.Q(quest + Q_GOALS); int n = m.I(quest + Q_GOALS + 8); bool first = true; if (!Ptr(at)) return;
+    for (int i = 0; i < n && i < 32; i++) {
+      long g = m.Q(at + i * 8L); if (!Ptr(g) || m.B(g + G_STATE) != 1 || (m.B(g + G_HIDDEN) & 1) != 0) continue;
+      string text = System.Text.RegularExpressions.Regex.Replace(m.FText(g + G_TEXT)[1] ?? "", "<[^>]*>", "").Trim(); if (text == "") continue;
+      sb.Append(first ? ",\"goals\":[" : ",").Append('[').Append(J(m.FText(g + G_LABEL)[1])).Append(',').Append(J(text)).Append(']'); first = false;
+    }
+    if (!first) sb.Append(']');
+  }
+  /** A locked door, or a console that opens one: "lock", and the items that open it. The game keeps both in the thing itself:
+      Locked, and Key (one item's class, or a list of them on the doors between areas). */
+  void Lock(Q a, StringBuilder sb) {
+    int[] l = Field(a.Cls, "Locked"), k = Field(a.Cls, "Key");
+    if (l[0] < 0 || (m.B(a.A + l[0]) & l[1]) == 0) return;
+    sb.Append(",\"lock\":true,\"keys\":["); bool first = true;
+    if (k[0] >= 0) {
+      bool list = Chain(a.Cls).Contains("Interactive_ZoneDoor_Default_C"); long at = list ? m.Q(a.A + k[0]) : a.A + k[0]; int n = list ? m.I(a.A + k[0] + 8) : 1;
+      if (Ptr(at)) for (int i = 0; i < n && i < 8; i++) { long c = m.Q(at + i * 8L); if (Ptr(c)) { sb.Append(first ? "" : ",").Append(J(m.ObjName(c))); first = false; } }
+    }
+    sb.Append(']');
   }
 
   // ---------------------------------------------------------------- the rooms of the area, and who's in it
@@ -593,11 +625,11 @@ public class LiveReader {
     sb.Append("}}");
     // areas
     string here = null;
-    var been = new List<int>(); hereZone = -1;
+    var been = new List<int>(); hereZone = -1; inTown = false;
     sb.Append(",\"zones\":["); first = true;
     foreach (var z in zones) {
       int players = m.I(z.A + Z_PLAYERS + 8), id = m.I(z.A + Z_ID);
-      if (players > 0) { here = z.Pkg == box ? id.ToString() : "town"; hereZone = z.Pkg == box ? id : -1; }
+      if (players > 0) { here = z.Pkg == box ? id.ToString() : "town"; hereZone = id; inTown = z.Pkg != box; }
       if (z.Pkg != box) continue;
       var lab = m.FText(z.A + Z_LABEL);
       sb.Append(first ? "" : ",").Append("{\"ID\":").Append(id).Append(",\"QuestID\":").Append(m.I(z.A + Z_QUEST));
@@ -623,7 +655,8 @@ public class LiveReader {
       sb.Append(first ? "" : ",").Append("{\"cls\":").Append(J(q.Name)).Append(",\"props\":{\"ID\":").Append(m.I(q.A + Q_ID));
       int zid = m.I(q.A + Q_ZONE); if (zid > 0) sb.Append(",\"ZoneID\":").Append(zid);
       int st = m.B(q.A + Q_STATE); if (st > 0) sb.Append(",\"QuestState\":").Append(J(E(STATE, st)));
-      sb.Append("},\"components\":{"); first = false;
+      sb.Append("}"); Goals(q.A, sb);
+      sb.Append(",\"components\":{"); first = false;
       List<Q> ps; bool f2 = true;
       if (byQuest.TryGetValue(q.A, out ps)) foreach (var p in ps) {
         long sp = m.Q(p.A + E_SPAWNS); int sn = m.I(p.A + E_SPAWNS + 8);

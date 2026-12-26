@@ -32,7 +32,7 @@ Lines from the reader (`t`):
 |---|---|---|
 | `nav` | ~30/s | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera), `menu` (1 while one of the game's own screens is open, from its HUD's list: the overlay hides) |
 | `mon` | 5/s | `c` class chain, `f` faction, `p` position, `hp` 0–1, `on` targets you, `w` weak spots left |
-| `poi` | 1/s | `icons`, `links` (ways out, checkpoints), `acts` (things, chests), `weak` |
+| `poi` | 1/s | `icons`, `links` (ways out, checkpoints), `acts` (things, chests; `lock` and `keys`, the items' classes, on what's locked; `main` where the game's own "!" is), `weak`, `people` (Ward 13) |
 | `trail` | when it grows | `pts`: x, y, z, index of the previous point |
 | `map` | when it changes | `pieces`: mesh, quaternion, position, scale |
 
@@ -41,6 +41,12 @@ Centimetres. The minimap's model is the world at 1:100, 10000 units lower. `me` 
 `data/` is made by `reader/game-data.mjs` from the user's own game. It's game content: never commit it.
 
 Facts about the game come from its own files and from remnant2.wiki.gg, never from memory: `src/places.json` (side rooms and encounters, by quest class), `src/items.json` (each boss's rewards and the way to win that gives each, what every material makes and who makes it, and the game class of every item named), `src/bosses.json` (tactics, by enemy row), `BOSS` in `src/guide.js` and `ui/bestiary.js`. The wiki gives the class in an item's `filepath` and the row in a creature's `key`: join by those, not by a name that looks alike.
+
+The game marks its main path with "!" (`IsObjective` on the doors) and keeps each quest's active objective with its text (`goals` in the world file's events): when the guide and the "!" disagree, the "!" wins.
+
+`src/keys.json`: where each key and quest item is, by its class. The guide puts the item before what asks for it (a world boss, a locked door on the way) and says what a locked door you stand at needs. What you carried in a world is kept in `live\carried.json`, because some items are given away before the boss.
+
+The way over the floors joins the stops of each lift (`Elevator*` marks). With no way found the arrow says `~` and "straight line". Ladders (`Ladder*` marks) aren't joined yet.
 
 `have` in the world file is what the character owns (`{class: quantity}`); it hides rewards and finds you already have and lists in Ward 13 what your materials can become. Some wiki pages give the material's class for the mod it makes: the test refuses that. Portuguese texts use the game's own names (`RunCompassText.json`), also inside sentences.
 
@@ -74,6 +80,7 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 ## Not verified in a live game yet
 
 - Everything the overlay draws, over the real game: map, radar, card, arrow, trail; and whether F6, F7 and F8 clash with a key the user bound.
+- Doors: `Locked` was seen true on the Labyrinth's door in N'Erud and false on open ones; a door that asks for an item (`Key`) hasn't been seen yet.
 - What's in an area (`finds`): the names come from the quests; "picked up" relies on the loot's `Destroyed` flag and the quest's state.
 - `menu`: `screens opened` in `RunCompassReader-check.txt` names every screen met; one you play on with belongs in `PLAYING` (`RemnantMemory.cs`).
 - The five storylines and the adventures that weren't in the save used for testing: played only in worlds built from the game's files and the wiki.

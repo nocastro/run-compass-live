@@ -61,6 +61,13 @@
     }
     return G;
   }
+  /** The lifts, from the minimap's marks: one where each lift stops. Pairs of points for build's links, floor by floor. */
+  function lifts(stops) {
+    const by = new Map(), out = [];
+    for (const p of stops) { const k = [...by.keys()].find((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 100); if (k) by.get(k).push(p[2]); else by.set(p, [p[2]]); }
+    for (const [p, zs] of by) zs.sort((a, b) => a - b).filter((z, i) => !i || z - zs[i - 1] > 100).forEach((z, i, all) => { if (i) out.push([[p[0], p[1], all[i - 1] + 95], [p[0], p[1], z + 95]]); });
+    return out;
+  }
   const point = (G, i) => [((G.cell[i] % G.W) + G.cx0 + 0.5) * CELL, (Math.floor(G.cell[i] / G.W) + G.cy0 + 0.5) * CELL, G.z[i]];
   /** The place to stand nearest to p (its feet at p[2] - 95: actors' middles), within r across and dz up or down; or -1. */
   function near(G, p, r, dz) {
@@ -130,6 +137,6 @@
     let length = 0; for (let k = 1; k < pts.length; k++) length += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1], pts[k][2] - pts[k - 1][2]);
     return { pts, length, unsure };
   }
-  const api = { place, build, near, point, flow, way, CELL };
+  const api = { place, build, lifts, near, point, flow, way, CELL };
   if (typeof module !== "undefined") module.exports = api; else root.NavMesh = api;
 })(typeof self !== "undefined" ? self : this);

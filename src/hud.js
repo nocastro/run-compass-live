@@ -70,15 +70,16 @@ function createHud(opts) {
   const width = () => Math.round(WIDTH * prefs.size);
   /** Where the game is on the screen: its window, or the main screen while that isn't known. */
   const area = () => game || screen.getPrimaryDisplay().bounds;
-  /** Top right, under the game's own minimap. */
-  function home() { const wa = area(); return { x: wa.x + wa.width - width() - 16, y: wa.y + Math.round(wa.height * 0.29) }; }
+  /** Top right, under the game's own minimap and the notices it shows there (measured: down to 362 of 1080). */
+  function home() { const wa = area(); return { x: wa.x + wa.width - width() - 16, y: wa.y + Math.round(wa.height * 0.345) }; }
   function spot() {
     const on = prefs.x !== null && screen.getAllDisplays().some(({ workArea: a }) => prefs.x >= a.x - 40 && prefs.x < a.x + a.width - 80 && prefs.y >= a.y - 10 && prefs.y < a.y + a.height - 40);
     return on ? { x: prefs.x, y: prefs.y } : home();
   }
   const send = (w, ch, x) => { if (w && !w.isDestroyed()) w.webContents.send(ch, x); };
   function state() {
-    const s = { mouse, fight, prefs, taken };
+    const a = area(), b = panel && !panel.isDestroyed() ? panel.getBounds() : null;
+    const s = { mouse, fight, prefs, taken, panel: b && { x: b.x - a.x, y: b.y - a.y, width: b.width, height: b.height } }; // the map goes beside the panel
     send(panel, "overlay-mode", s); if (marksReady) send(marks, "overlay-mode", s);
   }
   function show() {
@@ -120,7 +121,7 @@ function createHud(opts) {
     save(); keys(); state();
   }
   let tall = 120, placing = 0;
-  const place = () => { placing = Date.now(); if (panel) { panel.setBounds({ ...spot(), width: width(), height: panel.getBounds().height }); resize(); } };
+  const place = () => { placing = Date.now(); if (panel) { panel.setBounds({ ...spot(), width: width(), height: panel.getBounds().height }); resize(); state(); } };
   function resize() {
     if (!panel) return;
     const b = panel.getBounds(), wa = screen.getDisplayMatching(b).workArea, height = Math.max(40, Math.min(tall, wa.y + wa.height - b.y - 8)), w = width();
@@ -158,7 +159,7 @@ function createHud(opts) {
 
   panel = make("/ui/panel.html", "Run Compass overlay", { width: width(), height: 120, ...spot() });
   panel.webContents.on("did-finish-load", () => { state(); if (model) send(panel, "overlay-model", model); });
-  panel.on("moved", () => { if (!mouse || Date.now() - placing < 400) return; const b = panel.getBounds(); prefs.x = b.x; prefs.y = b.y; save(); });
+  panel.on("moved", () => { if (!mouse || Date.now() - placing < 400) return; const b = panel.getBounds(); prefs.x = b.x; prefs.y = b.y; save(); state(); });
   panel.on("closed", () => { panel = null; });
   marks = make("/ui/marks.html", "Run Compass markers", screen.getPrimaryDisplay().bounds);
   marks.webContents.on("did-finish-load", () => { marksReady = true; state(); if (model) send(marks, "overlay-model", model); });

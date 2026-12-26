@@ -68,6 +68,13 @@ function lookForGame() {
 
 // ---- once a second: what to do
 const ways = new Map(); // where the ways out of each area are, once seen: the game forgets the far ones
+const HAD = path.join(DIR, "carried.json"); let had = {}; try { had = JSON.parse(fs.readFileSync(HAD, "utf8")) || {}; } catch { /* none yet */ }
+/** The quest items you've carried in this world, also those you gave away since (Tal'Ratha takes the cylinder before the fight). */
+function carriedIn(w, seed) {
+  const now = ((((w.meta || {}).components || {}).RemnantPlayerInventory || {}).Items || []).map((i) => String(i.ItemBP || "")), was = had[seed] || [], all = [...new Set([...was, ...now])];
+  if (all.length > was.length) { had[seed] = all; try { fs.writeFileSync(HAD, JSON.stringify(had)); } catch { /* not important */ } }
+  return all;
+}
 let sent = "", skipped = [], pinned = "", current = "", world = "";
 const language = () => { const t = texts(); return /^pt/i.test((t && t.culture) || app.getLocale()) ? "pt" : "en"; };
 function tick() {
@@ -80,7 +87,7 @@ function tick() {
   const poi = last.poi && { ...last.poi, links: [...(last.poi.links || [])] };
   if (poi) { for (const l of poi.links) ways.set(`${poi.zone} ${l.name}`, { zone: poi.zone, l }); for (const { zone, l } of ways.values()) if (zone === poi.zone && !poi.links.some((x) => x.name === l.name)) poi.links.push(l); }
   let m;
-  try { m = Guide.model({ live: w, poi, me, L, enemies: enemies(), skipped, pinned, current, status: !running ? "closed" : w ? "game" : "loading" }); }
+  try { m = Guide.model({ live: w, poi, me, L, enemies: enemies(), skipped, pinned, current, had: w ? carriedIn(w, key) : [], status: !running ? "closed" : w ? "game" : "loading" }); }
   catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} guide: ${err.stack}\n`); return; }
   current = m.nav ? m.nav.id : "";
   const json = JSON.stringify(m);

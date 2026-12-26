@@ -4,7 +4,7 @@
    - the map of the whole area (its key, F7: around you, the whole area, off);
    - the enemies near you on the game's minimap, and a card on the one you face (bestiary.js).
    Needs data/ (reader/game-data.mjs). Without it only this is missing. */
-const area = { index: null, bin: null, enemies: null, pieces: "", zone: 0, grid: null, trailN: 0, flows: new Map(), mon: null, monAt: 0, view: 0, img: null, imgZ: NaN, imgAt: 0, face: null, faceAt: 0 };
+const area = { index: null, bin: null, enemies: null, pieces: "", zone: 0, grid: null, trailN: 0, flows: new Map(), mon: null, monAt: 0, view: 0, img: null, imgZ: NaN, imgAt: 0, face: null, faceAt: 0, stops: new Map(), lifts: [] };
 (async () => {
   try {
     const get = async (f) => { const r = await fetch("/data/" + f); if (!r.ok) throw new Error(f + ": " + r.status); return r; };
@@ -17,7 +17,14 @@ const areaFloor = (n) => { const [o, v, t] = area.index[n]; return { verts: new 
 /** A line from the reader that's for here. */
 function areaLine(m) {
   if (m.t === "mon") { area.mon = m.list; area.monAt = performance.now(); }
-  else if (m.t === "map") { const s = JSON.stringify(m.pieces); if (s === area.pieces && m.zone === area.zone) return; area.pieces = s; area.zone = m.zone; areaBuild(); }
+  else if (m.t === "map") { const s = JSON.stringify(m.pieces); if (s === area.pieces && m.zone === area.zone) return; if (m.zone !== area.zone) { area.stops.clear(); area.lifts = []; } area.pieces = s; area.zone = m.zone; areaBuild(); }
+}
+/** The lifts' stops: marks that stay put (a lift on its way has one too, that moves). */
+function areaLifts() {
+  if (!poi || poi.zone !== area.zone) return;
+  for (const i of poi.icons || []) if (/^Elevator/.test(i.k)) { const k = i.p.map((v) => Math.round(v / 50)).join(","), s = area.stops.get(k) || { p: i.p, n: 0 }; s.n++; area.stops.set(k, s); }
+  const now = NavMesh.lifts([...area.stops.values()].filter((s) => s.n > 2).map((s) => s.p));
+  if (now.length !== area.lifts.length) { area.lifts = now; areaBuild(); }
 }
 /** The grid of the area you're in; where people walked counts as connected. */
 function areaBuild() {
@@ -26,7 +33,7 @@ function areaBuild() {
   const floors = JSON.parse(area.pieces).filter((p) => area.index[p[0]]).map((p) => NavMesh.place(p, areaFloor(p[0])));
   const tr = trail && trail.zone === area.zone ? trail.pts : [], ok = (p) => Math.abs(p[2]) < 1e6;
   area.trailN = tr.length;
-  area.grid = floors.length ? NavMesh.build(floors, tr.filter((p) => p[3] >= 0 && tr[p[3]] && ok(p) && ok(tr[p[3]])).map((p) => [p, tr[p[3]]])) : null;
+  area.grid = floors.length ? NavMesh.build(floors, tr.filter((p) => p[3] >= 0 && tr[p[3]] && ok(p) && ok(tr[p[3]])).map((p) => [p, tr[p[3]]]).concat(area.lifts)) : null;
 }
 /** The way from you to p over the floors: points at the height of players' middles, like the trail's; .unsure when it crosses a gap. Or null. */
 function floorWay(p) {
@@ -116,13 +123,17 @@ function areaPicture(feet) {
   cx.putImageData(im, 0, 0); return c;
 }
 function drawArea(main, others, w, enemies, W, H, s, mb) {
-  const { say } = words(), bx = 40 * s, by = 50 * s, bw = mb.left - 70 * s, bh = H - 100 * s, top = 44 * s, foot = 40 * s, G = area.grid, ox = bx + bw / 2, oy = by + top + (bh - top - foot) / 2, ih = bh - top - foot;
-  g.save(); g.fillStyle = "rgba(13,12,11,.92)"; g.beginPath(); g.roundRect(bx, by, bw, bh, 8 * s); g.fill();
+  const { say } = words(), box = mode.panel, side = box && box.x > W / 2 ? box.x - 14 : Infinity, bx = box && box.x + box.width < W / 2 ? box.x + box.width + 14 : 40 * s, by = 50 * s, bw = Math.min(mb.left - 30 * s, side) - bx, // beside the panel, wherever it is
+    bh = H - 100 * s, top = 44 * s, foot = 40 * s, G = area.grid, ox = bx + bw / 2, oy = by + top + (bh - top - foot) / 2, ih = bh - top - foot;
+  if (!G || !poi || poi.zone !== area.zone) { // nothing to draw: a line that says so, not a wall
+    const why = say(area.bin ? "No map of this area yet" : "Map data missing: run install.bat"); g.font = `600 ${16 * s}px ${FACE}`; const w0 = g.measureText(why).width + 36 * s;
+    g.save(); g.fillStyle = `rgba(13,12,11,${mode.prefs.ground})`; g.beginPath(); g.roundRect(W / 2 - w0 / 2, 40 * s, w0, 40 * s, 8 * s); g.fill(); g.restore(); text(why, W / 2, 60 * s, 16 * s, "#f4eee2"); return;
+  }
+  g.save(); g.fillStyle = `rgba(13,12,11,${Math.min(mode.prefs.ground, 0.86)})`; g.beginPath(); g.roundRect(bx, by, bw, bh, 8 * s); g.fill();
   const whole = area.view === 2, key = ((mode.prefs && mode.prefs.keys.map) || "").replace("Control", "Ctrl"), yT = by + top / 2, yF = by + bh - foot / 2;
   const plain = (str, x, y, size, color, align, weight = 500) => { g.font = `${weight} ${size}px ${FACE}`; g.textAlign = align; g.textBaseline = "middle"; g.fillStyle = color; g.fillText(str, x, y); return g.measureText(str).width; };
   const tw = plain((model && model.place) || "", bx + 18 * s, yT, 17 * s, "#fff6e4", "left", 650);
   plain(say(whole ? "The whole area" : "Around you"), bx + 32 * s + tw, yT, 14 * s, "#c4bbaa", "left"); plain(`${key}: ${say("next view")}`, bx + bw - 18 * s, yT, 14 * s, "#c4bbaa", "right");
-  if (!G || !poi || poi.zone !== area.zone) { plain(say(area.bin ? "No map of this area yet" : "Map data missing: run install.bat"), ox, oy, 17 * s, "#f4eee2", "center"); g.restore(); return; }
   g.save(); g.beginPath(); g.rect(bx, by + top, bw, ih); g.clip();
   const feet = nav.me[2] - 95, C = NavMesh.CELL, now = performance.now();
   if (!area.img || (Math.abs(feet - area.imgZ) > 200 && now - area.imgAt > 1000)) { area.img = areaPicture(feet); area.imgZ = feet; area.imgAt = now; }
@@ -138,7 +149,9 @@ function drawArea(main, others, w, enemies, W, H, s, mb) {
   // names never on top of each other: the first one to take a place keeps it
   const taken = [], names = [], label = (str, x, y, size, color) => { if (!str) return; g.font = `600 ${size}px ${FACE}`; const a = g.measureText(str).width / 2 + 3 * s, r = [x - a, y - size * 0.7, x + a, y + size * 0.7]; if (taken.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) return; taken.push(r); names.push([str, x, y, size, color]); };
   if (main) { const [x, y] = at(main.p); diamond(x, y, 10 * s, GOLD); label(short(main.label, 260 * s, 14 * s), x, y + 21 * s, 14 * s, "#fff6e4"); }
-  for (const l of poi.links || []) { if (!l.label) continue; const [x, y] = at(l.p); exitMark(x, y, s); label(l.label, x, y - 15 * s, 13 * s, "#cfe2ff"); }
+  for (const l of poi.links || []) { const to = (model && model.exits && model.exits[l.name]) || l.label; if (!to) continue; const [x, y] = at(l.p), shut = locked(l.p); exitMark(x, y, s, shut); label(shut ? `${to} · ${say("Locked")}` : to, x, y - 15 * s, 13 * s, shut ? "#ff9d86" : "#cfe2ff"); }
+  for (const a of poi.acts || []) if (a.main) { const [x, y] = at(a.p); bangMark(x, y, s); }
+  for (const n of poi.people || []) { const who = PEOPLE[n.c]; if (!who) continue; const [x, y] = at(n.p); dotAt(x, y, 4.5 * s, "#9ec7ff"); label(who, x, y - 14 * s, 13 * s, "#fff6e4"); }
   for (const t of others) if (!t.chest) { const [x, y] = at(t.p); diamond(x, y, 7 * s, t.color); label(t.label, x, y + 16 * s, 12.5 * s, "#fff6e4"); }
   for (const a of poi.acts || []) if (a.open === false) diamond(...at(a.p), 6 * s, /Rare/.test(a.c) ? "#ffd76a" : "#cdbb93");
   for (const m of enemies) { const [x, y] = at(m.p), [color, r] = RANK[m.card.rank]; dotAt(x, y, r * s, color, m.on); if (m.card.rank !== "plain") label(m.card.name, x, y - 14 * s, 12.5 * s, color); }
@@ -147,9 +160,14 @@ function drawArea(main, others, w, enemies, W, H, s, mb) {
   g.restore();
   // what the marks are
   let lx = bx + 24 * s; const item = (mark, str) => { mark(lx, yF); lx += 14 * s + plain(say(str), lx + 14 * s, yF, 13 * s, "#c4bbaa", "left") + 26 * s; };
-  item((a, b) => pointer(a, b, -Math.PI / 2, 8 * s, "#ffffff"), "You"); if (main) item((a, b) => diamond(a, b, 7 * s, GOLD), "Objective"); item((a, b) => exitMark(a, b, s), "Exit"); item((a, b) => diamond(a, b, 6 * s, "#cdbb93"), "Chest");
+  item((a, b) => pointer(a, b, -Math.PI / 2, 8 * s, "#ffffff"), "You"); if (main) item((a, b) => diamond(a, b, 7 * s, GOLD), "Objective"); item((a, b) => exitMark(a, b, s), "Exit"); item((a, b) => bangMark(a, b, s * 0.8), "Main path"); item((a, b) => diamond(a, b, 6 * s, "#cdbb93"), "Chest");
   item((a, b) => { g.strokeStyle = "rgb(127,207,131)"; g.lineWidth = 2 * s; g.beginPath(); g.moveTo(a - 8 * s, b); g.lineTo(a + 8 * s, b); g.stroke(); }, "Where you've been");
   g.restore();
 }
-function exitMark(x, y, s) { g.fillStyle = "#9ec7ff"; g.strokeStyle = INK; g.lineWidth = 2; g.fillRect(x - 4.5 * s, y - 4.5 * s, 9 * s, 9 * s); g.strokeRect(x - 4.5 * s, y - 4.5 * s, 9 * s, 9 * s); }
+/** The game's own mark of the main path. */
+function bangMark(x, y, s) { dotAt(x, y, 9 * s, "#f0a13a"); g.font = `800 ${14 * s}px ${FACE}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#1b160c"; g.fillText("!", x, y + 0.5 * s); }
+/** The people of Ward 13 who have something for you, by their class in the game. */
+const PEOPLE = { Ava: "McCabe", Ava_AfterIntro: "McCabe", Rigs: "Rigs", Wallace: "Wallace", Whispers: "Whispers", Cass: "Cass", MudTooth: "Mudtooth", DoctorNorah: "Dr. Norah", Brabus: "Brabus", Reggie: "Reggie" };
+const locked = (p) => ((poi && poi.acts) || []).some((a) => a.lock && Math.hypot(...sub(a.p, p)) < 200);
+function exitMark(x, y, s, shut) { g.fillStyle = shut ? "#ff9d86" : "#9ec7ff"; g.strokeStyle = INK; g.lineWidth = 2; g.fillRect(x - 4.5 * s, y - 4.5 * s, 9 * s, 9 * s); g.strokeRect(x - 4.5 * s, y - 4.5 * s, 9 * s, 9 * s); }
 window.hud.onMap(() => { area.view = (area.view + 1) % 3; });

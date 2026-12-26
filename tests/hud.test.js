@@ -20,7 +20,7 @@ async function run() {
   for (const d of [...screen.getAllDisplays(), screen.getPrimaryDisplay()]) {
     const px = screen.dipToScreenRect(null, d.bounds), { at } = seen([GAME, px.x, px.y, px.width, px.height].join("|"));
     near(at, d.bounds, "pixels to Electron's measure"); hud.setFront(GAME, at); await wait(600);
-    near(marks.getBounds(), d.bounds, `marks at ${d.scaleFactor * 100}%`); near(panel.getBounds(), { x: d.bounds.x + d.bounds.width - 364, y: d.bounds.y + Math.round(d.bounds.height * 0.29), width: 348 }, `panel at ${d.scaleFactor * 100}%`);
+    near(marks.getBounds(), d.bounds, `marks at ${d.scaleFactor * 100}%`); near(panel.getBounds(), { x: d.bounds.x + d.bounds.width - 364, y: d.bounds.y + Math.round(d.bounds.height * 0.345), width: 348 }, `panel at ${d.scaleFactor * 100}%`);
     console.log(`  ok    screen ${JSON.stringify(d.bounds)} at ${d.scaleFactor * 100}%`);
   }
   // a menu hides both; mouse mode wins; the game minimized keeps the last place; another program in front hides both
@@ -28,7 +28,7 @@ async function run() {
   const was = marks.getBounds(); hud.setFront(GAME, null); near(marks.getBounds(), was, "minimized");
   // a place that no screen has any more goes back beside the game; one on a screen stays
   const p = hud.get().prefs, b = screen.getPrimaryDisplay().bounds, small = { x: b.x + 100, y: b.y + 50, width: 1000, height: 700 };
-  p.x = 90000; p.y = 90000; hud.setFront(GAME, small); await wait(300); near(panel.getBounds(), { x: small.x + 1000 - 364, y: small.y + 203 }, "a lost panel");
+  p.x = 90000; p.y = 90000; hud.setFront(GAME, small); await wait(300); near(panel.getBounds(), { x: small.x + 1000 - 364, y: small.y + 242 }, "a lost panel");
   p.x = b.x + 40; p.y = b.y + 60; hud.setFront(GAME, { ...small, x: small.x + 20 }); await wait(300); near(panel.getBounds(), { x: p.x, y: p.y }, "a panel that was dragged");
   hud.setFront("explorer", null); assert.deepEqual(shown(), [false, false]);
   console.log("  ok    menus, minimized, a lost panel");

@@ -7,6 +7,7 @@ const { WORLD } = require("../ui/words");
 const Bestiary = require("../ui/bestiary");
 const TACTICS = require("./bosses.json");
 const ITEMS = require("./items.json"); // from the wiki, by the game's own classes: { classes: name -> class, crafts: [material, its name, what it makes, who], bosses: row -> what it gives }
+const KEYS = require("./keys.json"); // what opens doors and what the bosses ask for: the item's name, the area it's in and how to get it (wiki), by its class
 const PLACES = require("./places.json"); // side rooms and encounters: what they give and how, by the class of their quest
 
 // a quest's boss -> its row in the game's tables (ui/bestiary.js), checked against each boss's page and row name in remnant2.wiki.gg
@@ -40,6 +41,8 @@ const SKIPPABLE = /^Quest_Story_(Empress|DLC3)/;
 const WARPS = [["_Zone_Nimue", "_Zone2_DranCity", "Talk to Nimue: she sends you there"]];
 // what a world's boss needs before you can fight it: its class, the item's name, and its class
 const NEEDS = { Quest_Boss_TalRatha: [["Soul Spark Cylinder", "DryzrEmbro"]], Quest_Boss_Lydusa: [["Cherished Fracture", "Story_McGuffin"]], Quest_Boss_NightWeaver: [["Soulkey Tribute", "Asylum_NightweaverKey"]], Quest_Boss_Faelin: [["Faelin Mural Piece", "MuralPiece2"], ["Faerin Mural Piece", "MuralPiece1"]], Quest_Boss_Faerlin: [["Faelin Mural Piece", "MuralPiece2"], ["Faerin Mural Piece", "MuralPiece1"]] };
+// its item opens the way to it: once you're there, you've used it
+const OPENED = /^Quest_Boss_(NightWeaver|Faelin|Faerlin)/;
 const SIDE_AREA = /_Zone_?DranCity1?$/; // Brocwithe Quarter in The Imposter King
 const isBoss = (e) => /^Quest_Boss_/.test(e.cls);
 
@@ -106,12 +109,12 @@ function route(zones, here, ends, enter = () => true) {
 /** Everything the overlay shows.
     live: the reader's live.json (or null). poi: its last "poi" line. me: where you are. L: words (ui/words.js). enemies: data/enemies.json (or null).
     skipped: ids of the steps you skipped; pinned: the id of the one you want first; current: the id of the one shown now, kept while it's about as near as another; status: closed, loading or game. */
-function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current = "", status = "game" }) {
+function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current = "", had = [], status = "game" }) {
   const zones = (live && live.zones) || [], events = ((live && live.events) || []).map((e) => { // Tal'Ratha's quest hangs from no area: it's the first one and the last one of its story
     if (!isBoss(e) || !e.props || e.props.ZoneID != null) return e;
     const l = zones.filter((z) => z.QuestID === e.props.ID).flatMap((z) => z.ZoneLinks || []).filter((x) => zones.some((z) => z.NameID === x.DestinationZone && z.QuestID !== e.props.ID && z.NameID !== "103_Zone_Labyrinth")), way = l.find((x) => /Boss/.test(x.NameID)) || l[0];
     return way ? { ...e, props: { ...e.props, ZoneID: zones.find((z) => z.NameID === way.DestinationZone).ID } } : e;
-  }), base0 = { status, lang: L.lang, place: "", world: "", steps: [], finds: [], chests: 0, skipped: 0, nav: null, boss: null, prize: null, crafts: [] };
+  }), base0 = { status, lang: L.lang, place: "", world: "", steps: [], finds: [], chests: 0, skipped: 0, nav: null, boss: null, prize: null, door: null, goal: null, exits: {}, crafts: [] };
   if (status !== "game" || !live || live.here == null) return { ...base0, status: status === "closed" ? "closed" : "loading" };
   if (live.here === "town") return { ...base0, status: "town", place: L.name("Ward 13"), crafts: crafts(L, live.have) };
   const here = zones.find((z) => String(z.ID) === String(live.here));
@@ -132,10 +135,11 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
     add({ id, kind: "go", ...step, sub: [step.sub, via].filter(Boolean).join(" · "), at: at && at.p, far: me && at ? away(at.p, me) : Infinity, hops: r.hops, next: r.next.NameID, ends: ends.map((z) => z.NameID) }); return true;
   };
   /** A dungeon that isn't done yet opens only from the area its entrance is in: its other door is locked. */
-  const enter = (from, to) => { const e = quest.get(to.QuestID); return !e || isStory(e) || isBoss(e) || from.QuestID === to.QuestID || complete(e) || e.props.ZoneID == null || e.props.ZoneID === from.ID || !zones.some((z) => z.ID === e.props.ZoneID); };
+  const enter = (from, to) => { const e = quest.get(to.QuestID), f = quest.get(from.QuestID); if (f && isBoss(f) && f.props.ZoneID === to.ID && !been.has(to.ID)) return false; /* a world boss's way out to the story opens from the story's side */ return !e || isStory(e) || isBoss(e) || from.QuestID === to.QuestID || complete(e) || e.props.ZoneID == null || e.props.ZoneID === from.ID || !zones.some((z) => z.ID === e.props.ZoneID); };
   /** The story goes through it: it leads to another area, or comes out elsewhere in the same one. */
   const through = (z, e) => { const l = (z.ZoneLinks || []).filter((x) => /Link$/.test(x.Type) && zones.some((o) => o.NameID === x.DestinationZone && o.QuestID !== z.QuestID)), home = zones.find((o) => o.ID === e.props.ZoneID), story = home && quest.get(home.QuestID); return new Set(l.map((x) => x.DestinationZone)).size > 1 || (new Set(l.map((x) => x.NameID)).size > 1 && !(story && SKIPPABLE.test(story.cls))); };
-  const missing = (e) => (NEEDS[base(e.cls)] || []).filter(([, c]) => !carried.some((x) => x.includes(c))).map(([n]) => L.say("it takes {x}", { x: L.name(n) }));
+  const lacks = (e) => (NEEDS[base(e.cls)] || []).filter(([, c]) => ![...carried, ...had].some((x) => x.includes(c)));
+  const missing = (e) => lacks(e).map(([n]) => L.say("it takes {x}", { x: L.name(n) }));
   /** The dungeon of quest e, seen from outside. */
   const dungeon = (e) => {
     const cls = base(e.cls), ends = zones.filter((z) => z.QuestID === e.props.ID), world = /^Quest_Boss_/.test(cls), mini = /^Quest_Miniboss_|TowerBoss/.test(cls), needed = !world && ends.some((z) => through(z, e));
@@ -198,6 +202,30 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
     if (!steps.length) add({ id: "done", kind: "done", text: L.say(stories.length && stories.every(passed) ? (stories.length > 1 ? "The campaign is done" : "This world is done") : "Look around for what's left"), sub: "", at: null });
   }
 
+  // the game's own "!" is on the door the main path goes through: that step is the main one, and when none goes there, it's the step to take
+  const isMain = (s) => !!s.at && ((P && P.acts) || []).some((a) => a.main && away(a.p, s.at) < 200);
+  const lead = P && (P.acts || []).find((a) => a.main), led = lead && steps.find(isMain);
+  if (led) led.main = true;
+  else if (lead) {
+    const l = (P.links || []).find((x) => away(x.p, lead.p) < 200), z = l && zones.find((x) => x.NameID === l.dest && x !== here);
+    const twin = z ? steps.findIndex((s) => s.id === "z:" + z.ID) : -1; if (twin >= 0) steps.splice(twin, 1);
+    if (z) steps.unshift({ id: "z:" + z.ID, kind: "story", main: true, text: L.say("Go to {x}", { x: name(z) }), sub: L.say("The story goes on there"), at: lead.p, next: z.NameID, ends: [z.NameID], hops: 1 });
+  }
+  // an item comes before what it's for: the bosses that ask for one, and the locked door on the way
+  const item = (cls) => {
+    const k = Object.entries(KEYS).find(([c]) => c.includes(cls)), x = k && k[1], there = x && x.at && (x.at === here.Label || L.name(x.at) === name(here)), mark = there && P && nearest((P.icons || []).filter((i) => i.k === "QuestItem")), its = !there && x && x.at ? zones.filter((z) => x.at === z.Label || L.name(x.at) === name(z)) : [];
+    if (its.length && go("i:" + cls, its, { kind: "explore", text: L.say("Get the {x}", { x: keyName(L, cls) }), sub: keyPlace(L, cls) })) return steps.pop(); // it's in another area: the way there
+    return { id: "i:" + cls, kind: "explore", text: L.say("Get the {x}", { x: keyName(L, cls) }), sub: keyPlace(L, cls), at: mark ? mark.p : null };
+  };
+  const before = (s, all) => { const i = steps.indexOf(s), add = all.filter((x) => !steps.some((o) => o.id === x.id)); steps.splice(i, 0, ...add); };
+  for (const s of [...steps]) {
+    const e = quest.get(+(/^[dq]:(\d+)$/.exec(s.id) || [])[1]);
+    if (e && isBoss(e) && !complete(e) && !(s.id[0] === "q" && OPENED.test(e.cls))) before(s, lacks(e).map(([, c]) => item(c)));
+    const d = s.at && doorAt(P, s.at); if (!d) continue;
+    const need = d.keys.map(base).filter((k) => !carried.some((c) => base(c) === k));
+    if (need.length) before(s, need.map(item)); else if (!d.keys.length) s.sub = [s.sub, L.say("the door is locked for now")].filter(Boolean).join(" · ");
+  }
+
   const skip = new Set(skipped), left = steps.filter((s) => !skip.has(s.id));
   const i = left.findIndex((s) => s.id === pinned); if (i > 0) left.unshift(...left.splice(i, 1));
   if (left[0] && P && !left[0].at && /^(go|back|story)$/.test(left[0].kind)) left[0].sub = [left[0].sub, L.say("no arrow: the way there isn't known yet")].filter(Boolean).join(" · ");
@@ -206,13 +234,29 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
   const early = Object.keys(ITEMS.bosses).find((r) => (ITEMS.bosses[r].at || []).some((n) => n === here.Label || L.name(n) === name(here)) && events.some((e) => BOSS[base(e.cls)] === r && !complete(e)));
   const won = early || (now && (now.row || now.prize));
   const wq = own && !isStory(own) ? (zones.find((z) => z.ID === own.props.ZoneID) || here).QuestID : here.QuestID;
+  // the locked door you're standing at: what it asks for, so nobody looks for a way to open one that doesn't open yet
+  const shut = P && me && nearest((P.acts || []).filter((a) => a.lock && (a.keys.length || /ZoneDoor|ZoneLink/.test(a.c)) && away(a.p, me) < 1200 && Math.abs(a.p[2] - me[2]) < 400)), to = shut && (P.links || []).find((l) => away(l.p, shut.p) < 200);
+  // the story's own words for what to do now
+  const tale = events.find((e) => isStory(e) && e.props.ID === (own && !isStory(own) ? (zones.find((z) => z.ID === own.props.ZoneID) || here).QuestID : here.QuestID)), goal = tale && !complete(tale) && (tale.goals || [])[0];
+  // where each way out leads: the game labels them all with the area you're in
+  const exits = {}; for (const l of here.ZoneLinks || []) { const z = /Link$/.test(l.Type) && l.DestinationZone !== here.NameID && zones.find((x) => x.NameID === l.DestinationZone); if (z) exits[l.NameID] = name(z); }
+  const door = shut ? {
+    to: to ? exits[to.name] || to.label || "" : "", keys: shut.keys.map(base).map((k) => ({ name: keyName(L, k), how: keyPlace(L, k), have: carried.some((c) => base(c) === k) })),
+    why: shut.keys.length ? "" : L.say(to && /Labyrinth$/.test(to.dest) ? "Not now: after this world's boss, the World Stone takes you there" : "It doesn't open from here yet"),
+  } : null;
   return {
     ...base0, status: "game", place: name(here), world: worldOf(wq),
-    steps: left.map(({ id, kind, text, sub }) => ({ id, kind, text, sub: sub || "" })), skipped: steps.length - left.length,
-    finds: finds(events, zones, here, L, live.have), chests: ((P && P.acts) || []).filter((a) => a.open === false).length, boss, prize: won ? prize(won, L, live.have, bossName(won)) : null,
+    steps: left.map(({ id, kind, text, sub, main }) => ({ id, kind, text, sub: sub || "", ...(main ? { main } : {}) })), skipped: steps.length - left.length,
+    finds: finds(events, zones, here, L, live.have), chests: ((P && P.acts) || []).filter((a) => a.open === false).length, boss, door, exits, goal: goal ? { name: goal[0] || "", text: goal[1] } : null, prize: won ? prize(won, L, live.have, bossName(won)) : null,
     nav: now ? { id: now.id, at: now.at || null, text: now.text, next: now.next, ends: now.ends, hops: now.hops } : null,
   };
 }
+/** The locked door at a place, or undefined. */
+const doorAt = (P, at) => ((P && P.acts) || []).find((a) => a.lock && away(a.p, at) < 200);
+const keyOf = (cls) => { const k = Object.keys(KEYS).find((c) => c.includes(cls)); return k && KEYS[k]; };
+/** An item's name: the game's own, or its class made readable. */
+const keyName = (L, cls) => { const k = keyOf(cls); return k ? L.name(k.name) : spellings(cls.replace(/^Quest_Item_/, ""))[1]; };
+const keyPlace = (L, cls) => { const k = keyOf(cls); return k ? [k.at && L.name(k.at), k.how[L.lang === "pt" ? 1 : 0]].filter(Boolean).join(": ") : ""; };
 const notDungeon = (e) => /^(?:Quest_)?(?:Global|Event|Injectable|OverworldPOI)/.test(e.cls);
 /** How to beat it: its own card comes from the game's tables, the fight from src/bosses.json. */
 function bossInfo(row, L, enemies, name, weakLeft) {

@@ -6,8 +6,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 let model = null, mode = { mouse: false, fight: false, prefs: null, taken: [] }, nowId = "", waiting = "", html = "", options = false;
 const FONT = 14;
 
-const stepRow = (s, pick, title) => pick ? `<li><button data-do="pin" data-id="${esc(s.id)}" title="${esc(title)}">${icon(s.kind)}<span>${esc(s.text)}${s.sub ? `<small>${esc(s.sub)}</small>` : ""}</span></button></li>`
-  : `<li>${icon(s.kind)}<span>${esc(s.text)}${s.sub ? `<small>${esc(s.sub)}</small>` : ""}</span></li>`;
+const stepRow = (s, pick, title) => pick ? `<li><button data-do="pin" data-id="${esc(s.id)}" title="${esc(title)}">${icon(s.main ? "main" : s.kind)}<span>${esc(s.text)}${s.sub ? `<small>${esc(s.sub)}</small>` : ""}</span></button></li>`
+  : `<li>${icon(s.main ? "main" : s.kind)}<span>${esc(s.text)}${s.sub ? `<small>${esc(s.sub)}</small>` : ""}</span></li>`;
 
 function bossHtml(b, full, say) {
   const list = (h, xs) => (xs.length ? `<h2>${esc(say(h))}</h2><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
@@ -19,6 +19,11 @@ function bossHtml(b, full, say) {
 function prizeHtml(p, say) {
   if (!p.choice) return `<section class="row prize"><p>${esc(say("Reward"))}: <b>${esc(p.get.map((g) => g.name).join(", "))}</b></p></section>`;
   return `<section class="row prize"><h2>${esc(p.boss)}: ${esc(say("how you win decides what you get"))}</h2><ul>${p.get.map((g) => `<li>${esc(g.name)}<small>${esc(g.how)}</small></li>`).join("")}</ul></section>`;
+}
+/** The locked door in front of you: what opens it and where that is. */
+function doorHtml(d, say) {
+  const keys = d.keys.map((k) => `<p>${esc(say(k.have ? "You have the key" : "It opens with"))}: <b>${esc(k.name)}</b>${k.how && !k.have ? `<small>${esc(k.how)}</small>` : ""}</p>`).join("");
+  return `<section class="row door">${icon("lock")}<div><h2>${esc(say("Locked door"))}${d.to ? `: ${esc(d.to)}` : ""}</h2>${keys || `<p>${esc(d.why)}</p>`}</div></section>`;
 }
 function optionsHtml(p, say) {
   const seg = (k, label, xs) => `<div class="opt" role="radiogroup" aria-label="${esc(say(label))}"><span>${esc(say(label))}</span><span class="seg">${xs.map(([v, t]) => `<button role="radio" aria-checked="${p[k] === v}" data-set="${k}" data-value='${JSON.stringify(v)}'>${esc(typeof t === "string" ? say(t) : t)}</button>`).join("")}</span></div>`;
@@ -40,8 +45,10 @@ function draw() {
   document.documentElement.style.setProperty("--base", FONT * p.size + "px"); document.documentElement.style.setProperty("--ground", p.ground);
   let s = `<header><b>${esc(model.place || say("Guide"))}</b>${model.world && model.world !== model.place ? `<span>${esc(model.world)}</span>` : ""}</header>`;
   if (mouse && options) { /* only the options: the steps come back when they close */ } else if (now) {
-    s += `<section class="now ${now.id !== nowId ? "fresh" : ""}">${icon(now.kind)}<div><h1>${esc(now.text)}</h1>${now.sub ? `<p>${esc(now.sub)}</p>` : ""}</div>${mouse && now.kind !== "done" ? `<button class="icon" data-do="skip" data-id="${esc(now.id)}" title="${esc(say("Skip this step"))}" aria-label="${esc(say("Skip this step"))}">${icon("skip")}</button>` : "<i></i>"}</section>`;
+    s += `<section class="now ${now.id !== nowId ? "fresh" : ""}">${icon(now.main ? "main" : now.kind)}<div><h1>${esc(now.text)}</h1>${now.sub ? `<p>${esc(now.sub)}</p>` : ""}</div>${mouse && now.kind !== "done" ? `<button class="icon" data-do="skip" data-id="${esc(now.id)}" title="${esc(say("Skip this step"))}" aria-label="${esc(say("Skip this step"))}">${icon("skip")}</button>` : "<i></i>"}</section>`;
     if (model.steps[1] && !full && !mouse) s += `<p class="then">${esc(say("Then"))}: <b>${esc(model.steps[1].text)}</b></p>`;
+    if (model.goal) s += `<section class="row goal" aria-label="${esc(say("The game's objective"))}"><h2>${esc(model.goal.name)}</h2><p>${esc(model.goal.text)}</p></section>`;
+    if (model.door) s += doorHtml(model.door, say);
     if (model.boss) s += bossHtml(model.boss, full, say);
     if (model.prize) s += prizeHtml(model.prize, say);
     if (full || mouse) { const rest = model.steps.slice(1, 7); if (rest.length) s += `<section class="row"><ol>${rest.map((x) => stepRow(x, mouse, say("Do this one now"))).join("")}</ol></section>`; }

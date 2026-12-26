@@ -11,7 +11,7 @@ const words = () => Words.words((model && model.lang) || "en");
 
 window.hud.onNav((line) => {
   let m; try { m = JSON.parse(line); } catch { return; }
-  if (m.t === "nav") { nav = m; navAt = performance.now(); } else if (m.t === "poi") poi = m; else if (m.t === "trail") trail = trailGraph(m); else areaLine(m);
+  if (m.t === "nav") { nav = m; navAt = performance.now(); } else if (m.t === "poi") { poi = m; areaLifts(); } else if (m.t === "trail") trail = trailGraph(m); else areaLine(m);
 });
 window.hud.onModel((m) => { model = m; });
 window.hud.onMode((x) => { mode = x; });
@@ -188,10 +188,11 @@ function drawArrow(aim, dist, unsure, label, W, H, s, now) {
     if (now - A.fromAt > 500) { const v = (A.from - dist) / 100 / ((now - A.fromAt) / 1000); if (Math.abs(v) < 15) A.speed += (v - A.speed) * 0.3; A.from = dist; A.fromAt = now; } // faster than anyone runs: the way changed
   }
   A.at = now; A.dist = dist;
+  const rise = aim[2] - nav.me[2], lift = Math.abs(rise) > 200 && Math.hypot(aim[0] - nav.me[0], aim[1] - nav.me[1]) < 250; // the way goes straight up or down from here
   const m = dist / 100; A.there = A.there ? m < 6 : m < 3.5; // a little farther to leave than to arrive: it doesn't flicker
   A.near += ((A.there ? 1 : 0) - A.near) * Math.min(1, dt * 10);
   if (now - A.etaAt > 1500) { A.etaAt = now; A.eta = etaText(m, A.speed); }
-  const ang = turn(A.yaw - nav.cam[4] * D) - Math.PI / 2, r = 30 * s, close = Math.max(0, Math.min(1, 1 - (m - 10) / 50));
+  const ang = lift ? (rise > 0 ? -1 : 1) * Math.PI / 2 : turn(A.yaw - nav.cam[4] * D) - Math.PI / 2, r = 30 * s, close = Math.max(0, Math.min(1, 1 - (m - 10) / 50));
   const mix = (a, b) => Math.round(a + (b - a) * close), color = `rgb(${mix(227, 143)},${mix(192, 214)},${mix(106, 148)})`; // gold far, green close
   if (A.near < 0.98) {
     g.save(); g.globalAlpha *= 1 - A.near; g.translate(x, y); g.scale(1, 0.82); g.rotate(ang); g.lineJoin = "round"; // tipped back a little: it points along the ground
@@ -204,7 +205,7 @@ function drawArrow(aim, dist, unsure, label, W, H, s, now) {
     g.restore();
   }
   text(A.there ? "" : `${unsure ? "~" : ""}${m < 100 ? Math.round(m) : Math.round(m / 5) * 5} m${A.eta ? `  ${A.eta}` : ""}`, x, y + 42 * s, 17 * s, "#fff6e4", "center", 650);
-  text(short(label, 340 * s, 14 * s), x, y + 64 * s, 14 * s, "#e9e1d2");
+  text(short(lift ? words().say(rise > 0 ? "Take the lift up" : "Take the lift down") : label, 340 * s, 14 * s), x, y + 64 * s, 14 * s, "#e9e1d2");
 }
 function short(str, width, size) { g.font = `600 ${size}px ${FACE}`; if (g.measureText(str).width <= width) return str; let t = str; while (t && g.measureText(t + "…").width > width) t = t.slice(0, -1); return t.trimEnd() + "…"; }
 
@@ -291,7 +292,7 @@ function draw(now) {
   if (w) drawMinimapWay(w, s, mb);
   for (const t of others) drawMark(t, W, H, s, mb, false);
   if (main) drawMark(main, W, H, s, mb, true);
-  if (main && P.arrow) { g.globalAlpha = 1 - 0.55 * calmed; drawArrow(w ? wayAhead(w, 900) : at, w ? wayLength(w) : main.d, w && w.unsure, goal.text, W, H, s, now); g.globalAlpha = 1; }
+  if (main && P.arrow) { g.globalAlpha = 1 - 0.55 * calmed; drawArrow(w ? wayAhead(w, 900) : at, w ? wayLength(w) : main.d, !w || w.unsure, w ? goal.text : `${goal.text} (${words().say("straight line")})`, W, H, s, now); g.globalAlpha = 1; }
   else if (mode.mouse && P.arrow) sampleArrow(W, H, s);
   if (mode.mouse && P.arrow) grip(W, H, s);
 }

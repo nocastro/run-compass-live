@@ -82,3 +82,11 @@ ol button { width: 100%; text-align: left; display: flex; gap: 0.6em; background
 .prize li::marker { color: var(--gold); }
 .prize small { display: block; font-size: 0.93em; color: var(--dim); }
 .finds .have { opacity: 0.6; }
+.door { display: flex; gap: 0.65em; }
+.door > .ico { color: #ff9d86; width: 1.5em; height: 1.5em; }
+.door h2 { font-size: 1em; font-weight: 650; }
+.door p, .door small { color: var(--dim); }
+.door b { font-weight: 600; color: var(--ink); }
+.door small { display: block; font-size: 0.93em; }
+.goal h2 { font-size: 1em; font-weight: 650; }
+.goal p { color: var(--dim); }

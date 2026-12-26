@@ -50,11 +50,26 @@ const at = (here, done, been) => { const live = twoDoors(here, done, been), z = 
 assert.deepEqual(at(1, [], [1]), ["Go to Dun", "inA"]); assert.deepEqual(at(3, [167], [1, 3]), ["Go to Two", "Two_Parent"]); assert.deepEqual(at(4, [], [1, 2, 4]), ["Defeat N'Erudian Reaper", null]);
 assert.deepEqual(at(1, [167], [1, 2, 3]), ["Go to Dun2", "inA"]); assert.deepEqual(at(4, [167, 181], [1, 2, 3, 4]), ["Go to Keep", "Miniboss2"]);
 // a world's boss whose quest hangs from no area (Tal'Ratha): its area is the story's first and last; you go out, then back to it
-const tal = (here, done, been) => G.model({ live: { here, been, meta: {}, zones: [zone(1, 101, "Vault", "Vault", [link("ToWorldBoss", "Prison"), link("toRift", "Rift")]), zone(2, 101, "Rift", "Rift", [link("toStart", "Prison"), link("Dun_Parent", "Dun"), link("toVault", "Vault")]),
+const tal = (here, done, been, had = [], all) => { const r = G.model({ live: { here, been, meta: {}, zones: [zone(1, 101, "Vault", "Vault", [link("ToWorldBoss", "Prison"), link("toRift", "Rift")]), zone(2, 101, "Rift", "Rift", [link("toStart", "Prison"), link("Dun_Parent", "Dun"), link("toVault", "Vault")]),
   zone(3, 167, "Dun", "Dun", [link("167_Zone_Child", "Rift")]), zone(5, 168, "Prison", "Prison", [link("toOverworld", "Rift"), link("Boss_ToOverworld", "Vault")])],
-  events: [ev("Quest_Story_TalRatha", 101), ev("Quest_Miniboss_Hatchery_V2_OneShot", 167, 2, done), ev("Quest_Boss_TalRatha", 168)] }, L: en }).steps[0];
+  events: [ev("Quest_Story_TalRatha", 101), ev("Quest_Miniboss_Hatchery_V2_OneShot", 167, 2, done), ev("Quest_Boss_TalRatha", 168)] }, L: en, had }); return all ? r : r.steps[0]; };
 assert.equal(tal(5, false, [5]).text, "Go to Rift"); assert.equal(tal(2, false, [2, 5]).text, "Go to Dun"); assert.equal(tal(3, false, [2, 3, 5]).text, "Defeat Primogenitor"); assert.equal(tal(2, true, [2, 3, 5]).text, "Go to Vault");
-const last = tal(1, true, [1, 2, 3, 5]); assert.equal(last.text, "Go to Prison"); assert(last.sub.includes("it takes Soul Spark Cylinder")); assert.equal(tal(5, true, [1, 2, 3, 5]).text, "Defeat Tal Ratha");
+// the boss asks for an item: that comes first, with where it is; once carried (or given away since) it's the boss
+const last = tal(1, true, [1, 2, 3, 5]); assert.equal(last.text, "Get the Soul Spark Cylinder"); assert(last.sub.startsWith("The Eon Vault: in the intact vault")); assert.equal(tal(5, true, [1, 2, 3, 5]).text, "Get the Soul Spark Cylinder");
+assert.equal(tal(1, true, [1, 2, 3, 5], ["Quest_Item_DryzrEmbro_C"]).text, "Go to Prison"); assert.equal(tal(5, true, [1, 2, 3, 5], ["Quest_Item_DryzrEmbro_C"]).text, "Defeat Tal Ratha");
+// the prison's far side opens from the vault: until you've been there, the way isn't through it
+const far = tal(2, false, [2, 5], [], true).steps.find((s) => s.id === "z:1"); assert(!far.sub.includes("Through Prison"), far.sub);
+// a locked door: said when you stand at it, and its key comes before the way through it
+const lock = (o, carry = [], me = [500, 0, 0]) => G.model({ live: world(1, { carry }), me, L: en, poi: { zone: 1, icons: [], links: [{ name: "toCrypt", label: "Crypt", dest: "Crypt", p: [500, 0, 0] }, { name: "toLab", label: "The Labyrinth", dest: "103_Zone_Labyrinth", p: [9000, 0, 0] }], acts: [{ c: "Interactive_ZoneDoor_Generic", p: [500, 0, 0], ...o }, { c: "Interactive_ZoneDoor_Labyrinth", p: [9000, 0, 0], lock: true, keys: [] }] } });
+m = lock({ lock: true, keys: ["Quest_Item_TarnishedKey_C"] }); assert.deepEqual(ids(m).slice(0, 2), ["i:Quest_Item_TarnishedKey", "d:119"]); assert.equal(m.door.keys[0].name, "Tarnished Key"); assert(!m.door.keys[0].have && m.door.keys[0].how && m.door.to === "Crypt");
+m = lock({ lock: true, keys: ["Quest_Item_TarnishedKey_C"] }, ["Quest_Item_TarnishedKey_C"]); assert.equal(m.steps[0].id, "d:119"); assert(m.door.keys[0].have);
+m = lock({ lock: true, keys: [] }); assert(m.steps[0].sub.includes("locked for now")); m = lock({}); assert.equal(m.door, null); assert(!m.steps[0].sub.includes("locked"));
+m = lock({}, [], [9000, 0, 0]); assert(m.door.why.includes("World Stone")); assert.equal(m.door.to, "The Labyrinth"); assert.equal(m.exits.toCrypt, "Crypt"); assert.equal(lock({}, [], [9000, 0, 900]).door, null);
+// the game's "!": its step is the main one; where the guide has none, the game's wins. And the story's own words
+const bang = (name, dest) => { const live = world(1); live.events[0].goals = [["Docks", "Look around."]]; return G.model({ live, me: [0, 0, 0], L: en, poi: { zone: 1, icons: [], links: [{ name, dest, p: [700, 0, 0] }], acts: [{ c: "Interactive_ZoneDoor_Generic", p: [700, 0, 0], main: true }] } }); };
+m = bang("toCrypt", "Crypt"); assert(m.steps[0].id === "d:119" && m.steps[0].main && m.steps.filter((s) => s.main).length === 1); assert.deepEqual(m.goal, { name: "Docks", text: "Look around." }); assert.equal(run(1).goal, null);
+m = bang("other", "Suburb"); assert.equal(m.steps[0].text, "Go to Suburb"); assert(m.steps[0].main); assert.deepEqual(m.nav.at, [700, 0, 0]); assert.equal(new Set(ids(m)).size, m.steps.length);
+const KEYS_ = require("../src/keys.json"); for (const [k, x] of Object.entries(KEYS_)) assert(/^Quest_Item_/.test(k) && x.name && x.how.length === 2 && !x.how[0] === !x.how[1], k);
 // what you own: rewards you don't have yet, what town can make, and what's left in the area
 const I = require("../src/items.json"), wolf = (have) => G.prize("Pan_Root_Wolf", en, have, "Ravager");
 assert.equal(wolf(null).get.length, 4); assert(wolf(null).choice); assert(!wolf({ Weapon_Merciless: 1 }).get.some((g) => g.name.includes("Merciless")));

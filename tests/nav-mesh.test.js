@@ -17,6 +17,10 @@ const apart = [slab(0, 0, 1000, 500, 0), slab(3000, 0, 4000, 500, 0)];
 assert.strictEqual(go(apart, P(100, 250), P(3900, 250)), null, "no way between islands");
 assert(go(apart, P(100, 250), P(3900, 250), [[P(900, 250), P(3100, 250)]]), "a way somebody walked joins them");
 assert(go([slab(0, 0, 1000, 500, 0), slab(1100, 0, 2000, 500, 0)], P(100, 250), P(1900, 250)).unsure, "a gap is said to be unsure");
+const floors2 = [slab(0, 0, 1000, 500, 0), slab(800, 0, 1000, 500, 2000), slab(1000, 0, 2000, 500, 2000)], stops = [[900, 250, 0], [900, 250, 2000], [900, 250, 2010]];
+assert.strictEqual(go(floors2, P(100, 250), P(1900, 250, 2000)), null, "no way up without the lift");
+assert.strictEqual(N.lifts(stops).length, 1, "two stops, one ride"); assert.deepStrictEqual(N.lifts([[0, 0, 0], [500, 0, 900]]), [], "two lifts aren't one");
+w = go(floors2, P(100, 250), P(1900, 250, 2000), N.lifts(stops)); assert(w && !w.unsure && w.pts.some((p, i) => i && p[2] - w.pts[i - 1][2] > 1900), "up the lift");
 const put = N.place(["m", 0, 0, Math.SQRT1_2, Math.SQRT1_2, 1, 2, -10000, 0.01, 0.01, 0.01], { verts: [100, 0, 50], tris: [] }).verts;
 assert([100, 300, 50].every((v, i) => Math.abs(put[i] - v) < 0.1), "a piece turned a quarter, in its place: " + [...put]);
 
