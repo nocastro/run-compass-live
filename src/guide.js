@@ -106,10 +106,17 @@ function route(zones, here, ends, enter = () => true) {
   return null;
 }
 
+/** The next checkpoint of a dungeon, which is the way through it: where to go while nothing else says so. Their names tell the order (Start, Mid, Final);
+    without one, the nearest. passed: names of those you've been at. undefined when there's none left. */
+function checkpoint(links, passed, me) {
+  const rank = (n) => (/Start/.test(n) ? 0 : /Final|End$/.test(n) ? 9 : 5), all = links.filter((l) => l.type === 1 && !/Exit/.test(l.name)), been = (l) => l.active || passed.includes(l.name);
+  const far = Math.max(-1, ...all.filter(been).map((l) => rank(l.name)));
+  return all.filter((l) => !been(l) && rank(l.name) >= far).sort((a, b) => rank(a.name) - rank(b.name) || (me ? away(a.p, me) - away(b.p, me) : 0))[0];
+}
 /** Everything the overlay shows.
     live: the reader's live.json (or null). poi: its last "poi" line. me: where you are. L: words (ui/words.js). enemies: data/enemies.json (or null).
     skipped: ids of the steps you skipped; pinned: the id of the one you want first; current: the id of the one shown now, kept while it's about as near as another; status: closed, loading or game. */
-function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current = "", had = [], status = "game" }) {
+function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current = "", had = [], passed = [], status = "game" }) {
   const zones = (live && live.zones) || [], events = ((live && live.events) || []).map((e) => { // Tal'Ratha's quest hangs from no area: it's the first one and the last one of its story
     if (!isBoss(e) || !e.props || e.props.ZoneID != null) return e;
     const l = zones.filter((z) => z.QuestID === e.props.ID).flatMap((z) => z.ZoneLinks || []).filter((x) => zones.some((z) => z.NameID === x.DestinationZone && z.QuestID !== e.props.ID && z.NameID !== "103_Zone_Labyrinth")), way = l.find((x) => /Boss/.test(x.NameID)) || l[0];
@@ -155,7 +162,8 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
       const home = zones.find((z) => z.ID === own.props.ZoneID), ahead = (a, b) => enter(a, b) && !(a === here && b === home);
       if (home) for (const z of zones.filter((x) => x.QuestID === home.QuestID && !been.has(x.ID) && !SIDE_AREA.test(x.NameID)).map((z) => [z, route(zones, here, new Set([z.NameID]), ahead)]).filter((x) => x[1]).sort((a, b) => a[1].hops - b[1].hops)) go("z:" + z[0].ID, [z[0]], { kind: "story", text: L.say("Go to {x}", { x: name(z[0]) }), sub: L.say("The story goes on there") }, ahead);
     }
-    add({ id: "q:" + here.QuestID, kind: fight ? "boss" : "explore", row, text: fight ? (row ? L.say("Defeat {x}", { x: bossName(row) }) : L.say("Defeat the boss of {x}", { x: name(here) })) : L.say("Explore {x}", { x: name(here) }), sub: "", at: ((mark || way) || {}).p || null });
+    const next = P && !mark && !way && checkpoint(P.links || [], [...passed, ((live.meta || {}).props || {}).RespawnLinkNameID], me);
+    add({ id: "q:" + here.QuestID, kind: fight ? "boss" : "explore", row, text: fight ? (row ? L.say("Defeat {x}", { x: bossName(row) }) : L.say("Defeat the boss of {x}", { x: name(here) })) : L.say("Explore {x}", { x: name(here) }), sub: next ? L.say("To the next checkpoint") : fight || !P ? "" : L.say("Look around for what's left"), at: ((mark || way || next) || {}).p || null });
   }
   if (inDungeon) { // the way back to where its entrance is, once it's done
     const out = zones.find((z) => z.ID === own.props.ZoneID);
@@ -263,4 +271,4 @@ function bossInfo(row, L, enemies, name, weakLeft) {
   const n = L.lang === "pt" ? 1 : 0, t = TACTICS[row] || {}, c = enemies && Bestiary.cardOf(enemies, row, L.lang), pick = (x) => x[n];
   return { row, name, weakLeft, spot: c ? c.spot : "", weak: c ? c.weak : [], tip: c ? c.tip : "", phases: t.phases ? pick(t.phases) : "", attacks: (t.attacks || []).map(pick), tips: (t.tips || []).map(pick) };
 }
-module.exports = { prize, crafts, model, route, finds, spellings };
+module.exports = { checkpoint, prize, crafts, model, route, finds, spellings };

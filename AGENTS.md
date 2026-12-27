@@ -108,6 +108,7 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 
 - Everything the overlay draws, over the real game: map, radar, card; and whether F5, F6, F7 and F8 clash with a key the user bound; and whether F5's window gives the game its focus back when it closes.
 - Flying by the arrow: seen only with the real area's floors, gliders and currents and made-up positions. Whether every glider listed is really there, and whether a wall is in the way, isn't known.
+- Exploring a dungeon leads from checkpoint to checkpoint (`checkpoint` in `src/guide.js`). Whether the game sets `active` on a checkpoint you passed hasn't been seen (on a World Stone it does), so the one you respawn at and those you came near count too. In the Logistics Bridge no way over the floors is known from the first one on: only the direction.
 - Doors: `Locked` was seen true on the Labyrinth's door in N'Erud and false on open ones; a door that asks for an item (`Key`) hasn't been seen yet.
 - `gear`: levels, equipped items, traits and points were read only from the stand-in process. To see in a real game: whether a weapon's `Level` is the +N on the screen, and whether a trait's `Level` already includes the archetype's points (`LevelMods`).
 - What's in an area (`finds`): the names come from the quests; "picked up" relies on the loot's `Destroyed` flag and the quest's state.

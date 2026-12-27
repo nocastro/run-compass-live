@@ -73,6 +73,7 @@ function lookForGame() {
 }
 
 // ---- once a second: what to do
+const passed = new Map(); // the checkpoints you've been at, by area: the game may not say which
 const ways = new Map(); // where the ways out of each area are, once seen: the game forgets the far ones
 const HAD = path.join(DIR, "carried.json"); let had = {}; try { had = JSON.parse(fs.readFileSync(HAD, "utf8")) || {}; } catch { /* none yet */ }
 /** The quest items you've carried in this world, also those you gave away since (Tal'Ratha takes the cylinder before the fight). */
@@ -125,8 +126,9 @@ function tick() {
   let me = null; try { me = JSON.parse(last.nav).me; } catch { /* none yet */ }
   const poi = last.poi && { ...last.poi, links: [...(last.poi.links || [])] };
   if (poi) { for (const l of poi.links) ways.set(`${poi.zone} ${l.name}`, { zone: poi.zone, l }); for (const { zone, l } of ways.values()) if (zone === poi.zone && !poi.links.some((x) => x.name === l.name)) poi.links.push(l); }
+  if (poi && me) for (const l of poi.links) if (l.type === 1 && Math.hypot(l.p[0] - me[0], l.p[1] - me[1]) < 1000 && Math.abs(l.p[2] - me[2]) < 400) passed.set(`${key} ${l.name}`, l.name);
   let m;
-  try { m = Guide.model({ live: w, poi, me, L, enemies: enemies(), skipped, pinned, current, had: w ? carriedIn(w, key) : [], status: !running ? "closed" : w ? "game" : "loading" }); }
+  try { m = Guide.model({ live: w, poi, me, L, passed: [...passed].filter(([k]) => k.startsWith(key + " ")).map(([, n]) => n), enemies: enemies(), skipped, pinned, current, had: w ? carriedIn(w, key) : [], status: !running ? "closed" : w ? "game" : "loading" }); }
   catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} guide: ${err.stack}\n`); return; }
   let st = null;
   try { st = Build.status({ build, live: w || (running ? null : live()), L, playing: !!w }); m = Build.mark(m, st, w); } // with the game closed: how it was when you last played

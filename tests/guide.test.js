@@ -83,6 +83,11 @@ for (const [mat, , r, who] of I.crafts) assert(/^Material_/.test(mat) && I.class
 // side rooms say what they give
 const P = require("../src/places.json"); for (const [k, x] of Object.entries(P)) assert(/^(Quest_Injectable|(Quest_)?OverworldPOI)_/.test(k) && x.items.length && x.how.length === 2 && x.how.every(Boolean), k);
 
+// through a dungeon: checkpoint by checkpoint, by their names, never back to one before
+{ const c = (n, x, active = false, type = 1) => ({ name: n, type, active, p: [x, 0, 0] }), all = [c("1_Start_Waypoint", 0, true, 2), c("1_Checkpoint_Final", 100), c("1_Checkpoint_Start", 900), c("1_Checkpoint_Mid", 500)], next = (l, passed = []) => (G.checkpoint(l, passed, [0, 0, 0]) || {}).name;
+  assert.equal(next(all), "1_Checkpoint_Start"); assert.equal(next(all, ["1_Checkpoint_Start"]), "1_Checkpoint_Mid"); assert.equal(next(all, ["1_Checkpoint_Mid"]), "1_Checkpoint_Final"); assert.equal(next(all, ["1_Checkpoint_Final"]), undefined);
+  assert.equal(next([c("2_Checkpoint", 800), c("2_Checkpoint1", 300)]), "2_Checkpoint1"); assert.equal(next([c("2_Checkpoint", 800), c("2_Checkpoint1", 300, true)]), "2_Checkpoint"); }
+
 // every word the pages and the guide say has its Portuguese, with the same places to fill in
 const fs = require("fs"), path = require("path"), all = ["src/guide.js", "src/build.js", "ui/panel.js", "ui/marks.js", "ui/map.js", "ui/home.js"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8")).join("\n");
 for (const [, s] of all.matchAll(/\bsay\("([^"]+)"/g)) assert(W.PT[s], "no Portuguese for: " + s);
