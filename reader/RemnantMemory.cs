@@ -618,7 +618,7 @@ public class LiveReader {
     if (!Ptr(gameInstance)) return 0;
     long lp = m.Q(m.Q(gameInstance + GI_PLAYERS)), pc = Ptr(lp) ? m.Q(lp + LP_PC) : 0; return Ptr(pc) ? m.Q(pc + PC_PAWN) : 0;
   }
-  /** The characters near you that aren't players, from the game's own list (CharacterManager.Characters): class and what it's
+  /** The characters near you that aren't players, from the game's own list (CharacterManager.Characters): which one (id, the same while it lives), class and what it's
       built on (c), faction (f), health 0..1 (hp), after you (on), weak spots not broken yet, by the game's name for them (w). null when the game closed meanwhile. */
   public string Monsters() {
     var sb = new StringBuilder("{\"t\":\"mon\",\"list\":["); bool first = true; int near = 0; long me = Me(), mgr = Ptr(me) ? m.Q(me + CH_MANAGER) : 0;
@@ -633,11 +633,11 @@ public class LiveReader {
         float hp = BitConverter.ToSingle(hb, 0); if (!(hp > 0) || hp > 10) continue; // dead (or not a number)
         double d = Math.Sqrt((p[0] - my[0]) * (p[0] - my[0]) + (p[1] - my[1]) * (p[1] - my[1]) + (p[2] - my[2]) * (p[2] - my[2])); if (d > 15000) continue;
         long fac = m.Q(c + CH_FACTION);
-        sb.Append(first ? "" : ",").Append("{\"c\":["); first = false; near++;
+        sb.Append(first ? "" : ",").Append("{\"id\":").Append(c).Append(",\"c\":["); first = false; near++;
         if (!met.ContainsKey(ch[0])) met[ch[0]] = (Ptr(fac) ? m.ObjName(fac) : "no faction") + " hp " + F(hp);
         for (int k = 0; k < ch.Count && ch[k] != "AICharacter"; k++) sb.Append(k == 0 ? "" : ",").Append(J(ch[k]));
         sb.Append("],\"f\":").Append(J(Ptr(fac) ? m.ObjName(fac) : "")).Append(",\"p\":[").Append(F(p[0])).Append(',').Append(F(p[1])).Append(',').Append(F(p[2]))
-          .Append("],\"hp\":").Append(F(hp)).Append(",\"on\":").Append(m.Q(c + CH_TARGET) == me ? 1 : 0).Append(",\"w\":[");
+          .Append("],\"hp\":").Append(hp.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture)).Append(",\"on\":").Append(m.Q(c + CH_TARGET) == me ? 1 : 0).Append(",\"w\":[");
         long hl = m.Q(c + CH_HITLOG), hs = Ptr(hl) ? m.Q(hl + HL_LIST) : 0; int hn = Ptr(hs) ? Math.Min(m.I(hl + HL_LIST + 8), 32) : 0; bool fw = true;
         if (d < 6000) for (int k = 0; k < hn; k++) {
           long h = hs + (long)k * HL_SIZE; if ((m.B(h + HL_WEAK) & 1) == 0 || (m.B(h + HL_GONE) & 1) != 0) continue;

@@ -49,7 +49,7 @@ for (const [k, e] of Object.entries(B.entries)) assert(e.length === 5 && (!e[2] 
   const N0 = N.build(two); assert.strictEqual(N.way(N0, N.flow(N0, p), me), null); const e = N.toward(N0, me, p); assert(e[0] > 900 && e[0] < 1000 && Math.abs(e[1] - 500) < 60);
   const N1 = N.build(two, [[air1, a], [air2, air1], [b, air2]]); assert(N.way(N1, N.flow(N1, p), me));
   const N2 = N.build(two, [[air1, a], [b, air2]]); assert.strictEqual(N.way(N2, N.flow(N2, p), me), null); }
-// who's who from one reading to the next, and how fast it goes
-let f = B.follow([], [{ c: ["X_C"], p: [0, 0, 0] }, { c: ["X_C"], p: [1000, 0, 0] }], 0.2); const ids = f.map((m) => m.id); assert.notStrictEqual(...ids);
-f = B.follow(f, [{ c: ["X_C"], p: [1100, 0, 0] }, { c: ["X_C"], p: [20, 0, 0] }, { c: ["Y_C"], p: [20, 0, 0] }], 0.2); assert.deepStrictEqual(f.slice(0, 2).map((m) => m.id), [ids[1], ids[0]]); assert(!ids.includes(f[2].id)); assert.deepStrictEqual(f[0].v, [500, 0, 0]);
+// from one reading to the next: how fast each goes, and who was hurt; not one that comes in with its health still settling
+{ const X = (id, x, hp) => ({ id, c: ["X_C"], p: [x, 0, 0], hp }); let f = B.follow([], [X(1, 0, 1), X(2, 1000, 1), X(3, 0, 8.9)], 0.2); assert(f.every((m) => !m.hurt));
+  f = B.follow(f, [X(2, 1100, 0.999), X(1, 20, 1), X(3, 0, 1)], 0.2); assert.deepStrictEqual(f.map((m) => m.hurt), [true, false, false]); assert.deepStrictEqual(f[0].v, [500, 0, 0]); }
 console.log("OK: floors, ways and enemy cards");

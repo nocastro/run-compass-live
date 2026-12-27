@@ -191,15 +191,10 @@
   function rowOf(data, classes) { for (const c of classes) if (data.classes[c]) return data.classes[c]; return null; }
   /** Is it against you? The players', the townspeople's and neutral ones aren't. Nor is what only counts as a character: loose tendrils, planted staves, health bars. */
   const hostile = (mon) => (mon.f ? /^Faction_Enemy/.test(mon.f) : true) && !/NPC|Companion|Summon|Critter|Drone_Player|Perk_|_Tendril|PlantedStaff|Health_Displayer|Penitent_Variant_Wall|_Caged_/i.test(mon.c[0] || "");
-  /** The same ones as a moment ago (dt seconds): the reader's list has no names in it. Each gets its id and how fast it goes (v). */
-  let last = 0;
+  /** The list with what changed since the one before (dt seconds earlier): how fast each goes (v), and whether it was hurt. Health over 1 is one that's still coming in. */
   function follow(was, list, dt) {
-    const free = new Set(was);
-    return list.map((m) => {
-      let q = null, bd = 400; for (const x of free) { const d = x.c[0] === m.c[0] ? Math.hypot(...m.p.map((v, i) => v - x.p[i])) : Infinity; if (d < bd) { bd = d; q = x; } }
-      if (!q) return { ...m, id: ++last, v: [0, 0, 0] };
-      free.delete(q); return { ...m, id: q.id, v: dt > 0.05 && dt < 1 ? m.p.map((v, i) => (v - q.p[i]) / dt) : [0, 0, 0] };
-    });
+    const by = new Map(was.map((x) => [x.id, x]));
+    return list.map((m) => { const q = by.get(m.id); return { ...m, v: q && dt > 0.05 && dt < 1 ? m.p.map((v, i) => (v - q.p[i]) / dt) : [0, 0, 0], hurt: !!q && q.hp <= 1.001 && q.hp - m.hp > 0.0002 }; });
   }
   /** boss, aberration, elite or plain. */
   function rank(key, r) {

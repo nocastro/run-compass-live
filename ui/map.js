@@ -4,7 +4,7 @@
    - the map of the whole area (its key, F7: around you, the whole area, off);
    - the enemies near you on the game's minimap, and a card on the one you face (bestiary.js).
    Needs data/ (reader/game-data.mjs). Without it only this is missing. */
-const area = { index: null, bin: null, enemies: null, pieces: "", zone: 0, grid: null, trailN: 0, flows: new Map(), mon: null, monAt: 0, view: 0, img: null, imgZ: NaN, imgAt: 0, face: null, stops: new Map(), lifts: [], flights: "", flying: false, foot: null, footAt: 0 };
+const area = { index: null, bin: null, enemies: null, pieces: "", zone: 0, grid: null, trailN: 0, flows: new Map(), mon: null, monAt: 0, view: 0, img: null, imgZ: NaN, imgAt: 0, hits: new Map(), stops: new Map(), lifts: [], flights: "", flying: false, foot: null, footAt: 0 };
 (async () => {
   try {
     const get = async (f) => { const r = await fetch("/data/" + f); if (!r.ok) throw new Error(f + ": " + r.status); return r; };
@@ -16,7 +16,7 @@ const areaFloor = (n) => { const [o, v, t] = area.index[n]; return { verts: new 
 
 /** A line from the reader that's for here. */
 function areaLine(m) {
-  if (m.t === "mon") { const now = performance.now(); area.mon = Bestiary.follow(area.mon || [], m.list, (now - area.monAt) / 1000); area.monAt = now; }
+  if (m.t === "mon") { const now = performance.now(); area.mon = Bestiary.follow(area.mon || [], m.list, (now - area.monAt) / 1000); area.monAt = now; areaHits(now); }
   else if (m.t === "map") { const s = JSON.stringify(m.pieces); if (s === area.pieces && m.zone === area.zone) return; if (m.zone !== area.zone) { area.stops.clear(); area.lifts = []; area.flights = ""; area.flying = false; area.foot = null; } area.pieces = s; area.zone = m.zone; areaBuild(); }
 }
 /** The lifts' stops: marks that stay put (a lift on its way has one too, that moves). */
@@ -89,19 +89,25 @@ function drawRadar(list, s, mb) {
     if (x > mb.left + 8 * s && x < mb.right - 8 * s && y > mb.top + 32 * s && y < mb.bottom - 8 * s) dotAt(x, y, r * s, color, m.on);
   }
 }
-/** The one the card is about: who you aim at (within 7°, 60 m), and it stays on that one until you aim at another, or it dies or is left behind.
-    Before you aim at anybody: a strong one that's after you. */
-function areaFacing(list, W, H) {
-  const order = ["plain", "elite", "aberration", "boss"], near = list.filter((m) => m.d < 6000 && m.hp > 0); let best = null, score = 7;
-  for (const m of near) { const sc = toScreen(m.p, W, H), off = sc.x > 0 ? Math.atan2(Math.hypot(sc.y, sc.z), sc.x) / D : 180; if (off < score) { score = off; best = m; } }
-  best = best || near.find((m) => area.face && m.id === area.face.id) || near.filter((m) => m.on && m.d < 3500 && m.card.rank !== "plain").sort((a, b) => order.indexOf(b.card.rank) - order.indexOf(a.card.rank) || a.d - b.d)[0];
-  return (area.face = best || null);
+/** Who you shot: hurt while you aim at it (within 10°, or its own width up close), so not what a friend or a fire does to another.
+    It keeps its words until it dies: area.hits, by id, { at, seen }. */
+function areaHits(now) {
+  let best = null, score = 1;
+  for (const m of area.mon) {
+    const h = area.hits.get(m.id); if (h) h.seen = now; if (!m.hurt || !nav || !Bestiary.hostile(m)) continue;
+    const sc = toScreen(m.p, innerWidth, innerHeight), off = sc.x > 0 ? Math.atan2(Math.hypot(sc.y, sc.z), sc.x) / D / Math.max(10, Math.atan2(150, sc.x) / D) : 9;
+    if (off < score) { score = off; best = m; }
+  }
+  if (best) area.hits.set(best.id, { at: now, seen: now });
+  for (const [id, h] of area.hits) if (now - h.seen > 3000) area.hits.delete(id); // dead, or far behind
 }
-/** Over each enemy near you, where to hit it. */
+/** The one the card is about: the last one you shot that's still there. */
+function areaFacing(list) { return list.filter((m) => m.d < 6000 && area.hits.has(m.id)).sort((a, b) => area.hits.get(b.id).at - area.hits.get(a.id).at)[0] || null; }
+/** Over each enemy you shot, where to hit it. */
 function drawSpots(list, W, H, s, mb) {
   const { say } = words(), T = labels();
   for (const m of [...list].sort((a, b) => a.d - b.d)) {
-    if (m.d > 4000 || m.hp <= 0 || !m.card.spot) continue;
+    if (m.d > 6000 || !area.hits.has(m.id) || !m.card.spot) continue;
     const t = toScreen([m.p[0], m.p[1], m.p[2] + 150], W, H); if (t.x < 60 || !free(t.sx, t.sy, W, H, s, mb)) continue;
     T.put(m.card.bare ? say("No weak spot") : `${say("Weak spot")}: ${m.card.spot}`, t.sx, t.sy, 14 * s, m.card.bare ? GREY : "#dcbcff", "center");
   }
