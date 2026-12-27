@@ -632,7 +632,7 @@ public class LiveReader {
         long c = m.Q(list + i * 8L); if (!Ptr(c)) continue;
         var ch = Chain(m.Q(c + 0x10)); if (!ch.Contains("AICharacter") || ch.Contains("PlayerGunfire")) continue;
         var p = At(c); var hb = m.Read(c + CH_HEALTH, 4); if (p == null || hb == null) continue;
-        float hp = BitConverter.ToSingle(hb, 0); if (!(hp > 0) || hp > 10) continue; // dead (or not a number)
+        float hp = BitConverter.ToSingle(hb, 0); if (!(hp > 0) || hp > 1e6) continue; // dead (or not a number). Some count from 1000, not from 1: ui/bestiary.js, follow
         double d = Math.Sqrt((p[0] - my[0]) * (p[0] - my[0]) + (p[1] - my[1]) * (p[1] - my[1]) + (p[2] - my[2]) * (p[2] - my[2])); if (d > 15000) continue;
         long fac = m.Q(c + CH_FACTION);
         sb.Append(first ? "" : ",").Append("{\"id\":").Append(c).Append(",\"c\":["); first = false; near++;
