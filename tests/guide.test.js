@@ -88,6 +88,11 @@ const P = require("../src/places.json"); for (const [k, x] of Object.entries(P))
   assert.equal(next(all), "1_Checkpoint_Start"); assert.equal(next(all, ["1_Checkpoint_Start"]), "1_Checkpoint_Mid"); assert.equal(next(all, ["1_Checkpoint_Mid"]), "1_Checkpoint_Final"); assert.equal(next(all, ["1_Checkpoint_Final"]), undefined);
   assert.equal(next([c("2_Checkpoint", 800), c("2_Checkpoint1", 300)]), "2_Checkpoint1"); assert.equal(next([c("2_Checkpoint", 800), c("2_Checkpoint1", 300, true)]), "2_Checkpoint"); }
 
+// what a dungeon still has: by name, the end reward first, not what was taken or is owned
+{ const it = (c, gone = false) => ({ Spawns: [{ Destroyed: gone, SpawnEntry: { Type: "ESpawnType::Item", ActorBP: "/Game/x/" + c } }] }), q = { components: { ExpReward1: it("Ring_SiphonFilter"), ExpReward2: it("Amulet_BrazenAlloy", true), Door: { Spawns: [{ SpawnEntry: { Type: "ESpawnType::Actor" } }] }, EndReward: it("Ring_BurdenOfTheExcavator") } }, rack = [{ c: "Interactive_DLC3_ArmorRack_NerudWarriorArmor", p: [1, 2, 3] }];
+  const r = G.rewards(q, rack, en, {}); assert.deepEqual(r.map((x) => x.cls), ["Ring_BurdenOfTheExcavator", "Ring_SiphonFilter", "Armor_Body_NerudWarrior"]); assert.deepEqual(r[2].at, [1, 2, 3]); assert(r.every((x) => x.how && !/[{}]/.test(x.how)));
+  assert.deepEqual(G.rewards(q, rack, en, { Ring_SiphonFilter: 1, Armor_Body_NerudWarrior: 1 }).map((x) => x.cls), ["Ring_BurdenOfTheExcavator"]); }
+
 // every word the pages and the guide say has its Portuguese, with the same places to fill in
 const fs = require("fs"), path = require("path"), all = ["src/guide.js", "src/build.js", "ui/panel.js", "ui/marks.js", "ui/map.js", "ui/home.js"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8")).join("\n");
 for (const [, s] of all.matchAll(/\bsay\("([^"]+)"/g)) assert(W.PT[s], "no Portuguese for: " + s);

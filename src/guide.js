@@ -7,6 +7,7 @@ const { WORLD } = require("../ui/words");
 const Bestiary = require("../ui/bestiary");
 const TACTICS = require("./bosses.json");
 const ITEMS = require("./items.json"); // from the wiki, by the game's own classes: { classes: name -> class, crafts: [material, its name, what it makes, who], bosses: row -> what it gives }
+const GEAR = Object.values(require("./gear.json"));
 const KEYS = require("./keys.json"); // what opens doors and what the bosses ask for: the item's name, the area it's in and how to get it (wiki), by its class
 const PLACES = require("./places.json"); // side rooms and encounters: what they give and how, by the class of their quest
 
@@ -106,6 +107,16 @@ function route(zones, here, ends, enter = () => true) {
   return null;
 }
 
+/** What a dungeon's own quest still has for you: what the game placed there, nobody took and you don't own, its end reward first; and an armor on its rack.
+    [{ id, kind, name, how, cls, at }]: where a ring is, the game doesn't say; a rack is one of the things in the area. */
+function rewards(quest, acts, L, have) {
+  const spawned = Object.entries(quest.components || {}).flatMap(([part, c]) => (c.Spawns || []).filter((s) => !s.Destroyed && /Item$/.test((s.SpawnEntry || {}).Type || "")).map((s) => ({ cls: base(String(s.SpawnEntry.ActorBP || "").split("/").pop()), end: /^EndReward/.test(part) })));
+  const racks = acts.map((a) => ({ cls: `Armor_Body_${(/ArmorRack_(\w+)Armor$/.exec(a.c) || [])[1]}`, at: a.p }));
+  return [...spawned.sort((a, b) => b.end - a.end), ...racks].flatMap(({ cls, at }) => {
+    const g = GEAR.find((x) => x.c === cls); if (!g || (have && cls in have)) return [];
+    return [{ id: "e:" + cls, kind: g.k, name: L.name(g.n), how: (g[L.lang === "pt" ? "pt" : "en"] || "").replace(/\{([^}]+)\}/g, (all, n) => L.name(n)), cls, at: at || null }];
+  });
+}
 /** The next checkpoint of a dungeon, which is the way through it: where to go while nothing else says so. Their names tell the order (Start, Mid, Final);
     without one, the nearest. passed: names of those you've been at. undefined when there's none left. */
 function checkpoint(links, passed, me) {
@@ -163,7 +174,9 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
       if (home) for (const z of zones.filter((x) => x.QuestID === home.QuestID && !been.has(x.ID) && !SIDE_AREA.test(x.NameID)).map((z) => [z, route(zones, here, new Set([z.NameID]), ahead)]).filter((x) => x[1]).sort((a, b) => a[1].hops - b[1].hops)) go("z:" + z[0].ID, [z[0]], { kind: "story", text: L.say("Go to {x}", { x: name(z[0]) }), sub: L.say("The story goes on there") }, ahead);
     }
     const next = P && !mark && !way && checkpoint(P.links || [], [...passed, ((live.meta || {}).props || {}).RespawnLinkNameID], me);
-    add({ id: "q:" + here.QuestID, kind: fight ? "boss" : "explore", row, text: fight ? (row ? L.say("Defeat {x}", { x: bossName(row) }) : L.say("Defeat the boss of {x}", { x: name(here) })) : L.say("Explore {x}", { x: name(here) }), sub: next ? L.say("To the next checkpoint") : fight || !P ? "" : L.say("Look around for what's left"), at: ((mark || way || next) || {}).p || null });
+    const over = P && !fight && !mark && !way && !next && (P.links || []).some((l) => l.type === 1); // past the last one: what's still here, by name, and then out
+    if (over) for (const r of rewards(own, P.acts || [], L, live.have)) add({ id: r.id, kind: "explore", text: L.say("Get the {x}", { x: r.name }), sub: r.how, at: r.at });
+    else add({ id: "q:" + here.QuestID, kind: fight ? "boss" : "explore", row, text: fight ? (row ? L.say("Defeat {x}", { x: bossName(row) }) : L.say("Defeat the boss of {x}", { x: name(here) })) : L.say("Explore {x}", { x: name(here) }), sub: next ? L.say("To the next checkpoint") : "", at: ((mark || way || next) || {}).p || null });
   }
   if (inDungeon) { // the way back to where its entrance is, once it's done
     const out = zones.find((z) => z.ID === own.props.ZoneID);
@@ -271,4 +284,4 @@ function bossInfo(row, L, enemies, name, weakLeft) {
   const n = L.lang === "pt" ? 1 : 0, t = TACTICS[row] || {}, c = enemies && Bestiary.cardOf(enemies, row, L.lang), pick = (x) => x[n];
   return { row, name, weakLeft, spot: c ? c.spot : "", weak: c ? c.weak : [], tip: c ? c.tip : "", phases: t.phases ? pick(t.phases) : "", attacks: (t.attacks || []).map(pick), tips: (t.tips || []).map(pick) };
 }
-module.exports = { checkpoint, prize, crafts, model, route, finds, spellings };
+module.exports = { checkpoint, rewards, prize, crafts, model, route, finds, spellings };
