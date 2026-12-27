@@ -193,12 +193,20 @@ function mark(model, st, live) {
   const here = zones.find((z) => z.ID === (live && live.here)), exitsBuild = {};
   for (const l of (here && here.ZoneLinks) || []) if (/Link$/.test(l.Type) && l.DestinationZone !== here.NameID) { const names = there(at([l.DestinationZone])); if (names.length) exitsBuild[l.NameID] = names; }
   const town = model.status === "town", marked = new Set(model.finds.flatMap((f) => f.cls || [])); // what's in this area shows among the finds, with its mark
-  const now = st.next.filter((n) => (n.now && !marked.has(byId.get(n.id).c)) || (town && n.town));
+  const now = st.next.filter((n) => !n.equip && (n.now && !marked.has(byId.get(n.id).c)) || (town && n.town));
   return {
     ...model, steps: model.steps.map((s) => { const names = s.ends ? there(at(s.ends)) : []; return names.length ? { ...s, build: names } : s; }),
     finds: flag(model.finds), crafts: flag(model.crafts), prize: model.prize && { ...model.prize, get: flag(model.prize.get) }, exitsBuild,
-    build: { next: now.slice(0, 6).map(({ id, kind, text, sub }) => ({ id, cls: byId.get(id).c || "", kind, text, sub })), more: Math.max(0, now.length - 6) },
+    build: { wear: st.rows.filter((r) => r.wear).map((r) => ({ id: r.id, cls: byId.get(r.id).c || "", name: r.name, skill: r.kind === "skill" })), next: now.slice(0, 6).map(({ id, kind, text, sub }) => ({ id, cls: byId.get(id).c || "", kind, text, sub })), more: Math.max(0, now.length - 6) },
   };
+}
+/** What you just picked up that the build wants: the item itself, or what one of its items is made from. was, have: what you owned a moment ago
+    and own now. Many at once is another character, not a find. */
+function picked(was, have, st, crafts, L) {
+  if (!was || !have || !st) return []; const fresh = (c) => !!c && !(c in was) && c in have, out = [];
+  for (const r of st.rows) { const c = byId.get(r.id).c; if (r.kind !== "arch" && r.kind !== "trait" && fresh(c)) out.push({ id: r.id, cls: c, name: r.name, line: L.say(r.kind === "skill" ? "From your build: choose it in the menu" : r.wear ? "From your build: equip it" : "It's from your build") }); }
+  for (const c of crafts || []) if (c.build && fresh(c.mat)) out.push({ id: c.mat, cls: c.mat, name: c.from, line: L.say("{who} makes {x} with it, from your build", { who: L.name(c.who), x: c.name }) });
+  return out.length > 4 ? [] : out;
 }
 /** A saved build, or what the window sends: only what's known, in shape. */
 function clean(b) {
@@ -220,4 +228,4 @@ function change(b, what, id, value, L) {
 }
 /** Every name that can be added, in your language. */
 const names = (L) => [...new Set(ALL.map((g) => L.name(g.n)))].sort((a, b) => a.localeCompare(b, L.lang));
-module.exports = { parse, status, mark, clean, change, names, cost, rolled, sale, free, easy, ORDER, ALL, MAT };
+module.exports = { parse, status, mark, picked, clean, change, names, cost, rolled, sale, free, easy, ORDER, ALL, MAT };

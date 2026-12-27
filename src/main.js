@@ -115,6 +115,7 @@ function screenMarks() {
 }
 let sent = "", skipped = [], pinned = "", current = "", world = "";
 const language = () => { const t = texts(); return /^pt/i.test((t && t.culture) || app.getLocale()) ? "pt" : "en"; };
+let hadBefore = null, got = [];
 function tick() {
   const t = texts(), L = words(language(), t && t.texts), on = running && Date.now() - last.navAt < 5000;
   // the world as the reader last wrote it, once it wrote it for this start of the game
@@ -132,6 +133,11 @@ function tick() {
   catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} build: ${err.stack}\n`); }
   try { m = Town.apply(m, { live: w, st, poi, me, L, skipped, pinned }); m.people = Object.fromEntries(Object.keys(Town.PEOPLE).map((n) => [n, L.name(n)])); }
   catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} town: ${err.stack}\n`); }
+  if (w && w.have) { // a find for the build is said for a while, where the game says what you picked up
+    for (const x of Build.picked(hadBefore, w.have, st, m.crafts, L)) got.push({ ...x, until: Date.now() + 12000 });
+    hadBefore = w.have;
+  } else if (!running) hadBefore = null;
+  got = got.filter((x) => x.until > Date.now()); m.got = got.slice(-3).map(({ until, ...x }) => x);
   state = { st, live: w || (running ? null : live()), L, m };
   current = m.nav ? m.nav.id : "";
   const json = JSON.stringify(m);

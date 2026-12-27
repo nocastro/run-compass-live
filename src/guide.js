@@ -67,7 +67,7 @@ function prize(row, L, have, boss) {
 function crafts(L, have) {
   const crystals = (have || {}).Material_LumeniteCrystal || 0;
   return ITEMS.crafts.filter(([mat, , result]) => have && mat in have && !owns(have, result))
-    .map(([, from, result, who]) => ({ cls: [ITEMS.classes[result]], name: L.name(result), from: L.name(from), who, lack: Math.max(0, (/^Weapon_/.test(ITEMS.classes[result]) ? 7 : 5) - crystals) })).sort((a, b) => a.lack - b.lack);
+    .map(([mat, from, result, who]) => ({ mat, cls: [ITEMS.classes[result]], name: L.name(result), from: L.name(from), who, lack: Math.max(0, (/^Weapon_/.test(ITEMS.classes[result]) ? 7 : 5) - crystals) })).sort((a, b) => a.lack - b.lack);
 }
 /** The rings, amulets, books and side rooms the game put in this area and that are still there: [{ id, kind, name }]. Where exactly, it doesn't say. */
 function finds(events, zones, here, L, have = null) {

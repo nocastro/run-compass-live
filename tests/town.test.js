@@ -33,4 +33,10 @@ const texts = Object.fromEntries(GEAR.flatMap((g) => [g.e, g.e2, g.q, g.m && g.m
 for (const g of B.ALL) { const id = `${g.k}:${g.n}`, card = I.card(id, { L: W.words("pt", texts), live: null }); assert(card && card.name && card.kind, id); assert(!/[{}<>]/.test(JSON.stringify([card.text, card.lines, card.how, card.lore])), id); }
 assert.equal(I.card("nothing:at all", { L, live: null }), null); assert.equal(I.card(gun, { L, live: carry }).level, 4); assert.equal(I.card(gun, { L, live: carry }).own, true);
 const list = I.list({ L, live: carry, spots: new Map() }); assert(list.length > 850); assert.equal(list.find((x) => x.cls === gun).own, true);
+{ // just picked up: the build's item, or what one is made from; not at the start, not something else, not another character
+  const b = make("Tech 22\nLeaking Gemstone\nNightfall"), ring = c("Leaking Gemstone"), craft = [{ mat: "Material_Silks", from: "Cursed Dream Silks", name: "Nightfall", who: "McCabe", build: true }], see = (was, now) => { const l = at(world(now, { on: [] }), b); return B.picked(was, l.live.have, l.st, craft, L).map((x) => [x.cls, x.line]); };
+  assert.deepEqual(see(null, { [ring]: 1 }), []); assert.deepEqual(see({ [ring]: 1 }, { [ring]: 2 }), []); assert.deepEqual(see({}, { Material_Other: 1 }), []);
+  assert.deepEqual(see({}, { [ring]: 1 }), [[ring, "From your build: equip it"]]); assert.deepEqual(see({}, { Material_Silks: 1 }), [["Material_Silks", "McCabe makes Nightfall with it, from your build"]]);
+  const l = at(world({ [ring]: 1 }, { on: [] }), b), m = B.mark({ steps: [], finds: [], crafts: [], status: "game" }, l.st, l.live); assert.deepEqual(m.build.wear.map((x) => x.cls), [ring]); assert(!m.build.next.some((n) => /^Equip/.test(n.text)));
+}
 console.log("OK: Ward 13, the prism and the cards");

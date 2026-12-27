@@ -11,7 +11,10 @@ const words = () => { const L = Words.words((model && model.lang) || "en"); retu
 
 /* Drawn only when there's something new: the whole screen is redrawn each time, and the game needs that power. */
 let news = 0, drawn = -1, newsAt = 0, navWas = "";
-const changed = () => { news++; newsAt = performance.now(); };
+let asked = false;
+const wake = () => { if (!asked) { asked = true; requestAnimationFrame(draw); } }; // no loop that runs by itself: asking for every frame costs the graphics side even when nothing is drawn
+const changed = () => { news++; newsAt = performance.now(); wake(); };
+setInterval(wake, 500); // the game may have stopped talking
 window.hud.onNav((line) => {
   let m; try { m = JSON.parse(line); } catch { return; }
   // in one of the game's screens only its map follows the camera: the rest says itself when it changes
@@ -127,7 +130,7 @@ function minimapBox(W, H) {
 /* The game's signs (Pics.file), its font, white on a thin dark edge, no boxes. Sizes measured at 1920×1080: a sign's picture is 39 pixels
    across, the words beside it 18, and everything grows with the height of the screen. */
 const GOLD = "#f2c24e", VIOLET = "#c39bff", WHITE = "#f4f4f4", PLAIN = "#ebebeb", GREY = "#c2c2c2", INK = "rgba(0,0,0,.82)", FACE = "'Montserrat Game', Montserrat, 'Segoe UI', sans-serif";
-for (const w of [400, 500, 700]) document.fonts.load(`${w} 18px 'Montserrat Game'`, "Aãçé").then(() => changed(), () => {});
+for (const w of [400, 500, 700]) document.fonts.load(`${w} 18px 'Montserrat Game'`, "Aãçé").then(() => { written.clear(); changed(); }, () => {});
 const signs = new Map();
 /** A sign's picture once it's there; asked for the first time, it comes a moment later. false: this PC doesn't have it. */
 function picture(n) {
@@ -158,10 +161,17 @@ function pointer(x, y, ang, r, color = "") {
   else { g.beginPath(); g.moveTo(r * 0.5, 0); g.lineTo(-r * 0.45, -r * 0.72); g.lineTo(-r * 0.15, 0); g.lineTo(-r * 0.45, r * 0.72); g.closePath(); g.lineJoin = "round"; g.strokeStyle = "#000"; g.lineWidth = Math.max(2, r * 0.22); g.stroke(); g.fillStyle = color || "#fff"; g.fill(); }
   g.restore();
 }
+/* Words with an edge are drawn once and kept as a picture: stroking them again for every frame was most of the work of the graphics side. */
+const written = new Map();
 function text(s, x, y, size, color = WHITE, align = "center", weight = 500) {
-  if (!s) return;
-  g.font = `${weight} ${size}px ${FACE}`; g.textAlign = align; g.textBaseline = "middle"; g.lineJoin = "round";
-  g.lineWidth = size * 0.34; g.strokeStyle = "rgba(0,0,0,.25)"; g.strokeText(s, x, y); g.lineWidth = size * 0.17; g.strokeStyle = "rgba(0,0,0,.72)"; g.strokeText(s, x, y); g.fillStyle = color; g.fillText(s, x, y);
+  if (!s) return; const dpr = devicePixelRatio || 1, k = [s, size, color, weight, dpr].join("|"); let w = written.get(k);
+  if (!w) {
+    const c = document.createElement("canvas"), t = c.getContext("2d"), font = `${weight} ${size}px ${FACE}`, pad = Math.ceil(size * 0.4); t.font = font; const wide = t.measureText(s).width, W = wide + 2 * pad, H = size * 1.5 + 2 * pad;
+    c.width = Math.ceil(W * dpr); c.height = Math.ceil(H * dpr); t.scale(dpr, dpr); t.font = font; t.textBaseline = "middle"; t.lineJoin = "round";
+    t.lineWidth = size * 0.34; t.strokeStyle = "rgba(0,0,0,.25)"; t.strokeText(s, pad, H / 2); t.lineWidth = size * 0.17; t.strokeStyle = "rgba(0,0,0,.72)"; t.strokeText(s, pad, H / 2); t.fillStyle = color; t.fillText(s, pad, H / 2);
+    if (written.size > 150) written.delete(written.keys().next().value); written.set(k, w = { c, pad, wide, H });
+  }
+  const px = (v) => Math.round(v * dpr) / dpr; g.drawImage(w.c, px(x - w.pad - (align === "left" ? 0 : align === "right" ? w.wide : w.wide / 2)), px(y - w.H / 2), w.c.width / dpr, w.c.height / dpr);
 }
 /** What belongs to your build: mint, in a diamond. The game's own "!" are round, and white or orange. */
 function buildMark(x, y, r) {
@@ -296,12 +306,23 @@ function drawWeak(W, H, s, mb, pulse) {
   return true;
 }
 
+/** What you just picked up for the build: in the game's own strip, above where it says what you picked up. */
+const gotAt = new Map(), shots = new Map();
+function drawGot(s, now) {
+  const xs = (model && model.got) || []; for (const k of gotAt.keys()) if (!xs.some((x) => x.id === k)) gotAt.delete(k);
+  xs.forEach((x, i) => {
+    if (!gotAt.has(x.id)) gotAt.set(x.id, now); const a = reduced ? 1 : Math.min(1, (now - gotAt.get(x.id)) / 250), h = 62 * s, w = 430 * s, y = 760 * s - (xs.length - 1 - i) * (h + 6 * s) - h, x0 = 14 * s - (1 - a) * 24 * s; if (a < 1) changed();
+    g.save(); g.globalAlpha *= a; const fade = g.createLinearGradient(x0, 0, x0 + w, 0); fade.addColorStop(0, "rgba(10,8,14,.88)"); fade.addColorStop(0.6, "rgba(10,8,14,.7)"); fade.addColorStop(1, "rgba(10,8,14,0)"); g.fillStyle = fade; g.fillRect(x0, y, w, h); g.fillStyle = VIOLET; g.fillRect(x0, y, 3 * s, h);
+    const src = Pics.src(x.cls); if (src && !shots.has(x.cls)) { const im = new Image(); shots.set(x.cls, null); im.onload = () => { shots.set(x.cls, im); changed(); }; im.src = src; }
+    const im = shots.get(x.cls), T = 46 * s; if (im) { const k = Math.min(T / im.width, T / im.height); g.drawImage(im, x0 + 12 * s + (T - im.width * k) / 2, y + (h - im.height * k) / 2, im.width * k, im.height * k); } else buildMark(x0 + 34 * s, y + h / 2, 13 * s);
+    text(short(x.name, w - 90 * s, 18 * s), x0 + 70 * s, y + h * 0.33, 18 * s, WHITE, "left"); text(short(x.line, w - 78 * s, 14 * s), x0 + 70 * s, y + h * 0.7, 14 * s, VIOLET, "left"); g.restore();
+  });
+}
 let carded = false, drewAt = -1e9, calmed = 0, fightAt = -1e9, fighting = false;
 function draw(now) {
-  requestAnimationFrame(draw);
-  // new since the last time (at most 72 a second); the rest only when the game stops talking
-  const quiet = now - newsAt, still = drawn === news;
-  if (still && (quiet > 700 ? now - drewAt < 500 : now - drewAt < 13)) return;
+  asked = false;
+  // something new, at most 72 times a second; else only now and then
+  if (drawn !== news ? now - drewAt < 13 : now - drewAt < 450) { if (drawn !== news) wake(); return; }
   const dt = Math.min(0.1, (now - drewAt) / 1000); drawn = news; drewAt = now;
   const W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1, P = mode.prefs;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
@@ -320,7 +341,7 @@ function draw(now) {
   if (P.radar) drawRadar(enemies, s, mb);
   const facing = areaFacing(enemies, W, H, now), weak = drawWeak(W, H, s, mb, pulse);
   carded = !!facing && (P.card === "all" || (P.card === "strong" && facing.card.rank !== "plain")); if (carded) drawCard(facing, s, H); // the step's mark stays clear of it
-  if (weak) return;
+  drawGot(s, now); if (weak) { changed(); return; } // the pulse on a weak spot moves by itself
   if (w) drawMinimapWay(w, s, mb);
   for (const t of others) drawMark(t, W, H, s, mb);
   if (main) { minimapGoal(at, s, mb); g.globalAlpha = 1 - 0.55 * calmed; drawGoal(main, w, W, H, s, mb, now); g.globalAlpha = 1; }
@@ -383,4 +404,4 @@ window.hud.onTip(({ card, y }) => {
 });
 // with the mouse, a click beside the panel goes back to the game
 cv.addEventListener("pointerdown", () => { if (mode.mouse) window.hud.mouse(false); });
-requestAnimationFrame(draw);
+wake();
