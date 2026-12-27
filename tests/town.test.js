@@ -9,6 +9,9 @@ assert.deepEqual(e.map((x) => [x.who, x.items.map((i) => i.text)]), [["Whispers"
 // a drink is spent: only when it's a quarter at most of what's left after what stays yours. Each thing says what it does
 assert.deepEqual(T.errands(at(world({ Material_Scraps: 2774 }), b)).map((x) => x.who), ["Whispers"]); assert.deepEqual(T.errands(at(world({ Material_Scraps: 2775 }), b)).map((x) => x.who), ["Whispers", "Mudtooth"]); assert.match(e[0].items[0].gist, /^Armor \d/);
 assert.deepEqual(T.errands(at(world({ Material_Scraps: 10 }), b)), []); assert.deepEqual(T.errands({ live: null, st: null, L }), []);
+// what your materials can become: with a build only what's in it, without one all of it, never as the build's
+{ const live = world({ Material_LumeniteCrystal: 33, Material_HexWreath: 1, Material_TormentorsPommel: 1 }), made = (t) => { const x = at(live, t && make(t)); return T.errands({ ...x, crafts: require("../src/guide").crafts(L, live.have) }).flatMap((e) => e.items.filter((i) => i.do === "make").map((i) => [i.name, i.build])); };
+  assert.deepEqual(made("Nightfall\nTech 22"), []); assert.deepEqual(made("Nightfall\nWrathbringer"), [["Wrathbringer", true]]); assert.deepEqual(made("").sort(), [["Creeping Mist", false], ["Wrathbringer", false]]); }
 // without a build: the weapon you carry
 const gun = c("Tech 22"), carry = world({ [gun]: 1, Material_Iron: 48, Material_Scraps: 2000 }, { on: [gun], lv: { [gun]: 4 } });
 assert.deepEqual(T.errands(at(carry, null))[0].items[0].text, "Upgrade Tech 22 to +5"); assert.deepEqual(T.errands(at(world({ [gun]: 1, Material_Iron: 47, Material_Scraps: 2000 }, carry.gear), null)), []); // it would take too much of it

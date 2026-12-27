@@ -364,7 +364,7 @@ function drawClicks(W, H, s, dpr) {
       g.save(); if (list) { g.beginPath(); g.rect(list[0] - T, list[1] - 2, list[2] + 2 * T, list[3] + 4); g.clip(); }
       if (c.k !== "prism" && c.kind !== "note") { g.beginPath(); g.roundRect(x + 2 * s, y + 2 * s, w - 4 * s, h - 4 * s, 9 * s); if (c.k === "skill" && doIt) { g.shadowColor = "#ffc83d"; g.shadowBlur = 18 * s; } g.lineWidth = (doIt ? 3 : 2) * s; g.strokeStyle = c.k === "skill" && c.kind !== "yours" ? "#ffc83d" : doIt ? "#a874ff" : c.kind === "keep" ? "rgba(224,96,80,.8)" : "rgba(195,155,255,.75)"; g.stroke(); g.shadowBlur = 0; }
       if (c.kind === "on") { g.restore(); continue; }
-      if (doIt) sign("star", x + 17 * s, y + 17 * s, T); else if (c.kind === "keep") sign("deny", x + 15 * s, y + 15 * s, 26 * s); else if (c.kind !== "note") buildMark(x + 15 * s, y + 15 * s, 11 * s);
+      if (doIt) sign("star", x + 17 * s, y + 17 * s, T); else if (c.kind === "keep") sign("deny", x + 15 * s, y + 15 * s, 26 * s); else if (c.kind === "yours") buildMark(x + 15 * s, y + 15 * s, 11 * s);
       g.restore();
       if (c.list) c.list.forEach((l, i) => text(short(l, w - 30 * s, 16 * s), x + w / 2, y + h * 0.32 + i * 25 * s, (i ? 16 : 15) * s, i ? WHITE : VIOLET));
       if (c.why) text(c.why, x + w / 2, y + h + 20 * s, 16 * s, WHITE); if (c.full) text(c.full, x + w / 2, y + h + 44 * s, 14 * s, "#ff9d86");

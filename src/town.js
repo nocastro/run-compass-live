@@ -22,8 +22,8 @@ function errands({ live, st, L, crafts = [] }) {
     if (m && PEOPLE[m.who]) put(m.who, { id: r.id, cls: g.c, do: m.who === "Dwell" ? "make" : "buy" /* what Dwell sells is on the tab of what he makes */, name: r.name, text: L.say("Buy {x}", { x: r.name }), cost: price(m.cost), build: true });
   }
   for (const c of crafts) {
-    const g = byClass.get(c.cls[0]), m = g && /Costs? ([\d,]+) \{Lumenite Crystal\}(?: and |, )([\d,]+) \{Scrap\}/.exec(g.en || ""); if (!g || c.lack) continue;
-    put(c.who, { id: `${g.k}:${g.n}`, cls: g.c, do: "make", name: c.name, text: L.say("Have {x} made", { x: c.name }), from: c.from, cost: price(m ? [["Lumenite Crystal", n0(m[1])], ["Scrap", n0(m[2])]] : [["Lumenite Crystal", WEAPONS[g.k] ? 7 : 5]]), build: rows.some((r) => r.id === `${g.k}:${g.n}`) });
+    const g = byClass.get(c.cls[0]), m = g && /Costs? ([\d,]+) \{Lumenite Crystal\}(?: and |, )([\d,]+) \{Scrap\}/.exec(g.en || ""), build = !!g && rows.some((r) => r.id === `${g.k}:${g.n}`); if (!g || c.lack || (rows.length && !build)) continue; // with a build, what isn't in it doesn't matter
+    put(c.who, { id: `${g.k}:${g.n}`, cls: g.c, do: "make", name: c.name, text: L.say("Have {x} made", { x: c.name }), from: c.from, cost: price(m ? [["Lumenite Crystal", n0(m[1])], ["Scrap", n0(m[2])]] : [["Lumenite Crystal", WEAPONS[g.k] ? 7 : 5]]), build });
   }
   // what you carry, when no build says what to raise
   if (!rows.some((r) => WEAPONS[r.kind] && r.on)) for (const c of gear.on || []) { const g = byClass.get(c), lv = (gear.lv || {})[c] || 0; if (g && WEAPONS[g.k] && lv < (g.sp ? 10 : 20) && easy(cost(g, lv), free(have, rows))) put("Rigs", { id: `${g.k}:${g.n}`, cls: c, do: "upgrade", name: `${L.name(g.n)} +${lv + 1}`, text: L.say("Upgrade {x} to +{n}", { x: L.name(g.n), n: lv + 1 }), cost: price(cost(g, lv)), build: !rows.length }); }

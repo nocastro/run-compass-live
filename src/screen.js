@@ -9,7 +9,7 @@ const ANSWER = { buy: "Merchant", upgrade: "Upgrade", make: "Craft" }, TAB = { b
 const { spare } = require("./town"), byId = new Map(require("./build").ALL.map((g) => [`${g.k}:${g.n}`, g]));
 
 /** m: the guide's model (after Town.apply). st: the build's. who: the person of Ward 13 you're with, or "".
-    → [{ r, in, say, way: "" | "up" | "down", kind: do | yours | keep | on | note }], in the order they matter. */
+    → [{ r, in, say, way: "" | "up" | "down", kind: do | yours | can (not the build's: no star) | keep | on | note }], in the order they matter. */
 function marks({ ui, m, st, who = "", L }) {
   const at = (ui && ui.at) || []; if (!at.length || !m) return [];
   const rows = (st && st.rows) || [], next = (st && st.next) || [], out = [], jobs = (m.town || []).filter((e) => !who || e.who === who).flatMap((e) => e.items), of = (k) => at.filter((x) => x.k === k);
@@ -20,12 +20,12 @@ function marks({ ui, m, st, who = "", L }) {
   for (const x of of("item")) {
     const r = mine.get(x.c);
     if (x.do === BUY) { const j = job("buy", x.c); if (j && j.build) put(x, "do", cost(j)); else if (r && r.state === "missing") put(x, "yours", r.save ? r.line : L.say("From your build, but you can't pay for it yet")); }
-    else if (x.do === UPGRADE) { const j = job("upgrade", x.c); if (j) put(x, j.build ? "do" : "yours", j.text); }
+    else if (x.do === UPGRADE) { const j = job("upgrade", x.c); if (j) put(x, j.build ? "do" : "can", j.text); }
     else if (x.do === SELL) { if (r) put(x, "keep", L.say("From your build: don't sell it")); }
     else if (x.do === EQUIP && r && r.wear) put(x, "do", L.say("Equip {x}", { x: r.name }));
   }
   for (const x of of("skill")) { const r = mine.get(x.c); if (r) put(x, r.wear ? "do" : r.on ? "on" : "yours", r.wear ? L.say("Use this one") : r.on ? "" : r.line || ""); } // yours, in use, or still locked
-  for (const x of of("recipe")) { const j = job("make", x.c) || job("make", x.n); if (j) { put(x, j.build ? "do" : "yours", j.text); continue; }
+  for (const x of of("recipe")) { const j = job("make", x.c) || job("make", x.n); if (j) { put(x, j.build ? "do" : "can", j.text); continue; }
     const r = mine.get(x.c), col = (/^GemContainer_(\w+?)Gems/.exec(x.c) || [])[1], f = col && rows.find((r) => r.kind === "fragment" && r.state === "missing" && (byId.get(r.id) || {}).col === col); // Dwell's: too dear yet; and the kind of fragment one of the build's can come out of
     if (r && r.state === "missing") put(x, "yours", r.save ? r.line : L.say("From your build, but you can't pay for it yet")); else if (f) { put(x, "yours", L.say("By chance, from your build: {x}", { x: f.name })); }
   }

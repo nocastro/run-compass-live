@@ -68,7 +68,7 @@ Gliders: `ui/nav-mesh.js` also flies, from a glider or a current to the next cur
 
 What you pick up for the build (`picked` in `src/build.js`: the item, or the material one is made from) is said for 12 seconds in violet at the bottom left, above the game's own list of what you picked up; what you own of it and don't wear stays on the panel (`build.wear`).
 
-Everything of ours is violet (the user asked: the game's own white isn't noticed): the "!" in a disc is what to do. What's in the build has a golden star instead, everywhere (the user asked). The game's own "!" is a white disc (someone to see), orange (main path) or gold (a new item). A skill to use gets a gold edge. The reader can't tell when the game shows its own disc on someone, so ours goes a row above. Don't mix them.
+Everything of ours is violet (the user asked: the game's own white isn't noticed): the "!" in a disc is what to do. What's in the build has a golden star instead, everywhere (the user asked), and nothing else has one: with a build, what could be made but isn't in it isn't even mentioned. The game's own "!" is a white disc (someone to see), orange (main path) or gold (a new item). A skill to use gets a gold edge. The reader can't tell when the game shows its own disc on someone, so ours goes a row above. Don't mix them.
 
 What the guide takes from the world: a dungeon is the area whose quest has its ID, and the quest's `ZoneID` is where its entrance is. One with a door on to somewhere else is part of the story. The exceptions, from the wiki, are the constants at the top of `src/guide.js`.
 

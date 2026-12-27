@@ -51,3 +51,5 @@ assert.deepEqual(go([{ k: "prism", c: "", r: [9, 9, 99, 99] }], { m: pm }), [["d
   assert.deepEqual(seen.map((x) => [x.kind, x.r[0], x.list]), [["yours", 1, ["1 item of your build can be here", "Bore"]], ["do", 2, ["2 items of your build can be here", "Nightfall", "Tranquil Heart"]]]);
 }
 console.log("OK: what to click in the game's screens");
+// what isn't the build's never counts as it: no star
+assert.deepEqual(marks({ ui: { at: [{ k: "recipe", c: "Mod_CreepingMist", n: "", r: [90, 517, 111, 111], in: list }] }, m: { town: [{ who: "McCabe", items: [{ id: "mod:Creeping Mist", cls: "Mod_CreepingMist", do: "make", text: "Have it made", build: false }] }] }, st: { rows: [], next: [] }, who: "McCabe", L }).map((o) => o.kind), ["can"]);
