@@ -258,7 +258,7 @@ function drawGoal(main, w, W, H, s, mb, now) {
 }
 
 // ---------------------------------------------------------------- in the world
-/** What else is worth a mark near you: the game's own marks, the 3 nearest closed chests, and who else in town has something for your build. */
+/** What else is worth a mark near you: the terminals to use, the game's own marks, the 3 nearest closed chests, and who else in town has something for your build. */
 function around() {
   if (!poi || !nav) return [];
   const L = words(), { say } = L, d = (p) => Math.hypot(...sub(p, nav.me)), at = model && model.nav && model.nav.at;
@@ -267,14 +267,15 @@ function around() {
   const chests = !mode.prefs || !mode.prefs.chests ? [] : (poi.acts || []).filter((a) => a.open === false && elsewhere(a.p)).map((a) => ({ p: a.p, d: d(a.p), label: say(/Rare/.test(a.c) ? "Rare chest" : "Chest"), sign: "spot", color: /Rare/.test(a.c) ? "#ffcf5c" : "", size: 23, chest: true })).filter((x) => x.d < 4500).sort((a, b) => a.d - b.d).slice(0, 3);
   const jobs = new Map(((model && model.town) || []).map((e) => [e.who, e.items.filter((i) => i.build)])), people = (poi.people || []).filter((n) => elsewhere(n.p) && (jobs.get(PEOPLE[n.c]) || []).length)
     .map((n) => { const xs = jobs.get(PEOPLE[n.c]); return { p: person(n.p), up: ROW, d: d(n.p), label: `${L.name(PEOPLE[n.c])}: ${xs.length > 1 ? say("{x} and {n} more", { x: xs[0].text, n: xs.length - 1 }) : xs[0].text}`, sign: "attention", size: 29, who: true }; });
-  return [...icons, ...chests, ...people];
+  const uses = ((model && model.uses) || []).filter((u) => elsewhere(u.p)).map((u) => ({ p: u.p, up: ROW, d: d(u.p), label: u.text, sign: "attention", size: 32, told: true })).filter((x) => x.d < 9000);
+  return [...uses, ...icons, ...chests, ...people];
 }
-/** A mark where it is; its words only when you look at it. Nothing of these at the edges: that's for the step you're on. */
+/** A mark where it is; its words only when you look at it, or always for what you mustn't walk past (told). Nothing of these at the edges: that's for the step you're on. */
 function drawMark(t, W, H, s, mb) {
   const sc = toScreen(t.p, W, H), y = sc.sy - (t.up || 0) * s;
   if (sc.x > 100 && free(sc.sx, y, W, H, s, mb)) {
     const looking = Math.hypot(sc.sx - W / 2, y - H / 2) < 150 * s; g.save(); g.globalAlpha *= looking ? 1 : 0.8; sign(t.sign, sc.sx, y, t.size * s, t.color); g.restore();
-    if (looking) text(`${t.label}  ${meters(t.d)}`, sc.sx + (t.size / 2 + 6) * s, y, 15 * s, PLAIN, "left", 400);
+    if (looking || t.told) text(`${t.label}  ${meters(t.d)}`, sc.sx + (t.size / 2 + 6) * s, y, 15 * s, PLAIN, "left", 400);
   }
   const m = !t.who && onMinimap(t.p, s, mb); if (m && m.inside) sign(t.sign, m.x, m.y, (t.chest ? 12 : 16) * s, t.color);
 }

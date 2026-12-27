@@ -122,6 +122,14 @@ function rewards(quests, P, L, have, rested) {
     return [{ id: "e:" + cls, name: L.name(g.n), how: (g[L.lang === "pt" ? "pt" : "en"] || "").replace(/\{([^}]+)\}/g, (all, n) => L.name(n)), cls, at: (g.via && rested !== g.via && ((P.links || []).find((l) => l.name === g.via) || {}).p) || at || null }];
   });
 }
+/** The terminals here worth stopping at, among the many that only call a lift: those of N'Erud's dark light pillars (all three give a trait), until it's yours,
+    and those of the big doors. A terminal is of the pillar or the door it stands by: 4 m in the game. [{ p, text }] */
+function terminals(P, L, have) {
+  const acts = (P && P.acts) || [], by = (a, kind) => acts.some((x) => kind.test(x.c) && away(x.p, a.p) < 800);
+  return acts.filter((a) => /_Console$/.test(a.c) && a.use !== false).flatMap((a) =>
+    by(a, /_LightSpire$/) ? (have && "Trait_Preservation" in have ? [] : [{ p: a.p, text: L.say("Light pillar: use the terminal and beat the horde (all 3 give {x})", { x: L.name("Preservation") }) }])
+      : by(a, /_Large_ConsoleDoor$/) ? [{ p: a.p, text: L.say("Use the terminal: it opens the big door") }] : []);
+}
 /** The armor on a rack in a dungeon, by the dungeon's quest: its quests don't list it, and from outside the rack isn't seen. */
 const RACKS = { Quest_SideD_CargoBelt: "Armor_Body_NerudWarrior" };
 /** Nothing's left in a dungeon for you, whatever its quest says: the game keeps it active while a reward you already own lies there.
@@ -146,7 +154,7 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
     if (!isBoss(e) || !e.props || e.props.ZoneID != null) return e;
     const l = zones.filter((z) => z.QuestID === e.props.ID).flatMap((z) => z.ZoneLinks || []).filter((x) => zones.some((z) => z.NameID === x.DestinationZone && z.QuestID !== e.props.ID && z.NameID !== "103_Zone_Labyrinth")), way = l.find((x) => /Boss/.test(x.NameID)) || l[0];
     return way ? { ...e, props: { ...e.props, ZoneID: zones.find((z) => z.NameID === way.DestinationZone).ID } } : e;
-  }), base0 = { status, lang: L.lang, place: "", world: "", steps: [], finds: [], chests: 0, skipped: 0, nav: null, boss: null, prize: null, door: null, goal: null, exits: {}, crafts: [], hops: [] };
+  }), base0 = { status, lang: L.lang, place: "", world: "", steps: [], finds: [], chests: 0, skipped: 0, nav: null, boss: null, prize: null, door: null, goal: null, exits: {}, crafts: [], hops: [], uses: [] };
   if (status !== "game" || !live || live.here == null) return { ...base0, status: status === "closed" ? "closed" : "loading" };
   if (live.here === "town") return { ...base0, status: "town", place: L.name("Ward 13"), crafts: crafts(L, live.have) };
   const here = zones.find((z) => String(z.ID) === String(live.here));
@@ -290,7 +298,7 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
     why: shut.keys.length ? "" : L.say(to && /Labyrinth$/.test(to.dest) ? "Not now: after this world's boss, the World Stone takes you there" : "It doesn't open from here yet"),
   } : null;
   return {
-    ...base0, status: "game", hops: ((P && P.loot) || []).flatMap((i) => { const h = HOPS[i.c]; return h && away(h.at, i.p) < 100 ? h.hops : []; }), place: name(here), world: worldOf(wq),
+    ...base0, status: "game", uses: terminals(P, L, live.have), hops: ((P && P.loot) || []).flatMap((i) => { const h = HOPS[i.c]; return h && away(h.at, i.p) < 100 ? h.hops : []; }), place: name(here), world: worldOf(wq),
     steps: left.map(({ id, kind, text, sub, main, ends, cls }) => ({ id, kind, text, sub: sub || "", ...(main ? { main } : {}), ...(ends ? { ends } : {}), ...(cls ? { cls } : {}) })), skipped: steps.length - left.length,
     finds: finds(events, zones, here, L, live.have), chests: ((P && P.acts) || []).filter((a) => a.open === false).length, boss, door, exits, goal: goal ? { name: goal[0] || "", text: goal[1] } : null, prize: won ? prize(won, L, live.have, bossName(won)) : null,
     nav: now ? { id: now.id, at: now.at || null, text: now.text, next: now.next, ends: now.ends, hops: now.hops } : null,

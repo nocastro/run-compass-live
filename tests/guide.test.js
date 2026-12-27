@@ -100,6 +100,11 @@ const P = require("../src/places.json"); for (const [k, x] of Object.entries(P))
   assert.equal(at(), false); assert.equal(at({ have: { Armor_Body_NerudWarrior: 1 } }), true); assert.equal(at({ have: { Ring_A: 1 } }), true); assert.equal(at({ have: null }), true); assert.equal(at({ tome: false }), true); assert.equal(at({ tome: false, have: { ...all, Material_TomeOfKnowledge: 2 } }), true);
   assert.equal(at({ end: "" }), true); assert.equal(at({ been: [1, 4] }), true); assert.equal(at({ cls: "Quest_Miniboss_Witch" }), true); }
 
+// the terminals worth stopping at: a dark pillar's until its trait is yours, a big door's; not a used one, nor a lift's
+{ const c = (x, use) => ({ c: "Interactive_Nerud_Console", p: [x, 0, 0], ...(use === undefined ? {} : { use }) }), near = (kind, x) => ({ c: "Interactive_" + kind, p: [x + 420, 0, 0] }), xs = (acts, have = {}) => { const w = world(1); w.have = have; return G.model({ live: w, me: [0, 0, 0], L: en, poi: { zone: 1, icons: [], weak: [], links: [], acts } }).uses.map((u) => u.p[0]); };
+  const acts = [c(0, true), near("DLC3_Nerud_LightSpire", 0), c(5000, false), near("DLC3_Nerud_LightSpire", 5000), c(9000, true), near("Nerud_Elevator", 9000), c(20000, true), near("Nerud_Large_ConsoleDoor", 20000), c(30000), near("DLC3_Nerud_LightSpire", 30000)];
+  assert.deepEqual(xs(acts), [0, 20000, 30000]); assert.deepEqual(xs(acts, { Trait_Preservation: 1 }), [20000]); assert.deepEqual(xs(acts, null), [0, 20000, 30000]); }
+
 // every word the pages and the guide say has its Portuguese, with the same places to fill in
 const fs = require("fs"), path = require("path"), all = ["src/guide.js", "src/build.js", "ui/panel.js", "ui/marks.js", "ui/map.js", "ui/home.js"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8")).join("\n");
 for (const [, s] of all.matchAll(/\bsay\("([^"]+)"/g)) assert(W.PT[s], "no Portuguese for: " + s);

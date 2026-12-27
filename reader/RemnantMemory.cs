@@ -524,6 +524,7 @@ public class LiveReader {
       if (a.Chest) sb.Append(",\"open\":").Append((m.B(a.A + 0x398) & 1) != 0 ? "true" : "false");
       Lock(a, sb);
       int[] op = a.Name.Contains("BacktrackDoor") ? Field(a.Cls, "Open") : null; if (op != null && op[0] >= 0 && (m.B(a.A + op[0]) & op[1]) == 0) sb.Append(",\"shut\":true"); // a way back that opens from its other side only, and nobody opened it yet
+      int[] use = Field(a.Cls, "CanBeUsed"); if (use[0] >= 0) sb.Append(",\"use\":").Append((m.B(a.A + use[0]) & use[1]) != 0 ? "true" : "false"); // a terminal, and whether it still does something
       int[] main = Field(a.Cls, "IsObjective"); if (main[0] >= 0 && (m.B(a.A + main[0]) & main[1]) != 0) sb.Append(",\"main\":true"); // the game's own "!": the main path goes through here
       sb.Append(",\"p\":[").Append(F(p[0])).Append(',').Append(F(p[1])).Append(',').Append(F(p[2])).Append("]}"); first = false;
     }
