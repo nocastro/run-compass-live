@@ -21,6 +21,20 @@ const floors2 = [slab(0, 0, 1000, 500, 0), slab(800, 0, 1000, 500, 2000), slab(1
 assert.strictEqual(go(floors2, P(100, 250), P(1900, 250, 2000)), null, "no way up without the lift");
 assert.strictEqual(N.lifts(stops).length, 1, "two stops, one ride"); assert.deepStrictEqual(N.lifts([[0, 0, 0], [500, 0, 900]]), [], "two lifts aren't one");
 w = go(floors2, P(100, 250), P(1900, 250, 2000), N.lifts(stops)); assert(w && !w.unsure && w.pts.some((p, i) => i && p[2] - w.pts[i - 1][2] > 1900), "up the lift");
+// gliders: from one island over a current to a higher one, and what to do on the way
+const isles = [slab(0, 0, 2000, 2000, 3000), slab(12000, 0, 15000, 2000, 4500)], glider = [1000, 1000, 3000], air = [7000, 1000, 2500, 450, 3500];
+const fly = (from, to, flights, flying) => { const G = N.build(isles, [], flights), f = N.flow(G, to); return N.way(G, f, from, flying); }, high = P(14000, 1000, 4500);
+assert.strictEqual(fly(P(200, 1000, 3000), high, { gliders: [glider] }), null, "too high for the glider alone");
+assert.strictEqual(fly(P(200, 1000, 3000), high, { air: [air] }), null, "a current is no use without a glider");
+w = fly(P(200, 1000, 3000), high, { gliders: [glider], air: [air] });
+assert(w && w.unsure && !w.fly && w.pts.some((p) => p[0] === 7000 && p[2] < 3000) && w.pts.some((p) => p[0] === 7000 && p[2] > 5000), "by glider, into the current low and out at its top");
+assert.strictEqual(fly(P(800, 1000, 3000), high, { gliders: [glider], air: [air] }).fly.do, "take");
+assert.strictEqual(fly(P(4000, 1000, 2600), high, { gliders: [glider], air: [air] }, true).fly.do, "air");
+assert.strictEqual(fly(P(7100, 1000, 2600), high, { gliders: [glider], air: [air] }, true).fly.do, "up");
+assert.strictEqual(fly(P(9000, 1000, 5600), high, { gliders: [glider], air: [air] }, true).fly.do, "land");
+w = go([slab(0, 0, 2000, 2000, 3000), slab(5000, 0, 8000, 2000, 5000)], P(7000, 1000, 5000), P(1000, 1000, 3000)); assert.strictEqual(w, null);
+{ const G = N.build([slab(0, 0, 2000, 2000, 3000), slab(5000, 0, 8000, 2000, 5000)], [], { gliders: [[5500, 1000, 5000]] }); assert(N.way(G, N.flow(G, P(1000, 1000, 3000)), P(7000, 1000, 5000)).unsure, "down from a high island needs no current"); }
+assert.strictEqual(fly(high, P(1000, 1000, 3000), { gliders: [glider], air: [air] }), null, "nobody flies back without a glider");
 const put = N.place(["m", 0, 0, Math.SQRT1_2, Math.SQRT1_2, 1, 2, -10000, 0.01, 0.01, 0.01], { verts: [100, 0, 50], tris: [] }).verts;
 assert([100, 300, 50].every((v, i) => Math.abs(put[i] - v) < 0.1), "a piece turned a quarter, in its place: " + [...put]);
 

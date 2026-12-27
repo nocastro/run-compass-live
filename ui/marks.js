@@ -19,7 +19,7 @@ window.hud.onNav((line) => {
   let m; try { m = JSON.parse(line); } catch { return; }
   // in one of the game's screens only its map follows the camera: the rest says itself when it changes
   if (m.t !== "nav") changed(); else if (line !== navWas) { navWas = line; if (!(m.menu && nav && nav.menu && !mode.mouse && !onMap())) changed(); }
-  if (m.t === "nav") { nav = m; navAt = performance.now(); } else if (m.t === "poi") { poi = m; areaLifts(); } else if (m.t === "trail") trail = trailGraph(m); else areaLine(m);
+  if (m.t === "nav") { nav = m; navAt = performance.now(); areaFlying(); } else if (m.t === "poi") { poi = m; areaLifts(); } else if (m.t === "trail") trail = trailGraph(m); else areaLine(m);
 });
 let clicks = { list: [], items: false }; window.hud.onScreen((x) => { clicks = x; changed(); });
 window.hud.onModel((m) => { model = m; changed(); });
@@ -55,8 +55,8 @@ function toMinimap(p) {
    different players at different times. Doors, stairs and lifts are on it because somebody went through them. */
 function trailGraph(m) {
   const pts = m.pts, adj = pts.map(() => []), cell = 300, grid = new Map(), key = (x, y) => x + "," + y;
-  const link = (a, b) => { const d = Math.hypot(...sub(pts[a], pts[b])); adj[a].push([b, d]); adj[b].push([a, d]); };
-  pts.forEach((p, i) => { if (p[3] >= 0) link(i, p[3]); });
+  const link = (a, b, back = true) => { const d = Math.hypot(...sub(pts[a], pts[b])); adj[a].push([b, d]); if (back) adj[b].push([a, d]); };
+  pts.forEach((p, i) => { const q = pts[p[3]]; if (q) link(p[3], i, Math.hypot(p[0] - q[0], p[1] - q[1]) < 600); }); // further apart than anyone runs: flown, and nobody flies back up
   pts.forEach((p, i) => { const k = key(Math.floor(p[0] / cell), Math.floor(p[1] / cell)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
   pts.forEach((p, i) => {
     const cx = Math.floor(p[0] / cell), cy = Math.floor(p[1] / cell);
@@ -93,7 +93,7 @@ function trailWay(p) {
 }
 /** The walked way, or over the floors (map.js) when there's none or that's much shorter and crosses no gap. */
 function bestWay(p) {
-  const a = trailWay(p), b = floorWay(p);
+  const b = floorWay(p); if (area.flying) return b; const a = trailWay(p);
   return !a || (b && !b.unsure && wayLength(b) * 1.4 < wayLength(a)) ? b : a;
 }
 let wayFor = "", wayAt = 0, way = null;
@@ -111,7 +111,7 @@ function fromHere(w) {
     const a = w[i - 1], ab = sub(w[i], a), len2 = dot(ab, ab) || 1, t = Math.max(0, Math.min(1, dot(sub(nav.me, a), ab) / len2)), d = Math.hypot(...sub(nav.me, a.map((v, j) => v + ab[j] * t)));
     if (d < bd - 1) { bd = d; best = i; } walked += Math.sqrt(len2);
   }
-  const out = [nav.me, ...w.slice(best)]; out.unsure = w.unsure; return out;
+  const out = [nav.me, ...w.slice(best)]; out.unsure = w.unsure; out.fly = w.fly; return out;
 }
 const wayLength = (w) => w.slice(1).reduce((a, q, i) => a + Math.hypot(...sub(q, w[i])), 0);
 /** The point on the way `ahead` units from you: where to head for now. */
@@ -229,15 +229,16 @@ function etaText(m, speed) { if (speed < 0.8) return ""; const t = m / speed; if
 const HEAD = 105, ROW = 48;
 const person = (p) => [p[0], p[1], p[2] + HEAD];
 function free(x, y, W, H, s, mb) { const b = mode.panel; return x > 70 * s && x < W - 70 * s && y > 70 * s && y < H - 150 * s && !(x > mb.left - 30 * s && y < mb.bottom + 70 * s) && !(b && x > b.x - 30 * s && x < b.x + b.width + 30 * s && y > b.y - 30 * s && y < b.y + b.height + 30 * s); }
+const FLY = { take: "Take the glider", up: "Ride the current up", air: "Glide to the air current", land: "Land here" };
 function drawGoal(main, w, W, H, s, mb, now) {
   const L = words(), A = lead, id = model.nav.id, dt = Math.min(0.1, (now - A.at) / 1000), fresh = A.id !== id || now - A.at > 1000, who = /^t:(?!stone)/.test(id), T = 39 * s, dist = w ? wayLength(w) : main.d, m = dist / 100;
   if (fresh) Object.assign(A, { id, p: null, detour: false, from: dist, fromAt: now, speed: 0, eta: "", etaAt: now });
   else if (now - A.fromAt > 500) { const v = (A.from - dist) / 100 / ((now - A.fromAt) / 1000); if (Math.abs(v) < 15) A.speed += (v - A.speed) * 0.3; A.from = dist; A.fromAt = now; } // faster than anyone runs: the way changed
   if (now - A.etaAt > 1500) { A.etaAt = now; A.eta = etaText(m, A.speed); }
   A.at = now;
-  const next = w ? wayAhead(w, 1200) : main.p, a1 = Math.atan2(next[1] - nav.me[1], next[0] - nav.me[0]), a2 = Math.atan2(main.p[1] - nav.me[1], main.p[0] - nav.me[0]), off = Math.abs(Math.atan2(Math.sin(a1 - a2), Math.cos(a1 - a2)));
-  const rise = next[2] - nav.me[2], lift = w && Math.abs(rise) > 200 && Math.hypot(next[0] - nav.me[0], next[1] - nav.me[1]) < 250; // the way goes straight up or down from here
-  A.detour = !!w && m > 12 && (lift || off > (A.detour ? 0.6 : 0.95)); // a little less to leave it than to take it: it doesn't flicker
+  const fly = w && w.fly, next = fly ? fly.p : w ? wayAhead(w, 1200) : main.p, a1 = Math.atan2(next[1] - nav.me[1], next[0] - nav.me[0]), a2 = Math.atan2(main.p[1] - nav.me[1], main.p[0] - nav.me[0]), off = Math.abs(Math.atan2(Math.sin(a1 - a2), Math.cos(a1 - a2)));
+  const rise = next[2] - nav.me[2], lift = fly ? fly.do === "up" : w && Math.abs(rise) > 200 && Math.hypot(next[0] - nav.me[0], next[1] - nav.me[1]) < 250; // the way goes straight up or down from here
+  A.detour = !!fly || !!w && m > 12 && (lift || off > (A.detour ? 0.6 : 0.95)); // a little less to leave it than to take it: it doesn't flicker
   A.p = !A.p || reduced || Math.hypot(...sub(next, A.p)) > 1500 ? next : A.p.map((v, i) => v + (next[i] - v) * (1 - Math.exp(-dt * 14)));
   const [line, name] = goalWords(L), far = `${name ? name + "  " : ""}${!w || w.unsure ? "~" : ""}${meters(dist)}${A.eta && m > 20 ? `  ${A.eta}` : ""}`, place = who ? person(main.p) : main.p, up = who ? ROW * s : 0;
   const t = toScreen(place, W, H), seen = t.x > 60 && free(t.sx, t.sy - up, W, H, s, mb);
@@ -247,7 +248,7 @@ function drawGoal(main, w, W, H, s, mb, now) {
   }
   if (!mode.prefs.arrow) return;
   if (seen) { g.save(); g.globalAlpha *= 0.55; sign(goalSign(), t.sx, t.sy - up, T * 0.62); g.restore(); } // it's over there, but the way isn't
-  const n = toScreen(A.p, W, H), say = lift ? L.say(rise > 0 ? "Take the lift up" : "Take the lift down") : "", say2 = say || far;
+  const n = toScreen(A.p, W, H), say = fly ? L.say(FLY[fly.do]) + (fly.do === "up" ? "" : `  ${meters(Math.hypot(...sub(fly.p, nav.me)))}`) : lift ? L.say(rise > 0 ? "Take the lift up" : "Take the lift down") : "", say2 = say || far;
   if (n.x > 150 && !lift && free(n.sx, n.sy, W, H, s, mb)) { const [x, y] = settle("way", n.sx, n.sy, dt, fresh); sign(goalSign(), x, y, T); pointer(x, y + T * 0.86, Math.PI / 2, T / 2, VIOLET); text(say2, x + T * 0.66, y, 15 * s, PLAIN, "left", 400); return; } // the chevron points down at the way
   // out of sight: around the middle, toward it, clear of the panel
   const ang = lift ? (rise > 0 ? -Math.PI / 2 : Math.PI / 2) : Math.atan2(-n.z, n.y), c = Math.cos(ang), v = Math.sin(ang), rx = W * 0.33, ry = H * 0.31, q = mode.panel, room = T * 1.9, ex = Math.min(Math.max(W / 2 + c * rx, carded ? 485 * s : 0, q && q.x < W / 2 ? q.x + (q.width || 0) + room : 0), q && q.x > W / 2 ? q.x - room : W), [x, y] = settle("edge", ex, H / 2 + v * ry, dt, fresh);

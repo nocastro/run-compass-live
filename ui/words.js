@@ -13,7 +13,7 @@
     "Talk to the Keeper": "Fale com a Sentinela", "Up the stairs, with Clementine: you get the key to the other worlds": "Suba a escada, com a Clementine: você recebe a chave dos outros mundos", "Take the {x} to the Keeper": "Leve à Sentinela: {x}", "The world's boss dropped it": "O chefe do mundo deixou cair",
     "the story goes through it": "a história passa por ela", "This place is done: go on through it": "Aqui já está feito: siga em frente por dentro",
     "the door is locked for now": "a porta está trancada por enquanto", "Locked door": "Porta trancada", "Not now: after this world's boss, the World Stone takes you there": "Agora não: depois do chefe deste mundo, a Pedra do Mundo leva você até lá", "It doesn't open from here yet": "Ainda não abre por aqui",
-    "It opens with": "Abre com", "You have the key": "Você tem a chave", "straight line": "em linha reta", "Take the lift up": "Suba de elevador", "Take the lift down": "Desça de elevador", "Locked": "Trancada",
+    "It opens with": "Abre com", "You have the key": "Você tem a chave", "straight line": "em linha reta", "Take the lift up": "Suba de elevador", "Take the lift down": "Desça de elevador", "Take the glider": "Pegue o planador", "Ride the current up": "Suba na corrente de ar", "Glide to the air current": "Plane até a corrente de ar", "Land here": "Pouse aqui", "Locked": "Trancada",
     "The game's objective": "Objetivo do jogo",
     "Main path": "Caminho principal",
     "Then": "Depois", "In this area": "Nesta área", "Ring": "Anel", "Amulet": "Amuleto", "Side room with a reward": "Sala extra com recompensa", "Special encounter": "Encontro especial", "Blood Moon altar": "Altar da Lua de Sangue",

@@ -4,7 +4,7 @@
    - the map of the whole area (its key, F7: around you, the whole area, off);
    - the enemies near you on the game's minimap, and a card on the one you face (bestiary.js).
    Needs data/ (reader/game-data.mjs). Without it only this is missing. */
-const area = { index: null, bin: null, enemies: null, pieces: "", zone: 0, grid: null, trailN: 0, flows: new Map(), mon: null, monAt: 0, view: 0, img: null, imgZ: NaN, imgAt: 0, face: null, faceAt: 0, stops: new Map(), lifts: [] };
+const area = { index: null, bin: null, enemies: null, pieces: "", zone: 0, grid: null, trailN: 0, flows: new Map(), mon: null, monAt: 0, view: 0, img: null, imgZ: NaN, imgAt: 0, face: null, faceAt: 0, stops: new Map(), lifts: [], flights: "", flying: false, foot: null, footAt: 0 };
 (async () => {
   try {
     const get = async (f) => { const r = await fetch("/data/" + f); if (!r.ok) throw new Error(f + ": " + r.status); return r; };
@@ -17,14 +17,21 @@ const areaFloor = (n) => { const [o, v, t] = area.index[n]; return { verts: new 
 /** A line from the reader that's for here. */
 function areaLine(m) {
   if (m.t === "mon") { area.mon = m.list; area.monAt = performance.now(); }
-  else if (m.t === "map") { const s = JSON.stringify(m.pieces); if (s === area.pieces && m.zone === area.zone) return; if (m.zone !== area.zone) { area.stops.clear(); area.lifts = []; } area.pieces = s; area.zone = m.zone; areaBuild(); }
+  else if (m.t === "map") { const s = JSON.stringify(m.pieces); if (s === area.pieces && m.zone === area.zone) return; if (m.zone !== area.zone) { area.stops.clear(); area.lifts = []; area.flights = ""; area.flying = false; area.foot = null; } area.pieces = s; area.zone = m.zone; areaBuild(); }
 }
 /** The lifts' stops: marks that stay put (a lift on its way has one too, that moves). */
 function areaLifts() {
   if (!poi || poi.zone !== area.zone) return;
   for (const i of poi.icons || []) if (/^Elevator/.test(i.k)) { const k = i.p.map((v) => Math.round(v / 50)).join(","), s = area.stops.get(k) || { p: i.p, n: 0 }; s.n++; area.stops.set(k, s); }
   const now = NavMesh.lifts([...area.stops.values()].filter((s) => s.n > 2).map((s) => s.p));
-  if (now.length !== area.lifts.length) { area.lifts = now; areaBuild(); }
+  const air = JSON.stringify({ gliders: poi.gliders || [], air: poi.air || [] }); // the game brings them in as you go
+  if (now.length !== area.lifts.length || air !== area.flights) { area.lifts = now; area.flights = air; areaBuild(); }
+}
+/** Are you on a glider? The game's lines don't say: you left the floor by one, and haven't been on a floor since. */
+function areaFlying() {
+  const now = performance.now(); if (!area.grid || !area.grid.fly.length || now - area.footAt < 150) return; area.footAt = now;
+  if (NavMesh.near(area.grid, nav.me, 150, 200) >= 0) { area.flying = false; area.foot = nav.me; }
+  else if (!area.flying && area.foot) { area.flying = area.grid.fly.some((f) => f.foot !== undefined && Math.hypot(f.x - area.foot[0], f.y - area.foot[1], f.foot - area.foot[2]) < 1000); if (!area.flying) area.foot = null; }
 }
 /** The grid of the area you're in; where people walked counts as connected. */
 function areaBuild() {
@@ -33,7 +40,7 @@ function areaBuild() {
   const floors = JSON.parse(area.pieces).filter((p) => area.index[p[0]]).map((p) => NavMesh.place(p, areaFloor(p[0])));
   const tr = trail && trail.zone === area.zone ? trail.pts : [], ok = (p) => Math.abs(p[2]) < 1e6;
   area.trailN = tr.length;
-  area.grid = floors.length ? NavMesh.build(floors, tr.filter((p) => p[3] >= 0 && tr[p[3]] && ok(p) && ok(tr[p[3]])).map((p) => [p, tr[p[3]]]).concat(area.lifts)) : null;
+  area.grid = floors.length ? NavMesh.build(floors, tr.filter((p) => p[3] >= 0 && tr[p[3]] && ok(p) && ok(tr[p[3]])).map((p) => [p, tr[p[3]]]).concat(area.lifts), area.flights ? JSON.parse(area.flights) : {}) : null;
 }
 /** The way from you to p over the floors: points at the height of players' middles, like the trail's; .unsure when it crosses a gap. Or null. */
 function floorWay(p) {
@@ -42,13 +49,13 @@ function floorWay(p) {
   if (!area.grid) return null;
   const k = p.map((v) => Math.round(v / 50)).join(",");
   if (!area.flows.has(k)) { if (area.flows.size > 5) area.flows.delete(area.flows.keys().next().value); area.flows.set(k, NavMesh.flow(area.grid, p)); }
-  const f = area.flows.get(k), r = f && NavMesh.way(area.grid, f, nav.me); if (!r) return null;
+  const f = area.flows.get(k), r = f && NavMesh.way(area.grid, f, nav.me, area.flying); if (!r) return null;
   const w = [nav.me]; // a point every 3 m at most: only the next stretch is drawn on the floor
   for (const q of [...r.pts.slice(1).map((q) => [q[0], q[1], q[2] + 95]), p]) {
     const from = w[w.length - 1], n = Math.ceil(Math.hypot(...sub(q, from)) / 300);
     for (let i = 1; i <= n; i++) w.push(from.map((v, j) => v + ((q[j] - v) * i) / n));
   }
-  w.unsure = r.unsure; return w;
+  w.unsure = r.unsure; w.fly = r.fly && { do: r.fly.do, p: [r.fly.p[0], r.fly.p[1], r.fly.p[2] + 95] }; return w;
 }
 
 // ---------------------------------------------------------------- enemies

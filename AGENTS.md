@@ -36,7 +36,7 @@ Lines from the reader (`t`):
 |---|---|---|
 | `nav` | up to ~90/s while something moves, 4/s at rest; from its own thread (`Stream`), so reading the world never holds the marks | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera), `menu` (1 while one of the game's own screens is open, from its HUD's list: the overlay hides, except on the map screen, where `mm` is as wide as the screen, 2560x1440, and `ui/marks.js` draws the way with that same camera) |
 | `mon` | 5/s | `c` class chain, `f` faction, `p` position, `hp` 0–1, `on` targets you, `w` weak spots left |
-| `poi` | 1/s | `icons`, `links` (ways out, checkpoints), `acts` (things, chests; `lock` and `keys`, the items' classes, on what's locked; `main` where the game's own "!" is), `weak`, `people` (Ward 13) |
+| `poi` | 1/s | `icons`, `links` (ways out, checkpoints), `acts` (things, chests; `lock` and `keys`, the items' classes, on what's locked; `main` where the game's own "!" is), `weak`, `people` (Ward 13), `gliders` (where N'Erud's gliders wait), `air` (the currents that lift them: middle, radius, half the height) |
 | `ui` | when it changes, with one of the game's screens open | `s` the screen, `at`: what it shows, each with its kind `k` (item, skill, world: an adventure's card, recipe, trait, choice, prism, option, tab), class `c`, `r` (x, y, width, height, in the screen's pixels), `in` (the list it scrolls in), `do` (what a click does there: the game's `EInventoryAction`, 0 equip, 1 buy, 2 sell, 3 upgrade); `tip`: the card the game has open over an item |
 | `front` | when it changes | `s`: the program in front, and the game's window when it's that: `name\|x\|y\|width\|height` |
 | `trail` | when it grows | `pts`: x, y, z, index of the previous point |
@@ -55,6 +55,8 @@ The game marks its main path with "!" (`IsObjective` on the doors) and keeps eac
 `src/keys.json`: where each key and quest item is, by its class. The guide puts the item before what asks for it (a world boss, a locked door on the way) and says what a locked door you stand at needs. What you carried in a world is kept in `live\carried.json`, because some items are given away before the boss.
 
 The way over the floors joins the stops of each lift (`Elevator*` marks). With no way found the arrow says `~` and "straight line". Ladders (`Ladder*` marks) aren't joined yet.
+
+Gliders: `ui/nav-mesh.js` also flies, from a glider or a current to the next current or a floor (`G.fly`). The numbers come from one flight in the trail of a real game: 3 m down for every 10 m, 9 m over a current's top. Only floors are known, not walls, so short flights are preferred, passing under a floor costs more and the distance always has a `~`. On a glider (`areaFlying` in `ui/map.js`: you left the floor beside one) the mark says what to do now: glide to the current, ride it up, land. In the Agronomy Sector its way is the one two written guides give.
 
 `have` in the world file is what the character owns (`{class: quantity}`); it hides rewards and finds you already have and lists in Ward 13 what your materials can become. Some wiki pages give the material's class for the mod it makes: the test refuses that. Portuguese texts use the game's own names (`RunCompassText.json`), also inside sentences.
 
@@ -105,6 +107,7 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 ## Not verified in a live game yet
 
 - Everything the overlay draws, over the real game: map, radar, card; and whether F5, F6, F7 and F8 clash with a key the user bound; and whether F5's window gives the game its focus back when it closes.
+- Flying by the arrow: seen only with the real area's floors, gliders and currents and made-up positions. Whether every glider listed is really there, and whether a wall is in the way, isn't known.
 - Doors: `Locked` was seen true on the Labyrinth's door in N'Erud and false on open ones; a door that asks for an item (`Key`) hasn't been seen yet.
 - `gear`: levels, equipped items, traits and points were read only from the stand-in process. To see in a real game: whether a weapon's `Level` is the +N on the screen, and whether a trait's `Level` already includes the archetype's points (`LevelMods`).
 - What's in an area (`finds`): the names come from the quests; "picked up" relies on the loot's `Destroyed` flag and the quest's state.

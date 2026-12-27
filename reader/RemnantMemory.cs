@@ -216,7 +216,7 @@ public class LiveReader {
   static readonly string[] SPAWN = { "ESpawnType::All", "ESpawnType::Actor", "ESpawnType::Item", "ESpawnType::Character" };
 
   class Q { public long A, Cls; public string Name, Pkg; public bool Chest; }
-  List<Q> zones = new List<Q>(), quests = new List<Q>(), subs = new List<Q>(), parts = new List<Q>(); List<long> invs = new List<long>(); List<Q> icons = new List<Q>(), acts = new List<Q>(), pawns = new List<Q>(), cubes = new List<Q>(); long gameInstance, minimap, manager; List<long> pieces = new List<long>(); int objects; int hereZone = -1; bool inTown; List<Q> people = new List<Q>();
+  List<Q> zones = new List<Q>(), quests = new List<Q>(), subs = new List<Q>(), parts = new List<Q>(); List<long> invs = new List<long>(); List<Q> icons = new List<Q>(), acts = new List<Q>(), pawns = new List<Q>(), cubes = new List<Q>(), flights = new List<Q>(); long gameInstance, minimap, manager; List<long> pieces = new List<long>(); int objects; int hereZone = -1; bool inTown; List<Q> people = new List<Q>();
   Dictionary<long, List<string>> chains = new Dictionary<long, List<string>>();
   public DateTime Scanned = DateTime.MinValue;
   string world = ""; // the world you're in (its seed): trails are kept per world
@@ -257,7 +257,7 @@ public class LiveReader {
 
   /** Looks through every object for areas, quests and their parts. About a second. */
   public void Scan() {
-    var z = new List<Q>(); var q = new List<Q>(); var s = new List<Q>(); var p = new List<Q>(); var inv = new List<long>(); var ic = new List<Q>(); var ac = new List<Q>(); var pw = new List<Q>(); var cu = new List<Q>(); long gi = 0, mgr = 0, cm = 0; var pc = new List<long>(); var pe = new List<Q>(); var own = new Dictionary<string, long>();
+    var z = new List<Q>(); var q = new List<Q>(); var s = new List<Q>(); var p = new List<Q>(); var inv = new List<long>(); var ic = new List<Q>(); var ac = new List<Q>(); var pw = new List<Q>(); var cu = new List<Q>(); var fl = new List<Q>(); long gi = 0, mgr = 0, cm = 0; var pc = new List<long>(); var pe = new List<Q>(); var own = new Dictionary<string, long>();
     int total = 0;
     chains.Clear(); fields.Clear(); itemNames.Clear(); // an area's classes go with it, and another can take their place in memory
     foreach (var o in m.Objects(guo)) {
@@ -267,6 +267,7 @@ public class LiveReader {
       if (c == "ZoneActor") z.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = m.Package(o.Addr) });
       else if (c == "RemnantPlayerInventoryComponent") inv.Add(o.Addr);
       else if (c.StartsWith("MiniMap_Icon_")) { string pk = m.Package(o.Addr); if (pk.StartsWith("/Game/Zone_")) ic.Add(new Q { A = o.Addr, Cls = o.Class, Name = c.Substring(13, c.Length - 15), Pkg = pk }); }
+      else if ((c == GLIDER || c == CURRENT) && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) { string pk = m.Package(o.Addr); if (pk.StartsWith("/Game/Zone_")) fl.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = pk }); }
       else if ((ch.Contains("BP_TriggerActor_C") || ch.Contains("LootContainer")) && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) { string pk = m.Package(o.Addr); if (pk.StartsWith("/Game/Zone_")) ac.Add(new Q { A = o.Addr, Cls = o.Class, Name = c.EndsWith("_C") ? c.Substring(0, c.Length - 2) : c, Pkg = pk, Chest = ch.Contains("Interactive_LootContainer_Base_C") }); }
       else if (ch.Contains("Character_Lab_Boss_C") && !c.Contains("Dummy") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) cu.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = "" }); // the Labyrinth Sentinel's cubes
       else if (ch.Contains("PlayerGunfire") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) pw.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = "" }); // you and the others in your game
@@ -282,7 +283,7 @@ public class LiveReader {
         q.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = m.Package(o.Addr) });
       }
     }
-    zones = z; quests = q; subs = s; parts = p; invs = inv; icons = ic; acts = ac; pawns = pw; cubes = cu; gameInstance = gi; minimap = mgr; manager = cm; pieces = pc; people = pe; objects = total; if (!resolved) Resolve(own); Scanned = DateTime.Now;
+    zones = z; quests = q; subs = s; parts = p; invs = inv; icons = ic; acts = ac; pawns = pw; cubes = cu; flights = fl; gameInstance = gi; minimap = mgr; manager = cm; pieces = pc; people = pe; objects = total; if (!resolved) Resolve(own); Scanned = DateTime.Now;
   }
   /** Still the same objects? (an area unloaded and memory reused: look again) */
   public bool Fresh() {
@@ -487,6 +488,22 @@ public class LiveReader {
     }
     return sb.Append("]}").ToString();
   }
+  // N'Erud's gliders (where each one waits: the glider itself is only there with you near) and the currents of air that lift them
+  const string GLIDER = "SpawnPoint_Interactive_Glider_C", CURRENT = "BP_PhysicsBound_AirCurrent_C";
+  /** ,"gliders":[[x, y, z]],"air":[[x, y, z of its middle, radius, half its height]]: a current is a cylinder of 1 m made bigger by its scale (measured against its bounds). */
+  void Flights(string pre, StringBuilder sb) {
+    foreach (var kind in new[] { GLIDER, CURRENT }) {
+      sb.Append(kind == GLIDER ? ",\"gliders\":[" : ",\"air\":["); bool first = true;
+      if (hereZone > 0) foreach (var f in flights) {
+        if (f.Name != kind || !f.Pkg.StartsWith(pre) || m.Q(f.A + 0x10) != f.Cls) continue;
+        var p = At(f.A); if (p == null) continue; var s = kind == CURRENT ? Ds(m.Q(f.A + A_ROOT) + C_SCALE, 3) : null; if (kind == CURRENT && s == null) continue;
+        sb.Append(first ? "" : ",").Append('[').Append(F(p[0])).Append(',').Append(F(p[1])).Append(',').Append(F(p[2])); first = false;
+        if (s != null) sb.Append(',').Append(F(Math.Abs(s[0]) * 50)).Append(',').Append(F(Math.Abs(s[2]) * 50));
+        sb.Append(']');
+      }
+      sb.Append(']');
+    }
+  }
   /** Once a second: what's marked in the area you're in (the game's own minimap icons), and its ways out with where they lead. */
   public string Pois() {
     var sb = new StringBuilder("{\"t\":\"poi\",\"zone\":").Append(hereZone).Append(",\"icons\":[");
@@ -522,7 +539,8 @@ public class LiveReader {
       }
       break;
     }
-    sb.Append("],\"people\":["); first = true;
+    sb.Append(']'); Flights(pre, sb);
+    sb.Append(",\"people\":["); first = true;
     if (inTown) foreach (var n in people) {
       var p = m.Q(n.A + 0x10) == n.Cls ? At(n.A) : null; if (p == null) continue;
       sb.Append(first ? "" : ",").Append("{\"c\":").Append(J(n.Name)).Append(",\"p\":[").Append(F(p[0])).Append(',').Append(F(p[1])).Append(',').Append(F(p[2])).Append("]}"); first = false;

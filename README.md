@@ -7,7 +7,7 @@ Um guia ao vivo por cima do **Remnant 2**: para onde ir, o mapa da área e como 
 ## O que ele faz
 
 - **Um passo por vez.** O painel diz o que fazer agora e o que vem depois. Tudo sai do mundo que o seu jogo sorteou, então vale para qualquer campanha.
-- **Seta.** Mostra a direção, a distância e o tempo por um caminho que contorna paredes e desníveis. Ao chegar, a seta vira um visto.
+- **Seta.** Mostra a direção, a distância e o tempo por um caminho que contorna paredes e desníveis. Em N'Erud, também pelos planadores e correntes de ar. Ao chegar, a seta vira um visto.
 - **O que há na área.** Anéis, amuletos, livros e simulacros que o jogo colocou ali e que você ainda não pegou, com o nome no idioma do jogo.
 - **O que cada chefe dá.** Quando o jeito de vencer muda a recompensa, as opções aparecem antes da luta. O que você já tem sai da lista.
 - **No Setor 13,** o que dá para mandar fazer com os materiais que você carrega, com quem, e quantos Cristais de Lumenita faltam.
