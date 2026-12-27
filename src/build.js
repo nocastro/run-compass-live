@@ -108,6 +108,8 @@ function status({ build, live, L, playing = true }) {
     } else if (g.k === "trait") {
       const t = traits && traits[g.c]; r.want = x.want || 0;
       if (traits) { r.level = t ? t[0] + t[1] : 0; r.state = !t ? "missing" : !r.want ? "have" : r.level >= r.want ? "have" : "raise"; }
+      const a = traits && g.arch && traits["Archetype_" + g.arch]; // the archetype in use gives its own trait, a level with each of its: no points for it
+      if (r.state === "raise" && a && t[1] === Math.min(10, a[0] + 1)) { r.free = true; r.how = L.say("Goes up by itself with {x}", { x: L.name(g.arch) }); }
       if (traits && !t) r.how = speak(pt ? g.pt : g.en);
     } else if (g.k === "arch") {
       const a = traits && traits["Archetype_" + g.n]; r.want = 10;
@@ -126,14 +128,14 @@ function status({ build, live, L, playing = true }) {
     }
     rows.push(r);
   }
-  const step = (r, kind, text, sub, when) => next.push({ id: r.id, kind, text, sub: sub || "", ...(when ? { [when]: true } : {}) }), said = new Set();
+  const step = (r, kind, text, sub, when, more) => next.push({ id: r.id, kind, text, sub: sub || "", ...(when ? { [when]: true } : {}), ...more }), said = new Set();
   const each = (f, go) => { for (const r of rows) if (!said.has(r.id) && f(r)) { said.add(r.id); go(r); } };
   each((r) => r.here, (r) => step(r, "main", L.say("Get the {x}", { x: r.name }), L.say("It's in this area") + (r.how ? " · " + r.how : ""), "now"));
-  for (const r of rows) if (r.kind === "trait" && r.state === "raise" && points > 0) { const n = Math.min(points, r.want - r.level); points -= n; said.add(r.id); step(r, "plus", n === 1 ? L.say("Put 1 point in {x}", { x: r.name }) : L.say("Put {n} points in {x}", { n, x: r.name }), L.say("From {a} to {b}, in the traits screen", { a: r.level, b: r.level + n }), "now"); }
+  for (const r of rows) if (r.kind === "trait" && r.state === "raise" && !r.free && points > 0) { const n = Math.min(points, r.want - r.level); points -= n; said.add(r.id); step(r, "plus", n === 1 ? L.say("Put 1 point in {x}", { x: r.name }) : L.say("Put {n} points in {x}", { n, x: r.name }), L.say("From {a} to {b}, in the traits screen", { a: r.level, b: r.level + n }), "now", { put: n }); }
   each((r) => r.make, (r) => step(r, "main", L.say("Have it made: {x}", { x: r.name }), r.how, "town"));
   each((r) => r.where, (r) => step(r, "main", L.say("Get the {x}", { x: r.name }), L.say("In this world: {x}", { x: r.where }) + (r.how ? " · " + r.how : "")));
   each((r) => r.ready, (r) => step(r, "plus", L.say("Upgrade {x} to +{n}", { x: r.name, n: r.level + 1 }), L.say("With {x}, in Ward 13. You have what it takes", { x: L.name(r.who) }), "town"));
-  if (on) each((r) => r.state !== "missing" && ["long", "melee", "hand", "head", "body", "legs", "hands", "relic", "amulet", "ring"].includes(r.kind) && !r.on, (r) => step(r, "go", L.say("Equip {x}", { x: r.name }), L.say("It's in your bag"), "now"));
+  if (on) each((r) => r.state !== "missing" && ["long", "melee", "hand", "head", "body", "legs", "hands", "relic", "amulet", "ring"].includes(r.kind) && !r.on, (r) => step(r, "go", L.say("Equip {x}", { x: r.name }), L.say("It's in your bag"), "now", { equip: true }));
   each((r) => r.state === "missing" && r.how && !["skill", "fusion", "legendary"].includes(r.kind), (r) => step(r, "go", L.say("Get the {x}", { x: r.name }), r.how));
   const things = rows.filter((r) => r.kind !== "trait" && !["skill", "legendary", "fusion"].includes(r.kind)), tr = rows.filter((r) => r.kind === "trait" && r.want);
   return {

@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("hud", {
   onModel: on("overlay-model"), // what to do (guide.js)
   onMode: on("overlay-mode"), // { mouse, fight, prefs, taken }
   onNav: on("nav"), // the memory reader's lines
+  onScreen: on("screen"), // what to click in the game's open screen
   onTip: on("tip"), // an item's card beside the panel, or none
   tip: (id, y) => ipcRenderer.send("overlay-tip", id, y),
   item: (id) => ipcRenderer.invoke("item", id), // its card (src/item.js)

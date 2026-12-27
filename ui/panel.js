@@ -28,11 +28,18 @@ function doorHtml(d, say) {
   const keys = d.keys.map((k) => `<p>${esc(say(k.have ? "You have the key" : "It opens with"))}: <b>${esc(k.name)}</b>${k.how && !k.have ? `<small>${esc(k.how)}</small>` : ""}</p>`).join("");
   return `<section class="row door">${sign("lock")}<div><h2>${esc(say("Locked door"))}${d.to ? `: ${esc(d.to)}` : ""}</h2>${keys || `<p>${esc(d.why)}</p>`}</div></section>`;
 }
-/** What to do with someone in town: each thing with its picture and what it takes. */
-const doHtml = (xs) => `<ul class="do">${xs.map((x) => `<li>${Pics.html(x.cls, x.id)}<span>${esc(x.text)}${x.who ? `<small>${esc(x.who)}</small>` : ""}${Pics.price(x.cost)}</span></li>`).join("")}</ul>`;
+/** What to do with someone in town: each thing with its picture and what it takes. bare: the line above already says what to do with them. */
+const doHtml = (xs, bare) => `<ul class="do">${xs.map((x) => `<li>${Pics.html(x.cls, x.id)}<span>${esc(bare ? x.name : x.text)}${x.who ? `<small>${esc(x.who)}</small>` : ""}${Pics.price(x.cost)}</span></li>`).join("")}</ul>`;
+/** The step with someone in town, as one errand: "Buy from Whispers", and under it what. Different things to do: "Talk to", and each says its own. */
+const ERRAND = { buy: "Buy from {x}", upgrade: "Upgrade with {x}", make: "Have it made by {x}" };
+function errand(now, L) { const xs = now.do || [], who = /^t:(?!stone)(.+)/.exec(now.id), one = who && xs.length && xs.every((x) => x.do === xs[0].do); return one ? { title: L.say(ERRAND[xs[0].do], { x: (model.people && model.people[who[1]]) || L.name(who[1]) }), bare: true } : { title: now.text, bare: false }; }
 /** The prism, right under the game's notice about it: whether your build uses it, and what to take from what it offers. */
 function prismHtml(p, say, sayN, full) {
   const what = p.roll ? say("Three choices are waiting") : sayN(p.ready, "{n} level ready", "{n} levels ready"), by = new Map(); for (const t of p.take) by.set(t.why, [...(by.get(t.why) || []), t.name]);
+  if (!full && p.uses === true) { // in play it's an errand: what to do, where, and what's worth taking. On the prism's own screen the choice itself is marked
+    const best = p.take.slice(0, 2).map((t) => t.name);
+    return `<section class="row prism" data-keep="3"><div><h2>${esc(say("Upgrade your prism"))}</h2><p>${esc(say("In the menu, {x}", { x: say("Fragments tab") }))}</p>${best.length ? `<p>${esc(say("Take"))} <b>${best.map(esc).join(`</b> ${esc(say("or"))} <b>`)}</b></p>` : ""}</div></section>`;
+  }
   const groups = [...by].slice(0, full ? 9 : 2).map(([why, xs]) => `<li><b>${esc(xs.join(", "))}</b>${why ? ` ${esc(why)}` : ""}</li>`).join("");
   return `<section class="row prism" data-keep="3">${full ? Pics.html(p.cls, p.cls) : ""}<div><h2>${esc(full || p.uses !== true ? `${p.name}: ${what}` : p.roll ? `${what}:` : say("For your build, take:"))}</h2>${p.uses === true ? `${full ? `<p>${esc(say("Your build uses it. When it offers one of these, take it:"))}</p>` : ""}<ul class="take">${groups}</ul>` : `<p>${esc(p.uses === false ? say("Your build uses another one: {x}", { x: p.wants }) : say("Menu, {x}: feed it and choose a bonus", { x: say("Fragments tab") }))}</p>`}
     ${full && p.uses !== false && p.feed.length ? `<small>${esc(say("Feeding it {x} first raises the chance (the fragment is used up)", { x: p.feed.join(say(" or ")) }))}</small>` : ""}${full && p.last && p.uses ? `<small>${esc(say("At level 51: {x}", { x: p.last }))}</small>` : ""}</div></section>`;
@@ -53,9 +60,9 @@ function draw() {
   let s = mouse ? `<header><b>${esc(model.place || say("Guide"))}</b>${model.world && model.world !== model.place ? `<span>${esc(model.world)}</span>` : ""}</header>` : "";
   if (model.prism && !mouse && !full) s += prismHtml(model.prism, say, L.sayN, false);
   if (mouse && options) { /* only the options: the steps come back when they close */ } else if (now) {
-    s += `<section class="now ${now.id !== nowId ? "fresh" : ""}">${signOf(now)}<div><h1>${esc(now.text)}</h1>${now.sub ? `<p>${esc(now.sub)}</p>` : ""}${ours(now, say)}</div>${mouse && now.kind !== "done" ? `<button class="icon" data-do="skip" data-id="${esc(now.id)}" title="${esc(say("Skip this step"))}" aria-label="${esc(say("Skip this step"))}">${icon("skip")}</button>` : ""}</section>`;
-    if (now.do) s += `<section class="row">${doHtml(now.do)}</section>`;
-    if (model.steps[1] && !full && !mouse) s += `<p class="then" data-keep="5">${esc(say("Then"))}: <b>${esc(model.steps[1].text)}</b></p>`;
+    const job = errand(now, L);
+    s += `<section class="now ${now.id !== nowId ? "fresh" : ""}">${signOf(now)}<div><h1>${esc(job.title)}</h1>${now.sub ? `<p>${esc(now.sub)}</p>` : ""}${ours(now, say)}</div>${mouse && now.kind !== "done" ? `<button class="icon" data-do="skip" data-id="${esc(now.id)}" title="${esc(say("Skip this step"))}" aria-label="${esc(say("Skip this step"))}">${icon("skip")}</button>` : ""}${now.do ? doHtml(now.do, job.bare) : ""}</section>`; // what it's about, in the same block
+    if (model.steps[1] && !full && !mouse) s += `<p class="then" data-keep="5">${esc(say("Then"))}: <b>${esc(errand(model.steps[1], L).title)}</b></p>`;
     if (model.goal) s += `<section class="row goal" data-keep="6" aria-label="${esc(say("The game's objective"))}"><h2>${esc(model.goal.name)}</h2><p>${esc(model.goal.text)}</p></section>`;
     if (model.door) s += doorHtml(model.door, say);
     if (model.boss) s += bossHtml(model.boss, full, say);

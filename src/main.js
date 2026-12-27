@@ -9,7 +9,7 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 const Guide = require("./guide");
 const Build = require("./build");
-const Town = require("./town");
+const Town = require("./town"), Screens = require("./screen");
 const Item = require("./item");
 const { readPage, isLink } = require("./page");
 const { words } = require("../ui/words");
@@ -37,7 +37,7 @@ function watched(file) { let at = -1, value = null; return () => { try { const m
 const live = watched(LIVE), texts = watched(TEXTS), enemies = watched(path.join(ROOT, "data", "enemies.json"));
 
 let home = null, hud = null, reader = null, running = false, readerFailed = false, startedAt = 0;
-const last = { nav: "", poi: null, navAt: 0 };
+const last = { nav: "", poi: null, ui: null, navAt: 0 };
 
 // ---- the game's own screens (menu, map, trader, talk, cutscene): nothing is drawn over them. It only counts once you were seen
 // playing, so a screen the game would always keep open can't keep the guide away
@@ -57,10 +57,10 @@ function startReader() {
     for (const l of lines) {
       if (l[0] !== "{") continue;
       if (hud) hud.line(l);
-      if (l.startsWith('{"t":"nav"')) { last.nav = l; last.navAt = Date.now(); inMenu(l); } else if (l.startsWith('{"t":"poi"')) try { last.poi = JSON.parse(l); } catch { /* half a line */ }
+      if (l.startsWith('{"t":"nav"')) { last.nav = l; last.navAt = Date.now(); inMenu(l); } else if (l.startsWith('{"t":"ui"')) { try { last.ui = JSON.parse(l); } catch { /* half a line */ } screenMarks(); } else if (l.startsWith('{"t":"poi"')) try { last.poi = JSON.parse(l); } catch { /* half a line */ }
     }
   });
-  reader.on("close", () => { if (hud) hud.menu(false); }); // after its last line: closed from a menu, the guide would stay away
+  reader.on("close", () => { last.ui = null; if (hud) { hud.menu(false); hud.screen([]); } }); // after its last line: closed from a menu, the guide would stay away
   reader.on("error", () => { reader = null; readerFailed = true; });
   reader.on("exit", (code) => { reader = null; if (code) readerFailed = true; }); // it gave up: its log says why. Tried again with the next start of the game
 }
@@ -103,6 +103,15 @@ async function onBuild(what, id, value) {
 let shown = "", named = "", answer = false;
 let state = null; // what the cards are written from
 const itemCard = (id) => (state ? Item.card(id, { ...state, row: state.st && state.st.rows.find((r) => r.id === id || (r.cls && r.cls === id)) }) : null);
+/** What to click in the game's open screen: worked out again when it changes, and when the guide does. */
+function screenMarks() {
+  let list = [], me = null; if (!hud) return;
+  try { me = JSON.parse(last.nav).me; } catch { /* none yet */ }
+  try { if (state && state.m) list = Screens.marks({ ui: last.ui, m: state.m, st: state.st, who: state.m.status === "town" ? Town.beside(last.poi, me) : "", L: state.L }); }
+  catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} screen: ${err.stack}\n`); }
+  const tip = last.ui && last.ui.tip; if (tip) list = list.filter((x) => x.r[0] + 24 < tip[0] || x.r[0] > tip[0] + tip[2] || x.r[1] + 24 < tip[1] || x.r[1] > tip[1] + tip[3]); // under the game's own card
+  hud.screen(list, !!(last.ui && last.ui.at.some((x) => x.k !== "tab")));
+}
 let sent = "", skipped = [], pinned = "", current = "", world = "";
 const language = () => { const t = texts(); return /^pt/i.test((t && t.culture) || app.getLocale()) ? "pt" : "en"; };
 function tick() {
@@ -122,10 +131,11 @@ function tick() {
   catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} build: ${err.stack}\n`); }
   try { m = Town.apply(m, { live: w, st, poi, me, L, skipped, pinned }); m.people = Object.fromEntries(Object.keys(Town.PEOPLE).map((n) => [n, L.name(n)])); }
   catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} town: ${err.stack}\n`); }
-  state = { st, live: w || (running ? null : live()), L };
+  state = { st, live: w || (running ? null : live()), L, m };
   current = m.nav ? m.nav.id : "";
   const json = JSON.stringify(m);
   if (json !== sent) { sent = json; if (hud) hud.model(m); }
+  screenMarks();
   if (home && !home.isDestroyed() && !home.webContents.isLoading()) {
     const b = JSON.stringify([L.lang, st]); if (b !== shown) { shown = b; home.webContents.send("build", { lang: L.lang, status: st, live: !!w, read: answer }); }
     const n = L.lang + !!L.known("Vigor"); if (n !== named) { named = n; home.webContents.send("names", Build.names(L)); }

@@ -24,7 +24,7 @@ body { background: transparent; }
 
 /* the step: like the game's notices, the sign at the end of the line */
 .now { display: flex; flex-direction: row-reverse; gap: 0.7em; align-items: flex-start; }
-.now > div { flex: 1; min-width: 0; }
+.now { flex-wrap: wrap; } .now > div { flex: 1; min-width: 0; } #hud .now > .do { flex: 0 0 100%; margin-top: 0.05em; } #hud .now .do li > .pic { width: 2.5em; height: 2.5em; }
 .now > .ico { width: 2em; height: 2em; margin: -0.15em -0.1em 0 0; }
 .now h1 { font-size: 1.22em; font-weight: 500; line-height: 1.25; text-wrap: balance; }
 .now p { color: var(--dim); margin-top: 0.15em; }

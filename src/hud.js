@@ -53,7 +53,7 @@ function createHud(opts) {
   const file = path.join(opts.dir, "overlay.json");
   let prefs; try { prefs = clean(JSON.parse(fs.readFileSync(file, "utf8"))); } catch { prefs = clean(); }
   const save = () => { try { fs.writeFileSync(file, JSON.stringify(prefs)); } catch { /* not important */ } };
-  let panel = null, marks = null, marksReady = false, model = null, mouse = false, front = false, menu = false, big = false, game = null, fight = false, capture = false, taken = [];
+  let panel = null, marks = null, marksReady = false, model = null, clicks = [], clicksWere = "", other = false, mouse = false, front = false, menu = false, big = false, game = null, fight = false, capture = false, taken = [];
 
   const web = { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false };
   function make(page, title, bounds) {
@@ -82,7 +82,7 @@ function createHud(opts) {
     send(panel, "overlay-mode", s); if (marksReady) send(marks, "overlay-mode", s);
   }
   function show() {
-    for (const [w, want] of [[marks, !prefs.off && front && (mouse || !menu || big)], [panel, !prefs.off && (mouse || (front && !menu && !(model && model.status === "loading")))]]) {
+    for (const [w, want] of [[marks, !prefs.off && front && (mouse || !menu || big || clicks.length > 0)], [panel, !prefs.off && (mouse || (front && !menu && !(model && model.status === "loading")))]]) {
       if (!w) continue;
       if (want && !w.isVisible()) { w.showInactive(); w.setAlwaysOnTop(true, "screen-saver"); } else if (!want && w.isVisible()) w.hide();
     }
@@ -160,12 +160,12 @@ function createHud(opts) {
   panel.on("moved", () => { if (!mouse || Date.now() - placing < 400) return; const b = panel.getBounds(); prefs.x = b.x; prefs.y = b.y; save(); state(); });
   panel.on("closed", () => { panel = null; });
   marks = make("/ui/marks.html", "Run Compass markers", screen.getPrimaryDisplay().bounds);
-  marks.webContents.on("did-finish-load", () => { marksReady = true; state(); if (model) send(marks, "overlay-model", model); });
+  marks.webContents.on("did-finish-load", () => { marksReady = true; state(); if (model) send(marks, "overlay-model", model); send(marks, "screen", { list: clicks, items: other }); });
   marks.on("closed", () => { marks = null; marksReady = false; });
   app.on("will-quit", () => globalShortcut.unregisterAll());
   if (opts.front !== false) watchFront();
 
   const tell = (m) => { const was = model && model.status; model = m; if (was !== m.status) show(); send(panel, "overlay-model", m); if (marksReady) send(marks, "overlay-model", m); };
-  return { model: tell, /* on: one of the game's screens is open; map: it's its map, where the marks stay */ menu: (on, map = false) => { if (on !== menu || map !== big) { menu = on; big = map; show(); } }, line: (l) => { if (marksReady) send(marks, "nav", l); }, close: () => { for (const w of [panel, marks]) if (w) w.close(); }, setFront, setMouse, set, area, get: () => ({ prefs, mouse, front, fight, taken, panel, marks }) };
+  return { model: tell, /* on: one of the game's screens is open; map: it's its map, where the marks stay */ menu: (on, map = false) => { if (on !== menu || map !== big) { menu = on; big = map; show(); } }, line: (l) => { if (marksReady) send(marks, "nav", l); }, /* what to click in the game's open screen (screen.js); items: it shows items, so it isn't the map */ screen: (list, items = false) => { const j = JSON.stringify([list, items]); if (j === clicksWere) return; clicksWere = j; clicks = list; other = items; if (marksReady) send(marks, "screen", { list, items }); show(); }, close: () => { for (const w of [panel, marks]) if (w) w.close(); }, setFront, setMouse, set, area, get: () => ({ prefs, mouse, front, fight, taken, panel, marks }) };
 }
 module.exports = { createHud, clean, seen, WATCH, OPTIONS, KEYS };

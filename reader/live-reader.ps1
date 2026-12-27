@@ -59,7 +59,7 @@ $slowAt = [DateTime]::MinValue; $trailAt = [DateTime]::MinValue; $monAt = [DateT
 $stdout = [Console]::Out
 # how it's going, for whoever looks into a problem: what was found (check) and a few of the lines sent, to play them back (sample)
 $checkFile = Join-Path (Split-Path $Out) "RunCompassReader-check.txt"; $checkAt = [DateTime]::MinValue; $checkWas = ""; $checkFrom = Get-Date -Format s
-$sampleFile = Join-Path (Split-Path $Out) "RunCompassReader-sample.jsonl"; $sampleLeft = 4MB; $mapWas = 0
+$sampleFile = Join-Path (Split-Path $Out) "RunCompassReader-sample.jsonl"; $sampleLeft = 4MB; $mapWas = 0; $uiWas = ""
 [IO.File]::WriteAllText($sampleFile, "", $utf8)
 function Save-Sample($line) { if ($line -and $line.Length -lt $script:sampleLeft) { $script:sampleLeft -= $line.Length; [IO.File]::AppendAllText($sampleFile, "$line`n", $utf8) } }
 
@@ -90,7 +90,7 @@ while (-not $game.HasExited) {
     }
     if ($now -ge $monAt) { $monAt = $now.AddMilliseconds(200); $mon = $reader.Monsters(); if ($mon) { $stdout.WriteLine($mon) } } # who's around you: 5 times a second
     $frame = $reader.Frame()
-    if ($frame) { $stdout.WriteLine($frame) }
+    if ($frame) { $stdout.WriteLine($frame); $ui = $reader.Screen(); if ($ui) { $stdout.WriteLine($ui); $uiKey = $ui -replace ',"(r|in)":\[[^\]]*\]'; if ($uiKey -ne $uiWas) { $uiWas = $uiKey; Save-Sample $ui } } } # what the game's open screen shows
     $stdout.Flush()
   } catch { # loading, or memory moved under us: try again; a new kind of failure goes in the log
     $e = "$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"

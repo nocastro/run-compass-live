@@ -234,6 +234,7 @@ public class LiveReader {
     "Q_GOALS Quest.QuestObjectives", "G_LABEL QuestObjective.Label", "G_TEXT QuestObjective.Description", "G_HIDDEN QuestObjective.Hidden", "G_STATE QuestObjective.State",
     "SUB_QUESTID RemnantQuestSubQuest.QuestID", "E_SPAWNS RemnantQuestEntity.Spawns", "S_SIZE RemnantQuestEntityInfo", "S_DESTROYED RemnantQuestEntityInfo.Destroyed",
     "A_ROOT Actor.RootComponent", "GI_PLAYERS GameInstance.LocalPlayers", "LP_PC Player.PlayerController", "PC_PAWN PlayerController.AcknowledgedPawn", "PC_CAMERA PlayerController.PlayerCameraManager", "PC_HUD PlayerController.MyHUD", "HUD_STACK UIHud.UIActorStack", "CAM_CACHE PlayerCameraManager.CameraCachePrivate",
+    "UA_WIDGET UIActor.WidgetInstance", "W_VISIBLE Widget.Visibility", "W_TIP Widget.ToolTipWidget", "W_TREE UserWidget.WidgetTree", "WT_ROOT WidgetTree.RootWidget", "PW_SLOTS PanelWidget.Slots", "PS_CONTENT PanelSlot.Content", "SW_ACTIVE WidgetSwitcher.ActiveWidgetIndex", "I_ID InventoryItem.ID", "DO_ATTRIBUTES DialogOption.Attributes", "EA_SIZE EventTreeAttrib", "EA_VALUE EventTreeAttrib.Value",
     "MM_CAMERA ExplorableMinimapManager.CameraSceneComponent", "CAP_FOV SceneCaptureComponent2D.FOVAngle", "CAP_TARGET SceneCaptureComponent2D.TextureTarget", "RT_X TextureRenderTarget2D.SizeX",
     "MM_MODEL ExplorableMinimapManager.ExplorableMinimapModel", "MODEL_SCENE ExplorableMinimapModel.MinimapScene", "SC_CHILDREN SceneComponent.AttachChildren", "SM_MESH StaticMeshComponent.StaticMesh",
     "CH_INVENTORY CharacterGunfire.CachedInventory", "CH_MANAGER CharacterGunfire.CharacterManager", "MGR_CHARS CharacterManager.Characters", "CH_FACTION CharacterGunfire.Faction", "CH_HEALTH CharacterGunfire.HealthNormalized", "CH_TARGET CharacterGunfire.Target", "CH_HITLOG CharacterGunfire.HitLogComp",
@@ -305,14 +306,89 @@ public class LiveReader {
   static readonly string[] PLAYING = { "Dialog_Radial_C", "Dialog_Ping_C", "Dialog_Wounded_C" };
   readonly HashSet<string> screens = new HashSet<string>();
   /** One of the game's own screens is open (menu, map, trader, talk, cutscene, death): its HUD keeps the list, whatever you play with. */
+  long topScreen = 0; // the one on top
   bool InMenu(long pc) {
+    topScreen = 0;
     long hud = m.Q(pc + PC_HUD), list = Ptr(hud) ? m.Q(hud + HUD_STACK) : 0; int n = Ptr(list) ? Math.Min(m.I(hud + HUD_STACK + 8), 16) : 0; bool open = false;
     for (int i = 0; i < n; i++) {
       long a = m.Q(list + i * 8L); if (!Ptr(a)) continue;
       var ch = Chain(m.Q(a + 0x10)); if (!ch.Contains("UIActor")) continue;
-      screens.Add(ch[0]); if (!ch.Exists(c => Array.IndexOf(PLAYING, c) >= 0)) open = true;
+      screens.Add(ch[0]); if (!ch.Exists(c => Array.IndexOf(PLAYING, c) >= 0)) { open = true; topScreen = a; }
     }
     return open;
+  }
+  // ---------------------------------------------------------------- the game's own screens: which items they show, and where
+  int UA_WIDGET = 0x2A0, W_VISIBLE = 0xF4, W_TREE = 0x238, WT_ROOT = 0x30, PW_SLOTS = 0x160, PS_CONTENT = 0x30, SW_ACTIVE = 0x178, I_ID = 0;
+  // not among the named properties, measured over the HUD: UWidget's own Slate widget, and in that its geometry on the screen (size, scale, position; floats)
+  const int W_SLATE = 0x110, S_GEOMETRY = 0xA8;
+  class Shown { public long W, List; public int I, Of; public string Json; public double[] Clip; }
+  readonly List<Shown> shown = new List<Shown>(); DateTime walked = DateTime.MinValue; int steps; string screen = "", uiWas = "";
+  /** Where a widget is, in the screen's pixels: x, y, width, height. null when it isn't drawn. */
+  double[] Rect(long w) {
+    long s = m.Q(w + W_SLATE); var b = Ptr(s) ? m.Read(s + S_GEOMETRY, 20) : null; if (b == null) return null;
+    var f = new double[5]; for (int i = 0; i < 5; i++) { f[i] = BitConverter.ToSingle(b, i * 4); if (double.IsNaN(f[i]) || Math.Abs(f[i]) > 20000) return null; }
+    double x = f[0] * f[2], y = f[1] * f[2]; return x < 4 || y < 4 ? null : new[] { f[3], f[4], x, y };
+  }
+  int DO_ATTRIBUTES = 0x30, EA_SIZE = 0x28, EA_VALUE = 0x8, W_TIP = 0x70; static readonly string[] ANSWERS = { "Merchant", "Craft", "Upgrade", "Leave", "Currency", "Fight", "Question", "Give" }; // what an answer in a talk leads to: the game picks its sign by it (Widget_DialogueOption)
+  static string Bare(string n) { if (n.StartsWith("Default__")) n = n.Substring(9); return n.EndsWith("_C") ? n.Substring(0, n.Length - 2) : n; }
+  /** The class an object stands for: itself when it's a class or a class's template, else the one it's made from. */
+  string Stands(long o) { if (!Ptr(o)) return ""; string n = m.ObjName(o); if (n.StartsWith("Default__") || Chain(m.Q(o + 0x10)).Exists(c => c == "Class" || c == "BlueprintGeneratedClass")) return Bare(n); return Bare(m.ObjName(m.Q(o + 0x10))); }
+  int At(long w, string field) { return Field(m.Q(w + 0x10), field)[0]; }
+  /** What a widget is for the guide, or null. */
+  string Means(long w, string c) {
+    int a, b;
+    if (c == "Widget_InventoryItem_C") {
+      string cls = ""; if ((a = At(w, "Inventory")) >= 0 && (b = At(w, "ItemId")) >= 0) { // the list's inventory (yours or the trader's) and the number in it
+        long inv = m.Q(w + a); int id = m.I(w + b); long list = Ptr(inv) ? m.Q(inv + INV_ITEMS) : 0; int n = Ptr(list) ? m.I(inv + INV_ITEMS + 8) : 0; var bag = n > 0 && n < 4096 ? m.Read(list, n * I_SIZE) : null;
+        for (int i = 0; bag != null && i < n; i++) if (BitConverter.ToInt32(bag, i * I_SIZE + I_ID) == id) { long bp = BitConverter.ToInt64(bag, i * I_SIZE + I_BP); if (Ptr(bp)) cls = ItemName(bp); break; }
+      }
+      if (cls == "" && (a = At(w, "InspectInfo")) >= 0) cls = Stands(m.Q(w + a));
+      a = At(w, "Action"); return cls == "" ? null : "\"k\":\"item\",\"c\":" + J(cls) + ",\"do\":" + (a < 0 ? -1 : m.B(w + a));
+    }
+    if (c == "Widget_Recipe_C") { a = At(w, "InspectInfo"); b = At(w, "Recipe"); return a < 0 ? null : "\"k\":\"recipe\",\"c\":" + J(Stands(m.Q(w + a))) + ",\"n\":" + J(b < 0 ? "" : Stands(m.Q(w + b + 8))); }
+    if (c == "Widget_Trait_C") { a = At(w, "TraitInfo"); long bp = a < 0 ? 0 : m.Q(w + a + T_BP); return Ptr(bp) ? "\"k\":\"trait\",\"c\":" + J(ItemName(bp)) : null; }
+    if (c == "Widget_RelicFragmentsScreen_StatChoiceBox_C") { a = At(w, "SegmentRowName"); return a < 0 ? null : "\"k\":\"choice\",\"c\":" + J(m.FName(w + a)); }
+    if (c == "Widget_RelicFragmentsScreen_PrismStone_C") return "\"k\":\"prism\",\"c\":\"\"";
+    if (c == "Widget_DialogueOption_C") { a = At(w, "DialogueOption"); if (a < 0) return null; string sort = ""; long at = m.Q(w + a + DO_ATTRIBUTES); int n = Ptr(at) ? m.I(w + a + DO_ATTRIBUTES + 8) : 0;
+      for (int i = 0; i < n && i < 8; i++) { long td = m.Q(at + (long)i * EA_SIZE + EA_VALUE); for (int o = 0x10; Ptr(td) && sort == "" && o <= 0x60; o += 8) { string v = m.FString(td + o); if (Array.IndexOf(ANSWERS, v) < 0) { long p = m.Q(td + o); v = Ptr(p) ? m.FString(p) : ""; } if (Array.IndexOf(ANSWERS, v) >= 0) sort = v; } } // a text keeps its words in one place or another, by how it was made
+      return "\"k\":\"option\",\"c\":" + J(sort); }
+    if (c == "Widget_InventoryTab_C" || c == "Widget_TabButton_C" || c == "Widget_InventoryCategoryTab_C") return "\"k\":\"tab\",\"c\":" + J(m.ObjName(w));
+    return null;
+  }
+  /** Down a screen's widgets, only the ones that are showing. clip: the list it scrolls in. */
+  void Walk(long w, int deep, double[] clip, long list = 0, int i = 0, int of = 0) {
+    if (!Ptr(w) || deep > 60 || ++steps > 12000) return;
+    int v = m.B(w + W_VISIBLE); if (v == 1 || v == 2) return; // collapsed, hidden
+    var ch = Chain(m.Q(w + 0x10)); if (ch.Count == 0) return;
+    string means = Means(w, ch[0]); if (means != null) { shown.Add(new Shown { W = w, Json = means, Clip = clip, List = list, I = i, Of = of }); if (ch[0] != "Widget_RelicFragmentsScreen_PrismStone_C") return; }
+    if (ch.Contains("UserWidget")) { long t = m.Q(w + W_TREE); if (Ptr(t)) Walk(m.Q(t + WT_ROOT), deep + 1, clip); }
+    if (!ch.Contains("PanelWidget")) return;
+    if (ch[0] == "ScrollBox") clip = Rect(w) ?? clip;
+    long slots = m.Q(w + PW_SLOTS); int n = Ptr(slots) ? m.I(w + PW_SLOTS + 8) : 0, only = ch.Contains("WidgetSwitcher") ? m.I(w + SW_ACTIVE) : -1; if (n > 2000) return;
+    bool wrap = ch[0] == "WrapBox"; for (int j = 0; j < n; j++) { if (only >= 0 && j != only) continue; long s = m.Q(slots + j * 8L); if (Ptr(s)) Walk(m.Q(s + PS_CONTENT), deep + 1, clip, wrap ? w : 0, j, n); }
+  }
+  /** Where it is now. What's scrolled out of a list isn't drawn and keeps its old place, or none: its place in the list says where it would be. */
+  double[] Place(Shown x) {
+    var r = Rect(x.W); if (x.List == 0 || x.Of < 2) return r;
+    var box = Rect(x.List); if (box == null) return r;
+    double[] one = r; for (int i = 0; one == null && i < shown.Count; i++) if (shown[i].List == x.List) one = Rect(shown[i].W); if (one == null) return null;
+    int cols = Math.Max(1, (int)((box[2] + 2) / one[2])), rows = (x.Of + cols - 1) / cols; double w = one[2] + (cols > 1 ? Math.Max(0, box[2] - cols * one[2]) / cols : 0), h = box[3] / rows; if (h < one[3] * 0.9) return r;
+    double px = box[0] + x.I % cols * w, py = box[1] + x.I / cols * h; return r != null && Math.Abs(r[0] - px) < w / 2 && Math.Abs(r[1] - py) < h / 2 ? r : new[] { px, py, one[2], one[3] };
+  }
+  /** What the open screen of the game shows, when it changed: {"t":"ui","s":screen,"at":[{"k","c","r":[x,y,w,h],"in":the list it scrolls in}]}. null: as it was. */
+  public string Screen() {
+    long top = topScreen; if (!Ptr(top)) { shown.Clear(); screen = ""; }
+    else if ((DateTime.Now - walked).TotalMilliseconds > 350) { walked = DateTime.Now; shown.Clear(); steps = 0; screen = Chain(m.Q(top + 0x10))[0]; Walk(m.Q(top + UA_WIDGET), 0, null); }
+    var sb = new StringBuilder("{\"t\":\"ui\",\"s\":").Append(J(screen)).Append(",\"at\":["); bool first = true;
+    foreach (var x in shown) {
+      var r = Place(x); if (r == null) continue;
+      sb.Append(first ? "{" : ",{").Append(x.Json).Append(",\"r\":[").Append(F(r[0])).Append(',').Append(F(r[1])).Append(',').Append(F(r[2])).Append(',').Append(F(r[3])).Append(']');
+      if (x.Clip != null) sb.Append(",\"in\":[").Append(F(x.Clip[0])).Append(',').Append(F(x.Clip[1])).Append(',').Append(F(x.Clip[2])).Append(',').Append(F(x.Clip[3])).Append(']');
+      sb.Append('}'); first = false;
+    }
+    sb.Append(']'); // the card the game opens over the item the mouse is on: nothing is marked on top of it
+    foreach (var x in shown) { int a = At(x.W, "Hovered"); if (a < 0 || m.B(x.W + a) == 0) continue; long t = m.Q(x.W + W_TIP); var r = Ptr(t) ? Rect(t) : null; if (r != null) sb.Append(",\"tip\":[").Append(F(r[0])).Append(',').Append(F(r[1])).Append(',').Append(F(r[2])).Append(',').Append(F(r[3])).Append(']'); break; }
+    string s = sb.Append("}").ToString(); if (s == uiWas) return null; uiWas = s; return s;
   }
   /** Many times a second: you, the game's camera, and the camera that films the minimap. null when there's no player. */
   public string Frame() {
@@ -582,7 +658,8 @@ public class LiveReader {
   string gear = null;
   string ItemName(long bp) { string name; if (!itemNames.TryGetValue(bp, out name)) { name = m.ObjName(bp); if (name.EndsWith("_C")) name = name.Substring(0, name.Length - 2); itemNames[bp] = name; } return name; }
   /** How far your things are: "lv" the level of each item that has one, "on" what's equipped, "traits" the points in each trait and the level
-      of each archetype (the game keeps both in one list; what the archetype itself gives is in LevelMods), "points" the ones left to spend. */
+      of each archetype (the game keeps both in one list; what the archetype itself gives is in LevelMods), "points" the ones left to spend:
+      the game keeps the total ever earned, and what each trait took of it is its Level. */
   string Gear(long me, byte[] bag, int n) {
     var lv = new SortedDictionary<string, int>(StringComparer.Ordinal); var on = new SortedSet<string>(StringComparer.Ordinal); int worn = 0, was; var prisms = new StringBuilder();
     for (int i = 0; i < n; i++) {
@@ -607,7 +684,7 @@ public class LiveReader {
         long mods = m.Q(e + T_MODS); int k = Ptr(mods) ? m.I(e + T_MODS + 8) : 0; for (int j = 0; j < k && j < 8; j++) more += m.B(mods + (long)j * TM_SIZE + TM_LEVEL);
         if (name.StartsWith("Trait_") || name.StartsWith("Archetype_")) tr[name] = new[] { level, more > 20 ? 0 : more };
       }
-      int points = m.I(t + T_POINTS); sb.Append(",\"traits\":{"); bool first = true; foreach (var k in tr) { sb.Append(first ? "" : ",").Append(J(k.Key)).Append(":[").Append(k.Value[0]).Append(',').Append(k.Value[1]).Append(']'); first = false; }
+      int points = m.I(t + T_POINTS); foreach (var k in tr) if (k.Key.StartsWith("Trait_")) points -= k.Value[0]; sb.Append(",\"traits\":{"); bool first = true; foreach (var k in tr) { sb.Append(first ? "" : ",").Append(J(k.Key)).Append(":[").Append(k.Value[0]).Append(',').Append(k.Value[1]).Append(']'); first = false; }
       sb.Append('}'); if (points >= 0 && points <= 200) sb.Append(",\"points\":").Append(points);
     }
     return sb.Append('}').ToString();

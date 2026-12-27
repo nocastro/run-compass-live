@@ -25,6 +25,7 @@ src/hud.js: the two windows on top of the game, keys, settings (overlay.json)
    └→ ui/marks.*   arrow, marks; ui/map.js: map, radar, enemy card
 ui/home.*       the program's own window: Guide, Build (src/build.js, src/gear.json; saved in build.json), Items, Ward 13, Options. Opens over the game with F5 (showHome in src/main.js); closed, it waits by the clock
 src/item.js     what an item is, for the card (pure)       src/town.js   Ward 13's errands and the prism (pure)
+src/screen.js   what to click in the game's own screens (pure)
 src/page.js     reads a build's link in a hidden window    ui/pics.js    the pictures and the card, for every page
 ui/nav-mesh.js  ways over the floors (pure)     ui/bestiary.js  enemies (pure)     ui/words.js  English and Portuguese
 ```
@@ -36,6 +37,7 @@ Lines from the reader (`t`):
 | `nav` | ~30/s | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera), `menu` (1 while one of the game's own screens is open, from its HUD's list: the overlay hides, except on the map screen, where `mm` is as wide as the screen, 2560x1440, and `ui/marks.js` draws the way with that same camera) |
 | `mon` | 5/s | `c` class chain, `f` faction, `p` position, `hp` 0–1, `on` targets you, `w` weak spots left |
 | `poi` | 1/s | `icons`, `links` (ways out, checkpoints), `acts` (things, chests; `lock` and `keys`, the items' classes, on what's locked; `main` where the game's own "!" is), `weak`, `people` (Ward 13) |
+| `ui` | when it changes, with one of the game's screens open | `s` the screen, `at`: what it shows, each with its kind `k` (item, recipe, trait, choice, prism, option, tab), class `c`, `r` (x, y, width, height, in the screen's pixels), `in` (the list it scrolls in), `do` (what a click does there: the game's `EInventoryAction`, 0 equip, 1 buy, 2 sell, 3 upgrade); `tip`: the card the game has open over an item |
 | `trail` | when it grows | `pts`: x, y, z, index of the previous point |
 | `map` | when it changes | `pieces`: mesh, quaternion, position, scale |
 
@@ -55,7 +57,7 @@ The way over the floors joins the stops of each lift (`Elevator*` marks). With n
 
 `have` in the world file is what the character owns (`{class: quantity}`); it hides rewards and finds you already have and lists in Ward 13 what your materials can become. Some wiki pages give the material's class for the mod it makes: the test refuses that. Portuguese texts use the game's own names (`RunCompassText.json`), also inside sentences.
 
-`gear` in the world file is how far the character is: `lv` (level by class), `on` (equipped), `traits` (`[points, extra from the archetype]`, and `Archetype_X` with its level), `points` (left to spend), `prisms` (`{class: {roll, xp, seg: [[row, level]]}}`: whether three choices are waiting, the experience not used yet, what's on it).
+`gear` in the world file is how far the character is: `lv` (level by class), `on` (equipped), `traits` (`[points, extra from the archetype]`, and `Archetype_X` with its level), `points` (left to spend: the game keeps the total ever earned, and each trait's `Level` is what it took of it; what the archetype gives is apart, and its own trait goes up by itself), `prisms` (`{class: {roll, xp, seg: [[row, level]]}}`: whether three choices are waiting, the experience not used yet, what's on it).
 
 `src/town.js`: an errand is only said when it can be paid for now, from one purse, the build's first. The prism's levels cost 5000 + 300 for each one before (the wiki); a fusion wants both its bonuses at +5.
 
@@ -64,6 +66,8 @@ The way over the floors joins the stops of each lift (`Elevator*` marks). With n
 The build's "!" is mint and in a diamond; the game's own "!" is a white disc (someone to see) or orange (main path). The reader can't tell when the game shows its own disc on someone, so ours goes a row above. Don't mix them.
 
 What the guide takes from the world: a dungeon is the area whose quest has its ID, and the quest's `ZoneID` is where its entrance is. One with a door on to somewhere else is part of the story. The exceptions, from the wiki, are the constants at the top of `src/guide.js`.
+
+The game's screens: the reader starts at the open `UIActor`'s widget and goes down (`WidgetTree`, panel slots, the switcher's active page), and takes each one's place from its Slate widget (`W_SLATE`, `S_GEOMETRY`: not among the named properties, measured). What's scrolled out isn't drawn and keeps its old place, so `Place` works it out from its number in the list.
 
 ## Design rules
 
@@ -89,7 +93,7 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 
 ## Tests
 
-- `npm test`: floors, ways, enemy cards, guide, words, settings, builds, Ward 13, the prism, the cards.
+- `npm test`: floors, ways, enemy cards, guide, words, settings, builds, Ward 13, the prism, the cards, the game's screens.
 - `electron.exe . --try`: every window loads.
 - `electron.exe tests\build-window.test.js`: the program's window used as a person would: paste a build, change it, look up an item.
 - `electron.exe tests\hud.test.js`: the windows follow the game's on every screen, and hide in its menus.
@@ -101,6 +105,7 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 - Doors: `Locked` was seen true on the Labyrinth's door in N'Erud and false on open ones; a door that asks for an item (`Key`) hasn't been seen yet.
 - `gear`: levels, equipped items, traits and points were read only from the stand-in process. To see in a real game: whether a weapon's `Level` is the +N on the screen, and whether a trait's `Level` already includes the archetype's points (`LevelMods`).
 - What's in an area (`finds`): the names come from the quests; "picked up" relies on the loot's `Destroyed` flag and the quest's state.
+- `ui`: seen live at Whispers' (the answer in the talk, what to buy, scrolling, the game's own card). Not yet: selling, upgrading with Rigs, having things made, traits with points to spend, the prism's stone and choices, equipping.
 - `menu`: `screens opened` in `RunCompassReader-check.txt` names every screen met; one you play on with belongs in `PLAYING` (`RemnantMemory.cs`).
 - The five storylines and the adventures that weren't in the save used for testing: played only in worlds built from the game's files and the wiki.
 - Some boss tactics that remnant2.wiki.gg doesn't cover come from the Fextralife wiki alone.

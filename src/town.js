@@ -15,17 +15,17 @@ function errands({ live, st, L, crafts = [] }) {
   const price = (xs) => xs.map(([n, need]) => ({ name: L.name(n), cls: MAT[n], need, have: own(MAT[n]) })), pays = (xs) => xs.every((x) => x.have >= x.need);
   const put = (who, x) => { if (done.has(x.cls) || !pays(x.cost)) return; done.add(x.cls); if (x.build) for (const c of x.cost) purse[c.cls] -= c.need; /* what's promised to one isn't there for the next */ if (!by.has(who)) by.set(who, []); by.get(who).push(x); };
   const rows = (st && st.rows) || [];
-  for (const r of rows) if (r.state === "raise" && r.cost) { const g = byId.get(r.id); put(r.who, { id: r.id, cls: g.c, do: "upgrade", text: L.say("Upgrade {x} to +{n}", { x: r.name, n: r.level + 1 }), cost: price(cost(g, r.level)), build: true }); }
+  for (const r of rows) if (r.state === "raise" && r.cost) { const g = byId.get(r.id); put(r.who, { id: r.id, cls: g.c, do: "upgrade", name: `${r.name} +${r.level + 1}`, text: L.say("Upgrade {x} to +{n}", { x: r.name, n: r.level + 1 }), cost: price(cost(g, r.level)), build: true }); }
   for (const r of rows) if (r.state === "missing") {
     const g = byId.get(r.id), m = /^Purchased from \{?([\w. ]+?)\}? in \{Ward 13\} for ([\d,.]+) \{(Scrap|Relic Dust)\}\.?$/.exec(g.en || ""); // with a condition after the price: not said, it may not be on sale yet
-    if (m && PEOPLE[m[1]]) put(m[1], { id: r.id, cls: g.c, do: "buy", text: L.say("Buy {x}", { x: r.name }), cost: price([[m[3], n0(m[2])]]), build: true });
+    if (m && PEOPLE[m[1]]) put(m[1], { id: r.id, cls: g.c, do: "buy", name: r.name, text: L.say("Buy {x}", { x: r.name }), cost: price([[m[3], n0(m[2])]]), build: true });
   }
   for (const c of crafts) {
     const g = byClass.get(c.cls[0]), m = g && /Costs? ([\d,]+) \{Lumenite Crystal\}(?: and |, )([\d,]+) \{Scrap\}/.exec(g.en || ""); if (!g || c.lack) continue;
-    put(c.who, { id: `${g.k}:${g.n}`, cls: g.c, do: "make", text: L.say("Have {x} made", { x: c.name }), from: c.from, cost: price(m ? [["Lumenite Crystal", n0(m[1])], ["Scrap", n0(m[2])]] : [["Lumenite Crystal", WEAPONS[g.k] ? 7 : 5]]), build: rows.some((r) => r.id === `${g.k}:${g.n}`) });
+    put(c.who, { id: `${g.k}:${g.n}`, cls: g.c, do: "make", name: c.name, text: L.say("Have {x} made", { x: c.name }), from: c.from, cost: price(m ? [["Lumenite Crystal", n0(m[1])], ["Scrap", n0(m[2])]] : [["Lumenite Crystal", WEAPONS[g.k] ? 7 : 5]]), build: rows.some((r) => r.id === `${g.k}:${g.n}`) });
   }
   // what you carry, when no build says what to raise
-  if (!rows.some((r) => WEAPONS[r.kind] && r.on)) for (const c of gear.on || []) { const g = byClass.get(c), lv = (gear.lv || {})[c] || 0; if (g && WEAPONS[g.k] && lv < (g.sp ? 10 : 20)) put("Rigs", { id: `${g.k}:${g.n}`, cls: c, do: "upgrade", text: L.say("Upgrade {x} to +{n}", { x: L.name(g.n), n: lv + 1 }), cost: price(cost(g, lv)), build: !rows.length }); }
+  if (!rows.some((r) => WEAPONS[r.kind] && r.on)) for (const c of gear.on || []) { const g = byClass.get(c), lv = (gear.lv || {})[c] || 0; if (g && WEAPONS[g.k] && lv < (g.sp ? 10 : 20)) put("Rigs", { id: `${g.k}:${g.n}`, cls: c, do: "upgrade", name: `${L.name(g.n)} +${lv + 1}`, text: L.say("Upgrade {x} to +{n}", { x: L.name(g.n), n: lv + 1 }), cost: price(cost(g, lv)), build: !rows.length }); }
   const out = [...by].map(([who, items]) => ({ who, name: L.name(who), items: items.sort((a, b) => !!b.build - !!a.build) }));
   return out.sort((a, b) => b.items.filter((x) => x.build).length - a.items.filter((x) => x.build).length);
 }
@@ -36,7 +36,7 @@ function prism({ live, st, L }) {
   const gear = (live && live.gear) || {}, all = gear.prisms || {}, rows = (st && st.rows) || [], mine = rows.find((r) => r.kind === "prism");
   const cls = Object.keys(all).find((c) => mine && mine.cls === c) || Object.keys(all).find((c) => (gear.on || []).includes(c)) || Object.keys(all)[0]; if (!cls) return null;
   const p = all[cls], level = p.seg.reduce((n, s) => n + s[1], 0), at = new Map(p.seg), g = byClass.get(cls); let ready = 0, xp = p.xp; while (level + ready < 51 && xp >= need(level + ready + 1)) { xp -= need(level + ready + 1); ready++; }
-  const frag = (n) => ALL.find((x) => x.k === "fragment" && x.n === n), take = [], say = (x, why) => { if (!take.some((t) => t.id === `${x.k}:${x.n}`)) take.push({ id: `${x.k}:${x.n}`, cls: x.c || "", name: L.name(x.n), why }); };
+  const frag = (n) => ALL.find((x) => x.k === "fragment" && x.n === n), take = [], say = (x, why) => { if (!take.some((t) => t.id === `${x.k}:${x.n}`)) take.push({ id: `${x.k}:${x.n}`, row: x.row, cls: x.c || "", name: L.name(x.n), why }); };
   // one fusion at a time: the pair already begun first. A prism has 5 places, and a fusion gives one back
   const fusions = rows.filter((r) => r.kind === "fusion").map((r) => byId.get(r.id)).filter((f) => (at.get(f.row) || 0) < 10), begun = (f) => f.of.reduce((n, x) => n + (at.get((frag(x) || {}).row) || 0), 0) + (at.has(f.row) ? 20 : 0);
   for (const f of fusions.sort((a, b) => begun(b) - begun(a))) {
@@ -68,4 +68,9 @@ function apply(m, { live, st, poi, me, L, skipped = [], pinned = "" }) {
   } else if (goes.length) out.skipped = (out.skipped || 0) + 1;
   return out;
 }
-module.exports = { errands, prism, apply, need, PEOPLE };
+/** Who you're talking to: the nearest of the people of Ward 13, within 5 m. */
+function beside(poi, me) {
+  const near = me ? ((poi && poi.people) || []).map((x) => [Math.hypot(...x.p.map((v, i) => v - me[i])), x.c]).filter((x) => x[0] < 500).sort((a, b) => a[0] - b[0])[0] : null;
+  return (near && Object.keys(PEOPLE).find((n) => PEOPLE[n].includes(near[1]))) || "";
+}
+module.exports = { errands, prism, apply, beside, need, PEOPLE };

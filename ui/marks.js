@@ -17,6 +17,7 @@ window.hud.onNav((line) => {
   let m; try { m = JSON.parse(line); } catch { return; }
   if (m.t === "nav") { nav = m; navAt = performance.now(); } else if (m.t === "poi") { poi = m; areaLifts(); } else if (m.t === "trail") trail = trailGraph(m); else areaLine(m);
 });
+let clicks = { list: [], items: false }; window.hud.onScreen((x) => { clicks = x; changed(); });
 window.hud.onModel((m) => { model = m; changed(); });
 window.hud.onMode((x) => { mode = x; if (!x.mouse) document.getElementById("tip").hidden = true; changed(); });
 window.hud.onMap(changed); addEventListener("resize", changed);
@@ -199,7 +200,7 @@ const step = () => (model && model.steps && model.nav && model.steps.find((x) =>
 /** The game's sign for what this step is. */
 function goalSign() { const x = step(), id = (model && model.nav && model.nav.id) || ""; return id === "town" || id === "t:stone" ? "stone" : x && x.main ? "main" : x && x.kind === "go" ? "exit" : "attention"; } // the main path in the game's own orange
 /** Somebody of Ward 13, and the thing to have done there; or the step's own words. */
-function goalWords(L) { const x = step(), d = (x && x.do) || [], who = /^t:(?!stone)(.+)/.exec((model.nav && model.nav.id) || ""); return who && d.length ? [d[0].text + (d.length > 1 ? `  +${d.length - 1}` : ""), L.name(who[1])] : [model.nav.text, ""]; }
+function goalWords(L) { const x = step(), d = (x && x.do) || [], who = /^t:(?!stone)(.+)/.exec((model.nav && model.nav.id) || ""); return who && d.length ? [d.length > 1 ? L.say("{x} and {n} more", { x: d[0].text, n: d.length - 1 }) : d[0].text, L.name(who[1])] : [model.nav.text, ""]; }
 /** How long to get there at the pace you're closing in: steady, in steps, and nothing while you aren't getting closer. */
 function etaText(m, speed) { if (speed < 0.8) return ""; const t = m / speed; if (t > 900) return ""; return t < 60 ? `${Math.max(5, Math.ceil(t / 5) * 5)} s` : `${Math.round(t / 60)} min`; }
 /* The game puts its own disc over the head of somebody it has news about, and the reader can't tell when: ours always goes a row above
@@ -241,7 +242,7 @@ function around() {
   const icons = (poi.icons || []).filter((i) => kinds[i.k] && elsewhere(i.p)).map((i) => ({ p: i.p, d: d(i.p), label: say(kinds[i.k][0]), sign: kinds[i.k][1], size: 30 })).filter((x) => x.d < 9000);
   const chests = !mode.prefs || !mode.prefs.chests ? [] : (poi.acts || []).filter((a) => a.open === false && elsewhere(a.p)).map((a) => ({ p: a.p, d: d(a.p), label: say(/Rare/.test(a.c) ? "Rare chest" : "Chest"), sign: "spot", color: /Rare/.test(a.c) ? "#ffcf5c" : "", size: 23, chest: true })).filter((x) => x.d < 4500).sort((a, b) => a.d - b.d).slice(0, 3);
   const jobs = new Map(((model && model.town) || []).map((e) => [e.who, e.items.filter((i) => i.build)])), people = (poi.people || []).filter((n) => elsewhere(n.p) && (jobs.get(PEOPLE[n.c]) || []).length)
-    .map((n) => { const xs = jobs.get(PEOPLE[n.c]); return { p: person(n.p), up: ROW, d: d(n.p), label: `${L.name(PEOPLE[n.c])}: ${xs[0].text}${xs.length > 1 ? `  +${xs.length - 1}` : ""}`, sign: "attention", size: 29, who: true }; });
+    .map((n) => { const xs = jobs.get(PEOPLE[n.c]); return { p: person(n.p), up: ROW, d: d(n.p), label: `${L.name(PEOPLE[n.c])}: ${xs.length > 1 ? say("{x} and {n} more", { x: xs[0].text, n: xs.length - 1 }) : xs[0].text}`, sign: "attention", size: 29, who: true }; });
   return [...icons, ...chests, ...people];
 }
 /** A mark where it is; its words only when you look at it. Nothing of these at the edges: that's for the step you're on. */
@@ -303,7 +304,7 @@ function draw(now) {
   const pulse = reduced ? 0.4 : (now % 1400) / 1400, goal = model && model.nav, at = goal && goal.at, w = at ? wayTo(at) : null, others = around();
   calmed += ((fighting && P.calm ? 1 : 0) - calmed) * 0.16; // in a fight the guide steps back; the enemies' marks don't
   const main = at && { p: at, label: goal.text, d: Math.hypot(...sub(at, nav.me)) };
-  if (nav.menu && !mode.mouse) { if (onMap()) drawFull(main, others, w, W, H, s); return; }
+  if (nav.menu && !mode.mouse) { if (onMap() && !clicks.items) drawFull(main, others, w, W, H, s); drawClicks(W, H, s, dpr); return; }
   if (area.view && !mode.mouse) return drawArea(main, others, w, enemies, W, H, s, mb);
   if (P.radar) drawRadar(enemies, s, mb);
   const facing = areaFacing(enemies, W, H, now), weak = drawWeak(W, H, s, mb, pulse);
@@ -312,6 +313,26 @@ function draw(now) {
   if (w) drawMinimapWay(w, s, mb);
   for (const t of others) drawMark(t, W, H, s, mb);
   if (main) { minimapGoal(at, s, mb); g.globalAlpha = 1 - 0.55 * calmed; drawGoal(main, w, W, H, s, mb, now); g.globalAlpha = 1; }
+}
+/** In the game's other screens: what to click (src/screen.js). Its places are the screen's own pixels. The game's disc on the corner of
+    what to pick and a light edge around it; mint for what's yours but has to wait; crossed out for what not to sell. */
+function drawClicks(W, H, s, dpr) {
+  const L = words(), names = new Map();
+  for (const c of clicks.list) {
+    const [x, y, w, h] = c.r.map((v) => v / dpr), list = c.in && c.in.map((v) => v / dpr), doIt = c.kind === "do", T = 34 * s;
+    if (c.way) { const cx = list[0] + list[2] / 2, cy = c.way === "up" ? list[1] + 6 * s : list[1] + list[3] - 6 * s; pointer(cx, cy, c.way === "up" ? -Math.PI / 2 : Math.PI / 2, 15 * s); sign("attention", cx, cy + (c.way === "up" ? 27 : -27) * s, 30 * s); }
+    else if (c.k === "option") sign("attention", x - 14 * s, y + h / 2, T);
+    else if (c.k === "tab") sign("attention", x + w - 8 * s, y + Math.min(h, 60 * s) * 0.32, 24 * s);
+    else {
+      g.save(); if (list) { g.beginPath(); g.rect(list[0] - T, list[1] - 2, list[2] + 2 * T, list[3] + 4); g.clip(); }
+      if (c.k !== "prism") { g.beginPath(); g.roundRect(x + 2 * s, y + 2 * s, w - 4 * s, h - 4 * s, 9 * s); g.lineWidth = (doIt ? 3 : 2) * s; g.strokeStyle = doIt ? "#fff" : c.kind === "keep" ? "rgba(224,96,80,.8)" : "rgba(143,224,200,.75)"; g.stroke(); }
+      if (doIt) sign("attention", x + 17 * s, y + 17 * s, T); else if (c.kind === "keep") sign("deny", x + 15 * s, y + 15 * s, 26 * s); else buildMark(x + 15 * s, y + 15 * s, 11 * s);
+      g.restore();
+      if (c.k === "choice" || c.k === "prism") text(c.say, x + w / 2, y - 16 * s, 18 * s, doIt ? WHITE : MINT); else if (c.k === "trait") text(c.say, x + w - 20 * s, y + 20 * s, 20 * s, WHITE, "center", 700);
+    }
+    if (list && c.name && doIt && !c.n) { const k = list.join(); if (!names.has(k)) names.set(k, { list, xs: [] }); names.get(k).xs.push(c.name); }
+  }
+  for (const { list, xs } of names.values()) text(short(`${L.say("For your build")}: ${xs.join(", ")}`, Math.max(300 * s, list[2]), 16 * s), list[0] + list[2], Math.min(H - 45 * s, list[1] + list[3] + 16 * s), 16 * s, WHITE, "right");
 }
 /* The game's own map screen: the same camera films it, over the whole screen (seen live: fov 90, a picture as wide as the screen).
    The way, where you're going, where each way out leads, your build's "!" and what the people of Ward 13 have for you, on top of it. The

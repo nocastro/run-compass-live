@@ -1,0 +1,29 @@
+"use strict";
+// What to click in the game's own screens. Positions as read from Whispers' shop on 27/12/2026 (1920x1080).
+const assert = require("node:assert/strict"), { marks } = require("../src/screen"), { words } = require("../ui/words"), Build = require("../src/build"), L = words("en");
+const cost = [{ name: "Scrap", need: 425, have: 3410 }], list = [1013, 517, 812, 466], item = (c, x, y, act = 1) => ({ k: "item", c, do: act, r: [x, y, 111, 111], in: list });
+const rows = [{ id: "head:Bruiser Helmet", cls: "Armor_Head_Challenger", state: "missing", name: "Bruiser Helmet" }, { id: "hands:B", cls: "Armor_Gloves_Challenger", state: "missing", name: "Bruiser Gloves" }, { id: "hand:Tech 22", cls: "Weapon_MachinePistol", state: "raise", name: "Tech 22" }, { id: "body:B", cls: "Armor_Body_Challenger", state: "missing", name: "Bruiser Bodyplate" }];
+const m = { town: [{ who: "Whispers", items: [{ id: rows[0].id, cls: rows[0].cls, do: "buy", text: "Buy it", build: true, cost }, { id: rows[1].id, cls: rows[1].cls, do: "buy", text: "Buy it", build: true, cost }] }, { who: "Rigs", items: [{ id: rows[2].id, cls: rows[2].cls, do: "upgrade", text: "Upgrade Tech 22 to +5", build: true }] }] }, st = { rows, next: [] };
+const go = (at, x = {}) => marks({ ui: { s: "", at }, m, st, L, ...x }).map((o) => [o.kind, o.k, o.r[0], o.way]);
+// the shop: what to buy; what's yours but too dear in mint; the rest untouched; below the list, once
+assert.deepEqual(go([item("Armor_Head_Hunter", 1013, 519), item("Armor_Head_Challenger", 1475, 519), item("Armor_Body_Challenger", 1591, 519), item("Armor_Gloves_Challenger", 1013, 1100)], { who: "Whispers" }), [["do", "item", 1475, ""], ["yours", "item", 1591, ""], ["do", "item", 1013, "down"]]);
+assert.deepEqual(go([item("Weapon_MachinePistol", 1013, 519, 2)]), [["keep", "item", 1013, ""]]); assert.deepEqual(go([item("Weapon_MachinePistol", 1013, 519, 3)], { who: "Rigs" }), [["do", "item", 1013, ""]]);
+assert.deepEqual(go([item("Weapon_MachinePistol", 1013, 519, 0)]), []); // in the bag, already in use: nothing to do
+// the talk: the answer that leads there; with somebody who has nothing for you, none
+const talk = ["Question", "Merchant", "Leave"].map((c, i) => ({ k: "option", c, r: [1223, 528 + 67 * i, 631, 67] }));
+assert.deepEqual(marks({ ui: { at: talk }, m, st, who: "Whispers", L }).map((o) => o.r[1]), [595]); assert.deepEqual(go(talk, { who: "Cass" }), []); assert.deepEqual(go(talk), []);
+// another tab of the trader has it
+assert.deepEqual(go([{ k: "tab", c: "BuyTab", r: [0, 0, 9, 9] }, { k: "tab", c: "UpgradeTab", r: [50, 0, 9, 9] }, item("Weapon_X", 1013, 519)], { who: "Rigs" }), [["do", "tab", 50, ""]]);
+// traits: only with points to spend. The game keeps the total, so the reader sends what's left
+const trait = [{ k: "trait", c: "Trait_Vigor", r: [300, 140, 125, 260] }], tabs = [{ k: "tab", c: "TraitTab", r: [470, 0, 200, 60] }];
+const spend = { rows: [{ id: "trait:Vigor", cls: "Trait_Vigor", state: "raise" }], next: [{ id: "trait:Vigor", put: 2 }] };
+assert.deepEqual(go(trait, { st: spend }), [["do", "trait", 300, ""]]); assert.deepEqual(go(tabs, { st: spend }), [["do", "tab", 470, ""]]); assert.deepEqual(go([...trait, ...tabs]), []);
+{ // the archetype's own trait goes up with it: no points for it, even with points left
+  const build = Build.clean({ items: [{ id: "trait:Ammo Reserves", want: 10 }, { id: "trait:Vigor", want: 10 }] }), live = { have: {}, gear: { lv: {}, traits: { Archetype_Gunslinger: [6, 0], Trait_AmmoReserves: [0, 7], Trait_Vigor: [4, 2] }, points: 2 } };
+  assert.deepEqual(Build.status({ build, live, L, playing: true }).next.filter((n) => n.put).map((n) => [n.id, n.put]), [["trait:Vigor", 2]]); live.gear.points = 0; assert.equal(Build.status({ build, live, L, playing: true }).next.filter((n) => n.put).length, 0);
+}
+// the prism: of three, the first of what the build wants; the stone before that; its tab from another one
+const pm = { town: [], prism: { ready: 1, take: [{ row: "A" }, { row: "B" }] } }, box = (c, x) => ({ k: "choice", c, r: [x, 300, 300, 400] });
+assert.deepEqual(go([box("Z", 1), box("B", 2), box("A", 3)], { m: pm }), [["do", "choice", 3, ""], ["yours", "choice", 2, ""]]);
+assert.deepEqual(go([{ k: "prism", c: "", r: [9, 9, 99, 99] }], { m: pm }), [["do", "prism", 9, ""]]); assert.deepEqual(go([{ k: "tab", c: "FragmentsTab", r: [5, 0, 9, 9] }], { m: pm }), [["do", "tab", 5, ""]]);
+console.log("OK: what to click in the game's screens");
