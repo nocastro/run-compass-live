@@ -108,3 +108,5 @@ textarea:focus-visible, .add input:focus-visible { outline: 2px solid var(--gold
   aside { position: fixed; right: 12px; bottom: 12px; width: 320px; max-height: calc(100vh - 62px); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6); display: none; } .showing:not(.bare) aside { display: block; }
   .window .card header > .pic { height: 104px; }
 }
+/* the build's mark */
+.ico.star path { fill: #ffc93c; stroke: #ffc93c; }

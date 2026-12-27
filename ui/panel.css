@@ -132,3 +132,5 @@ button[aria-expanded="true"], button[aria-checked="true"] { background: var(--go
 .card .note { margin-top: 0.4em; }
 .card section { margin-top: 0.8em; border-top: 1px solid #2c2c2c; padding-top: 0.65em; } .card h4 { font-size: 1em; font-weight: 600; } .card section > p { color: #bdbdbd; } .card section .does { margin-top: 0.15em; }
 .card .lore { margin-top: 0.8em; font-style: italic; color: #8f8f8f; font-size: 0.93em; }
+/* the build's mark */
+.ico.star path { fill: #ffc93c; stroke: #ffc93c; }

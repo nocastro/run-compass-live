@@ -195,7 +195,7 @@ function mark(model, st, live) {
   const town = model.status === "town", marked = new Set(model.finds.flatMap((f) => f.cls || [])); // what's in this area shows among the finds, with its mark
   const now = st.next.filter((n) => !n.equip && (n.now && !marked.has(byId.get(n.id).c)) || (town && n.town));
   return {
-    ...model, steps: model.steps.map((s) => { const names = s.ends ? there(at(s.ends)) : []; return names.length ? { ...s, build: names } : s; }),
+    ...model, steps: flag(model.steps).map((s) => { const names = s.ends ? there(at(s.ends)) : []; return names.length ? { ...s, build: names } : s; }),
     finds: flag(model.finds), crafts: flag(model.crafts), prize: model.prize && { ...model.prize, get: flag(model.prize.get) }, exitsBuild,
     build: { wear: st.rows.filter((r) => r.wear).map((r) => ({ id: r.id, cls: byId.get(r.id).c || "", name: r.name, skill: r.kind === "skill" })), next: now.slice(0, 6).map(({ id, kind, text, sub }) => ({ id, cls: byId.get(id).c || "", kind, text, sub })), more: Math.max(0, now.length - 6) },
   };

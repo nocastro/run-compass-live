@@ -107,6 +107,9 @@ function route(zones, here, ends, enter = () => true) {
   return null;
 }
 
+/** Jumps the way to an item takes, which floors don't tell: where from, where to. Only when the item lies where it did when they were worked out.
+    Brazen Amalgam: from the wiki's words and the game's floors and barriers there: down onto the catwalk under the tracks' far side, and over the tracks from its end. */
+const HOPS = { Amulet_BrazenAlloy: { at: [-30, -1810, 720], hops: [[[925, -1325, 1300], [1475, -1375, 695]], [[1425, -2175, 695], [925, -2175, 695]]] } };
 /** What a dungeon still has for you: what its quests (its own first) placed there, nobody took and you don't own; and an armor on its rack.
     [{ id, name, how, cls, at }]: at is where it lies, null when the reader doesn't see it there (a reward that comes later);
     or the checkpoint its only way in starts from (via), until that's the last one you came by (rested). */
@@ -134,7 +137,7 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
     if (!isBoss(e) || !e.props || e.props.ZoneID != null) return e;
     const l = zones.filter((z) => z.QuestID === e.props.ID).flatMap((z) => z.ZoneLinks || []).filter((x) => zones.some((z) => z.NameID === x.DestinationZone && z.QuestID !== e.props.ID && z.NameID !== "103_Zone_Labyrinth")), way = l.find((x) => /Boss/.test(x.NameID)) || l[0];
     return way ? { ...e, props: { ...e.props, ZoneID: zones.find((z) => z.NameID === way.DestinationZone).ID } } : e;
-  }), base0 = { status, lang: L.lang, place: "", world: "", steps: [], finds: [], chests: 0, skipped: 0, nav: null, boss: null, prize: null, door: null, goal: null, exits: {}, crafts: [] };
+  }), base0 = { status, lang: L.lang, place: "", world: "", steps: [], finds: [], chests: 0, skipped: 0, nav: null, boss: null, prize: null, door: null, goal: null, exits: {}, crafts: [], hops: [] };
   if (status !== "game" || !live || live.here == null) return { ...base0, status: status === "closed" ? "closed" : "loading" };
   if (live.here === "town") return { ...base0, status: "town", place: L.name("Ward 13"), crafts: crafts(L, live.have) };
   const here = zones.find((z) => String(z.ID) === String(live.here));
@@ -169,7 +172,7 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
   const carried = ((((live.meta || {}).components || {}).RemnantPlayerInventory || {}).Items || []).map((i) => String(i.ItemBP || ""));
   const inDungeon = own && !isStory(own) && own.props.ZoneID != null;
   const prizes = inDungeon && P ? rewards([own, ...events.filter((e) => e !== own && (e.props || {}).ZoneID === here.ID && !zones.some((z) => z.QuestID === e.props.ID))], P, L, live.have, rested) : [];
-  const get = (r) => ({ id: r.id, kind: "explore", text: L.say("Get the {x}", { x: r.name }), sub: r.how, at: r.at });
+  const get = (r) => ({ id: r.id, kind: "explore", text: L.say("Get the {x}", { x: r.name }), sub: r.how, at: r.at, cls: [r.cls] });
   if (inDungeon && !complete(own)) {
     const cls = base(own.cls), row = BOSS[cls], fight = /^Quest_(Boss|Miniboss)_|TowerBoss/.test(cls), doors = new Set((here.ZoneLinks || []).filter((l) => /Link$/.test(l.Type)).map((l) => l.NameID)), way = P && nearest((P.links || []).filter((l) => /Boss/i.test(l.name) && !doors.has(l.name))); // a door named after the boss isn't where it is
     const mark = P && nearest((P.icons || []).filter((i) => i.k === "Objective"));
@@ -273,8 +276,8 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
     why: shut.keys.length ? "" : L.say(to && /Labyrinth$/.test(to.dest) ? "Not now: after this world's boss, the World Stone takes you there" : "It doesn't open from here yet"),
   } : null;
   return {
-    ...base0, status: "game", place: name(here), world: worldOf(wq),
-    steps: left.map(({ id, kind, text, sub, main, ends }) => ({ id, kind, text, sub: sub || "", ...(main ? { main } : {}), ...(ends ? { ends } : {}) })), skipped: steps.length - left.length,
+    ...base0, status: "game", hops: ((P && P.loot) || []).flatMap((i) => { const h = HOPS[i.c]; return h && away(h.at, i.p) < 100 ? h.hops : []; }), place: name(here), world: worldOf(wq),
+    steps: left.map(({ id, kind, text, sub, main, ends, cls }) => ({ id, kind, text, sub: sub || "", ...(main ? { main } : {}), ...(ends ? { ends } : {}), ...(cls ? { cls } : {}) })), skipped: steps.length - left.length,
     finds: finds(events, zones, here, L, live.have), chests: ((P && P.acts) || []).filter((a) => a.open === false).length, boss, door, exits, goal: goal ? { name: goal[0] || "", text: goal[1] } : null, prize: won ? prize(won, L, live.have, bossName(won)) : null,
     nav: now ? { id: now.id, at: now.at || null, text: now.text, next: now.next, ends: now.ends, hops: now.hops } : null,
   };

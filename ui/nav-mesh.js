@@ -28,7 +28,8 @@
   }
 
   /** The grid. floors: [{ verts, tris }] in the world. links: [[a, b]] pairs of points known to connect (where somebody walked: from b to a, in the order it was walked, the same point being the same array), and how far from them the floor may be.
-      flights: { gliders: [[x, y, z]], air: [[x, y, z of the middle, radius, half the height]] }. */
+      flights: { gliders: [[x, y, z]], air: [[x, y, z of the middle, radius, half the height]], shut: [[x, y, z]] closed doors nobody gets through,
+      hops: [[from, to]] jumps known to be the way, one way only, points like the player's }. */
   function build(floors, links = [], flights = {}) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const f of floors) for (let i = 0; i < f.verts.length; i += 3) { const x = f.verts[i], y = f.verts[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -61,11 +62,18 @@
     const G = { W, H, cx0, cy0, n: m, start, z: zs.slice(0, m), cell: cellOf.slice(0, m), extra: new Map() };
     // where a flight starts from, after the floor's nodes: z the height it starts at, low where a current begins
     G.fly = [...(flights.gliders || []).map((p) => ({ x: p[0], y: p[1], z: p[2] + TAKEOFF, foot: p[2] })), ...(flights.air || []).map((p) => ({ x: p[0], y: p[1], z: p[2] + p[4] + OVER, low: p[2] - p[4], r: p[3] }))];
+    G.shut = new Uint8Array(m);
+    for (const p of flights.shut || []) for (let y = Math.floor(p[1] / CELL) - cy0 - 4; y <= Math.floor(p[1] / CELL) - cy0 + 4; y++) for (let x = Math.floor(p[0] / CELL) - cx0 - 4; x <= Math.floor(p[0] / CELL) - cx0 + 4; x++)
+      if (x >= 0 && y >= 0 && x < W && y < H) for (let i = start[y * W + x]; i < start[y * W + x + 1]; i++) if (Math.abs(G.z[i] - p[2]) < 150) G.shut[i] = 1;
+    G.into = new Map(); G.from = new Map(); // one way only: a known jump, a fall
+    const oneWay = (a, b, d, how) => { for (const [M, i, j] of [[G.into, b, a], [G.from, a, b]]) { if (!M.has(i)) M.set(i, []); M.get(i).push([j, d, how]); } };
+    for (const [p, q] of flights.hops || []) { const a = near(G, p, 150, 200), b = near(G, q, 150, 200); if (a >= 0 && b >= 0) oneWay(a, b, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) + GAP_COST, 2); }
     const air = new Map(); // a point with no floor under it (a jump, the roof of a train), by itself: the floor it was left from, and how far back
     for (const [p, q, r = 150] of links) {
-      const a = near(G, p, r, 200), on = near(G, q, r, 200), left = on < 0 ? air.get(q) : null, b = left ? left[0] : on, d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) + (left ? left[1] : 0);
-      if (a < 0 && b >= 0) air.set(p, [b, d]);
+      const a = near(G, p, r, 200), on = near(G, q, r, 200), left = on < 0 ? air.get(q) : null, b = left ? left[0] : on, was = left ? left[2] : q, d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) + (left ? left[1] : 0);
+      if (a < 0 && b >= 0) air.set(p, [b, d, was]);
       if (a < 0 || b < 0 || a === b) continue;
+      if (was[2] - p[2] > DROP && Math.hypot(was[0] - p[0], was[1] - p[1]) > 150) { oneWay(b, a, d, 3); continue; } // fell: nobody gets back up that way (a lift or a ladder goes straight down)
       for (const [i, j] of [[a, b], [b, a]]) { if (!G.extra.has(i)) G.extra.set(i, []); G.extra.get(i).push(j, d); }
     }
     return G;
@@ -133,9 +141,11 @@
         const at = near(G, [f.x, f.y, f.foot + 95], 300, 150); if (at >= 0) relax(at, v, FLY_COST, 4); continue;
       }
       if (!out && G.fly.length && landing(G, v)) { const p = point(G, v); flown(v, p[0], p[1], p[2] + 50); }
+      for (const [u, d, how] of (out ? G.from : G.into).get(v) || []) if (!done[u]) relax(u, v, d, how);
       const x = cell[v] % W, y = (cell[v] / W) | 0; let open = 0;
       for (const [dx, dy] of DIRS) if (level(G, cell[v] + dy * W + dx, z[v]) >= 0) open++;
       const edge = open < 8 ? 1.6 : 1; // a little off the walls
+      if (!G.shut[v] || v === goal) { // into a closed doorway, not through it: only where somebody walked
       for (const [dx, dy] of DIRS) {
         const c = cell[v] + dy * W + dx, long = dx && dy ? 1.4142 : 1, u = level(G, c, z[v]);
         if (u >= 0) { if (!done[u] && (long === 1 || (level(G, cell[v] + dx, z[v]) >= 0 && level(G, cell[v] + dy * W, z[v]) >= 0))) relax(u, v, CELL * long * edge, 0); continue; }
@@ -147,6 +157,7 @@
           const gx = x + dx * k, gy = y + dy * k; if (gx < 0 || gy < 0 || gx >= W || gy >= H) break;
           const j = level(G, gy * W + gx, z[v]); if (j >= 0) { if (!done[j]) relax(j, v, CELL * long * k + GAP_COST, 2); break; }
         }
+      }
       }
       const ex = G.extra.get(v); if (ex) for (let i = 0; i < ex.length; i += 2) if (!done[ex[i]]) relax(ex[i], v, ex[i + 1], 3);
     }

@@ -24,7 +24,7 @@ function areaLifts() {
   if (!poi || poi.zone !== area.zone) return;
   for (const i of poi.icons || []) if (/^Elevator/.test(i.k)) { const k = i.p.map((v) => Math.round(v / 50)).join(","), s = area.stops.get(k) || { p: i.p, n: 0 }; s.n++; area.stops.set(k, s); }
   const now = NavMesh.lifts([...area.stops.values()].filter((s) => s.n > 2).map((s) => s.p));
-  const air = JSON.stringify({ gliders: poi.gliders || [], air: poi.air || [] }); // the game brings them in as you go
+  const air = JSON.stringify({ gliders: poi.gliders || [], air: poi.air || [], shut: (poi.acts || []).filter((a) => a.shut).map((a) => a.p), hops: (model && model.hops) || [] }); // the game brings them in as you go; doors open
   if (now.length !== area.lifts.length || air !== area.flights) { area.lifts = now; area.flights = air; areaBuild(); }
 }
 /** Are you on a glider? The game's lines don't say: you left the floor by one, and haven't been on a floor since. */
@@ -53,7 +53,7 @@ function floorWay(p) {
   if (!r && !area.flying) { // no way there is known: as near as the floor goes, and from there straight at it
     const edge = area.edge && area.edge.k === k && area.edge.grid === area.grid ? area.edge : null; r = edge && NavMesh.way(area.grid, edge.flow, nav.me);
     if (!r) { const q = NavMesh.toward(area.grid, nav.me, p), flow = q && NavMesh.flow(area.grid, q); if (!flow) return null; area.edge = { k, grid: area.grid, flow }; r = NavMesh.way(area.grid, flow, nav.me); }
-    if (r) r.unsure = true;
+    if (r) r.unsure = r.partial = true;
   }
   if (!r) return null;
   const w = [nav.me]; // a point every 3 m at most: only the next stretch is drawn on the floor
@@ -61,7 +61,7 @@ function floorWay(p) {
     const from = w[w.length - 1], n = Math.ceil(Math.hypot(...sub(q, from)) / 300);
     for (let i = 1; i <= n; i++) w.push(from.map((v, j) => v + ((q[j] - v) * i) / n));
   }
-  w.unsure = r.unsure; w.fly = r.fly && { do: r.fly.do, p: [r.fly.p[0], r.fly.p[1], r.fly.p[2] + 95] }; return w;
+  w.unsure = r.unsure; w.partial = r.partial; w.fly = r.fly && { do: r.fly.do, p: [r.fly.p[0], r.fly.p[1], r.fly.p[2] + 95] }; return w;
 }
 
 // ---------------------------------------------------------------- enemies

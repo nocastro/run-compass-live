@@ -34,7 +34,7 @@ Na janela do programa, aba **Build**: cole o link da build (testado com o remnan
 - De onde vem cada item que falta.
 - Com o jogo aberto, um **!** verde em losango marca o que é da build: no painel, nas recompensas, nos passos e nas saídas do mapa.
 - Passe o mouse em um item para ver o que ele é, os números e onde conseguir; clique para fixar.
-- **Itens** tem o catálogo inteiro, com busca e o que falta. **Setor 13** diz com quem falar, o que comprar ou melhorar e quanto custa. Nas telas do próprio jogo, o "!" marca a resposta certa da conversa e o que comprar.
+- **Itens** tem o catálogo inteiro, com busca e o que falta. **Setor 13** diz com quem falar, o que comprar ou melhorar e quanto custa. Nas telas do próprio jogo, o "!" marca a resposta certa da conversa e a estrela dourada, o que é da sua build.
 - Se o prisma tem aprimoramentos disponíveis, o programa diz se a build usa aquele prisma e quais bônus escolher.
 
 As metas podem ser mudadas, e itens tirados ou adicionados à mão. A build fica salva.

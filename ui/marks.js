@@ -94,6 +94,7 @@ function trailWay(p) {
 /** The walked way, or over the floors (map.js) when there's none or that's much shorter and crosses no gap. */
 function bestWay(p) {
   const b = floorWay(p); if (area.flying) return b; const a = trailWay(p);
+  if (a && b && !b.partial && Math.hypot(...sub(a[a.length - 2], p)) > 400) return b; // nobody walked up to it: a wall may be between
   return !a || (b && !b.unsure && wayLength(b) * 1.4 < wayLength(a)) ? b : a;
 }
 let wayFor = "", wayAt = 0, way = null;
@@ -146,6 +147,7 @@ function tinted(n, color) {
 }
 /** A sign, `size` across. */
 function sign(n, x, y, size, color = "") {
+  if (n === "star") return void buildMark(x, y, size * 0.48);
   if (n === "attention") { // ours, not the game's: its own "!" are white, orange and gold
     g.beginPath(); g.arc(x, y, size * 0.45, 0, Math.PI * 2); g.fillStyle = "#8b4dff"; g.fill(); g.lineWidth = size * 0.06; g.strokeStyle = "#fff"; g.stroke(); g.beginPath(); g.arc(x, y, size * 0.5, 0, Math.PI * 2); g.lineWidth = size * 0.05; g.strokeStyle = "rgba(0,0,0,.75)"; g.stroke();
     g.font = `800 ${size * 0.62}px ${FACE}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff"; return void g.fillText("!", x, y + size * 0.03);
@@ -173,10 +175,10 @@ function text(s, x, y, size, color = WHITE, align = "center", weight = 500) {
   }
   const px = (v) => Math.round(v * dpr) / dpr; g.drawImage(w.c, px(x - w.pad - (align === "left" ? 0 : align === "right" ? w.wide : w.wide / 2)), px(y - w.H / 2), w.c.width / dpr, w.c.height / dpr);
 }
-/** What belongs to your build: mint, in a diamond. The game's own "!" are round, and white or orange. */
+/** What belongs to your build: a golden star. */
 function buildMark(x, y, r) {
-  g.save(); g.translate(x, y); g.beginPath(); g.moveTo(0, -r); g.lineTo(r, 0); g.lineTo(0, r); g.lineTo(-r, 0); g.closePath(); g.lineJoin = "miter"; g.strokeStyle = "#000"; g.lineWidth = r * 0.3; g.stroke(); g.fillStyle = VIOLET; g.fill(); g.restore();
-  g.font = `800 ${r * 1.25}px ${FACE}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000"; g.fillText("!", x, y + r * 0.06);
+  g.save(); g.translate(x, y); g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, q = (k % 2 ? 0.5 : 1.12) * r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+  g.closePath(); g.lineJoin = "round"; g.strokeStyle = "#000"; g.lineWidth = r * 0.36; g.stroke(); g.fillStyle = "#ffc93c"; g.fill(); g.restore();
 }
 function short(str, width, size) { g.font = `500 ${size}px ${FACE}`; if (g.measureText(str).width <= width) return str; let t = str; while (t && g.measureText(t + "…").width > width) t = t.slice(0, -1); return t.trimEnd() + "…"; }
 const meters = (d) => { const m = d / 100; return `${m < 100 ? Math.round(m) : Math.round(m / 5) * 5} m`; };
@@ -219,7 +221,7 @@ function settle(how, x, y, dt, fresh) {
 }
 const step = () => (model && model.steps && model.nav && model.steps.find((x) => x.id === model.nav.id)) || null;
 /** The game's sign for what this step is. */
-function goalSign() { const x = step(), id = (model && model.nav && model.nav.id) || ""; return id === "town" || id === "t:stone" ? "stone" : x && x.main ? "main" : x && x.kind === "go" ? "exit" : "attention"; } // the main path in the game's own orange
+function goalSign() { const x = step(), id = (model && model.nav && model.nav.id) || ""; return id === "town" || id === "t:stone" ? "stone" : x && x.main ? "main" : x && x.kind === "go" ? "exit" : x && x.build === true ? "star" : "attention"; } // the main path in the game's own orange
 /** Somebody of Ward 13, and the thing to have done there; or the step's own words. */
 function goalWords(L) { const x = step(), d = (x && x.do) || [], who = /^t:(?!stone)(.+)/.exec((model.nav && model.nav.id) || ""); return who && d.length ? [d.length > 1 ? L.say("{x} and {n} more", { x: d[0].text, n: d.length - 1 }) : d[0].text, L.name(who[1])] : [model.nav.text, ""]; }
 /** How long to get there at the pace you're closing in: steady, in steps, and nothing while you aren't getting closer. */
@@ -361,7 +363,7 @@ function drawClicks(W, H, s, dpr) {
       g.save(); if (list) { g.beginPath(); g.rect(list[0] - T, list[1] - 2, list[2] + 2 * T, list[3] + 4); g.clip(); }
       if (c.k !== "prism" && c.kind !== "note") { g.beginPath(); g.roundRect(x + 2 * s, y + 2 * s, w - 4 * s, h - 4 * s, 9 * s); if (c.k === "skill" && doIt) { g.shadowColor = "#ffc83d"; g.shadowBlur = 18 * s; } g.lineWidth = (doIt ? 3 : 2) * s; g.strokeStyle = c.k === "skill" && c.kind !== "yours" ? "#ffc83d" : doIt ? "#a874ff" : c.kind === "keep" ? "rgba(224,96,80,.8)" : "rgba(195,155,255,.75)"; g.stroke(); g.shadowBlur = 0; }
       if (c.kind === "on") { g.restore(); continue; }
-      if (doIt) sign("attention", x + 17 * s, y + 17 * s, T); else if (c.kind === "keep") sign("deny", x + 15 * s, y + 15 * s, 26 * s); else if (c.kind !== "note") buildMark(x + 15 * s, y + 15 * s, 11 * s);
+      if (doIt) sign("star", x + 17 * s, y + 17 * s, T); else if (c.kind === "keep") sign("deny", x + 15 * s, y + 15 * s, 26 * s); else if (c.kind !== "note") buildMark(x + 15 * s, y + 15 * s, 11 * s);
       g.restore();
       if (c.list) c.list.forEach((l, i) => text(short(l, w - 30 * s, 16 * s), x + w / 2, y + h * 0.32 + i * 25 * s, (i ? 16 : 15) * s, i ? WHITE : VIOLET));
       if (c.why) text(c.why, x + w / 2, y + h + 20 * s, 16 * s, WHITE); if (c.full) text(c.full, x + w / 2, y + h + 44 * s, 14 * s, "#ff9d86");

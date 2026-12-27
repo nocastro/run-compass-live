@@ -5,7 +5,7 @@
 const $hud = document.getElementById("hud");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 let model = null, mode = { mouse: false, fight: false, prefs: null, taken: [] }, nowId = "", waiting = "", html = "", options = false;
-const sign = Pics.sign, signOf = (s) => sign(s.main ? "main" : /^(town|t:stone)$/.test(s.id) ? "back" : s.kind);
+const sign = Pics.sign, signOf = (s) => sign(s.main ? "main" : /^(town|t:stone)$/.test(s.id) ? "back" : s.build === true ? "build" : s.kind);
 
 /** The mark on what belongs to your build, with what it is when that isn't on the line already. */
 const ours = (x, say) => (x && x.build ? `<span class="ours" title="${esc(say("From your build"))}">${icon("build")}${Array.isArray(x.build) ? esc(x.build.join(", ")) : ""}</span>` : "");

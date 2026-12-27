@@ -49,6 +49,12 @@ for (const [k, e] of Object.entries(B.entries)) assert(e.length === 5 && (!e[2] 
   const N0 = N.build(two); assert.strictEqual(N.way(N0, N.flow(N0, p), me), null); const e = N.toward(N0, me, p); assert(e[0] > 900 && e[0] < 1000 && Math.abs(e[1] - 500) < 60);
   const N1 = N.build(two, [[air1, a], [air2, air1], [b, air2]]); assert(N.way(N1, N.flow(N1, p), me));
   const N2 = N.build(two, [[air1, a], [b, air2]]); assert.strictEqual(N.way(N2, N.flow(N2, p), me), null); }
+// a closed door stops the way, unless somebody walked through; a known jump is taken, and only forward
+{ const sq = (x, w) => ({ verts: new Float32Array([x, 0, 0, x + w, 0, 0, x + w, 300, 0, x, 300, 0]), tris: new Uint16Array([0, 1, 2, 0, 2, 3]) }), me = [100, 150, 95], p = [1900, 150, 95], way = (g, a, b) => N.way(g, N.flow(g, b), a);
+  assert(way(N.build([sq(0, 2000)]), me, p)); const D = N.build([sq(0, 2000)], [], { shut: [[1000, 150, 0]] }); assert.strictEqual(way(D, me, p), null); assert(N.toward(D, me, p)[0] < 1000);
+  assert(way(N.build([sq(0, 2000)], [[[1300, 150, 95], [700, 150, 95]]], { shut: [[1000, 150, 0]] }), me, p));
+  const J = N.build([sq(0, 800), sq(1300, 700)], [], { hops: [[[750, 150, 95], [1350, 150, 95]]] }); assert(way(J, me, p).unsure); assert.strictEqual(way(J, p, me), null);
+  const up = sq(0, 800); for (let i = 2; i < 12; i += 3) up.verts[i] = 600; const a = [700, 150, 695], b = [1000, 150, 500], c = [1400, 150, 95], F = N.build([up, sq(1300, 700)], [[b, a], [c, b]]); assert(way(F, [100, 150, 695], p), "a fall"); assert.strictEqual(way(F, p, [100, 150, 695]), null, "not back up"); }
 // from one reading to the next: how fast each goes, and who was hurt; not one that comes in with its health still settling
 { const X = (id, x, hp) => ({ id, c: ["X_C"], p: [x, 0, 0], hp }); let f = B.follow([], [X(1, 0, 1), X(2, 1000, 1), X(3, 0, 8.9)], 0.2); assert(f.every((m) => !m.hurt));
   f = B.follow(f, [X(2, 1100, 0.999), X(1, 20, 1), X(3, 0, 1)], 0.2); assert.deepStrictEqual(f.map((m) => m.hurt), [true, false, false]); assert.deepStrictEqual(f[0].v, [500, 0, 0]); }
