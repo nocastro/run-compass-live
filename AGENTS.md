@@ -68,6 +68,8 @@ Read these in `%APPDATA%\Run Compass Live\live` instead of asking the user to de
 - `RunCompassReader.log`: errors of the reader and the guide;
 - `RunCompassReader-sample.jsonl`: some of the lines sent, to play back into `ui/marks.html`.
 
+When the game crashes: `node install.mjs --check` lists what's loaded inside it (UE4SS and its mods, left by version 1), Windows' and the game's own crash records, and graphics driver errors. `--no-ue4ss` switches UE4SS off.
+
 After a game patch run `node install.mjs` again. The reader finds names and objects by their shape in memory and takes offsets by property name (`BY_NAME`); the numbers in `RemnantMemory.cs` are the fallback. A renamed property keeps the old number: find the new name in a UE4SS object dump.
 
 ## Tests

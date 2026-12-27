@@ -25,6 +25,12 @@ Ele só lê a memória do jogo. Não escreve nela e não coloca nada na pasta do
 
 Depois de uma atualização do jogo, rode `install.bat` de novo.
 
+## Se o jogo fechar sozinho
+
+Rode `install.bat --check` e veja a parte "Inside the game" e os crashes listados. Nada é enviado.
+
+A versão 1 usava o UE4SS, que roda dentro do jogo. A atual não precisa dele. Com o jogo fechado, `install.bat --no-ue4ss` desliga o UE4SS **e todos os mods que dependem dele**; para religar, renomeie `dwmapi.dll.off` para `dwmapi.dll` em `Remnant2\Binaries\Win64`.
+
 ## Teclas
 
 | Tecla | Faz |
