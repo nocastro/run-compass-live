@@ -94,6 +94,12 @@ const P = require("../src/places.json"); for (const [k, x] of Object.entries(P))
   const cp = { ...here, links: [{ name: "113_Quest_Checkpoint_Final", p: [7, 8, 9] }] }, siphon = (rested) => G.rewards([q], cp, en, {}, rested)[1].at; assert.deepEqual([siphon(""), siphon("113_Quest_Checkpoint_Final")], [[7, 8, 9], [4, 5, 6]]);
   assert.deepEqual(G.rewards([q], here, en, { Ring_SiphonFilter: 1, Armor_Body_NerudWarrior: 1 }).map((x) => x.cls), ["Ring_BurdenOfTheExcavator"]); }
 
+// a side dungeon you emptied goes away though its quest stays active (the last reward is one you already own); not before, nor unseen, nor one with a boss
+{ const it = (c, gone) => ({ Spawns: [{ Destroyed: gone, SpawnEntry: { Type: "ESpawnType::Item", ...(c ? { ActorBP: "/Game/x/" + c } : {}) } }] }), all = { Ring_A: 1, Armor_Body_NerudWarrior: 1 };
+  const at = ({ end = "Ring_A", tome = true, have = all, been = [1, 4, 5], cls = "Quest_SideD_CargoBelt" } = {}) => { const w = world(4, { been }); w.have = have; w.events = w.events.filter((e) => e.props.ID !== 130).concat(ev(cls, 130, 4, false, { ExpReward1: it("Ring_B", true), EndReward: it(end, false) }), ev("Quest_Event_TraitBook_Fae", 150, 5, false, { Loot: it("Material_TomeOfKnowledge", tome) })); return ids(G.model({ live: w, poi: null, me: [0, 0, 0], L: en, enemies: null })).includes("d:130"); };
+  assert.equal(at(), false); assert.equal(at({ have: { Armor_Body_NerudWarrior: 1 } }), true); assert.equal(at({ have: { Ring_A: 1 } }), true); assert.equal(at({ have: null }), true); assert.equal(at({ tome: false }), true); assert.equal(at({ tome: false, have: { ...all, Material_TomeOfKnowledge: 2 } }), true);
+  assert.equal(at({ end: "" }), true); assert.equal(at({ been: [1, 4] }), true); assert.equal(at({ cls: "Quest_Miniboss_Witch" }), true); }
+
 // every word the pages and the guide say has its Portuguese, with the same places to fill in
 const fs = require("fs"), path = require("path"), all = ["src/guide.js", "src/build.js", "ui/panel.js", "ui/marks.js", "ui/map.js", "ui/home.js"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8")).join("\n");
 for (const [, s] of all.matchAll(/\bsay\("([^"]+)"/g)) assert(W.PT[s], "no Portuguese for: " + s);

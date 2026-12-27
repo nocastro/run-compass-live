@@ -122,6 +122,15 @@ function rewards(quests, P, L, have, rested) {
     return [{ id: "e:" + cls, name: L.name(g.n), how: (g[L.lang === "pt" ? "pt" : "en"] || "").replace(/\{([^}]+)\}/g, (all, n) => L.name(n)), cls, at: (g.via && rested !== g.via && ((P.links || []).find((l) => l.name === g.via) || {}).p) || at || null }];
   });
 }
+/** The armor on a rack in a dungeon, by the dungeon's quest: its quests don't list it, and from outside the rack isn't seen. */
+const RACKS = { Quest_SideD_CargoBelt: "Armor_Body_NerudWarrior" };
+/** Nothing's left in a dungeon for you, whatever its quest says: the game keeps it active while a reward you already own lies there.
+    quests: its own first, then those placed in its areas. An item the game hasn't named yet still counts as left. */
+function spent(quests, have) {
+  const items = quests.flatMap((q) => Object.values(q.components || {}).flatMap((c) => (c.Spawns || []).filter((s) => /Item$/.test((s.SpawnEntry || {}).Type || "")))), rack = RACKS[base(quests[0].cls)];
+  const mine = (cls) => !!have && /^(Ring|Amulet|Weapon|Armor|Relic)_/.test(cls) && cls in have;
+  return items.length > 0 && items.every((s) => s.Destroyed || mine(base(String(s.SpawnEntry.ActorBP || "").split("/").pop()))) && (!rack || mine(rack));
+}
 /** The next checkpoint of a dungeon, which is the way through it: where to go while nothing else says so. Their names tell the order (Start, Mid, Final);
     without one, the nearest. passed: names of those you've been at. undefined when there's none left. */
 function checkpoint(links, passed, me) {
@@ -163,6 +172,11 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
   const through = (z, e) => { const l = (z.ZoneLinks || []).filter((x) => /Link$/.test(x.Type) && zones.some((o) => o.NameID === x.DestinationZone && o.QuestID !== z.QuestID)), home = zones.find((o) => o.ID === e.props.ZoneID), story = home && quest.get(home.QuestID); return new Set(l.map((x) => x.DestinationZone)).size > 1 || (new Set(l.map((x) => x.NameID)).size > 1 && !(story && SKIPPABLE.test(story.cls))); };
   const lacks = (e) => (NEEDS[base(e.cls)] || []).filter(([, c]) => ![...carried, ...had].some((x) => x.includes(c)));
   const missing = (e) => lacks(e).map(([n]) => L.say("it takes {x}", { x: L.name(n) }));
+  /** A side dungeon you've been in and emptied. Not one with a boss, nor one the story goes through: those are done when the game says so. */
+  const emptied = (e) => {
+    const its = zones.filter((z) => z.QuestID === e.props.ID), ids = new Set(its.map((z) => z.ID));
+    return !/^Quest_(Boss|Miniboss)_|TowerBoss/.test(e.cls) && its.length > 0 && its.every((z) => been.has(z.ID) && !through(z, e)) && spent([e, ...events.filter((x) => x !== e && ids.has((x.props || {}).ZoneID) && !zones.some((z) => z.QuestID === x.props.ID))], live.have);
+  };
   /** The dungeon of quest e, seen from outside. */
   const dungeon = (e) => {
     const cls = base(e.cls), ends = zones.filter((z) => z.QuestID === e.props.ID), world = /^Quest_Boss_/.test(cls), mini = /^Quest_Miniboss_|TowerBoss/.test(cls), needed = !world && ends.some((z) => through(z, e));
@@ -213,7 +227,7 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
     }
     // what's in this world still to do, the nearest first: before the story when its entrance is here, after it when it's elsewhere
     const its = new Set(zones.filter((z) => z.QuestID === here.QuestID).map((z) => z.ID)), was = steps.length;
-    if (isStory(own) && !ROUTES[here.NameID]) events.filter((e) => !isStory(e) && !complete(e) && e.props && its.has(e.props.ZoneID) && !notDungeon(e)).forEach(dungeon);
+    if (isStory(own) && !ROUTES[here.NameID]) events.filter((e) => !isStory(e) && !complete(e) && e.props && its.has(e.props.ZoneID) && !notDungeon(e) && !emptied(e)).forEach(dungeon);
     const todo = steps.splice(was).filter((s, i, all) => s.rank !== 2 || (!complete(own) && s === all.filter((x) => x.rank === 2).sort((a, b) => a.hops - b.hops)[0])).sort((a, b) => a.rank - b.rank || (reach(a) === reach(b) ? 0 : reach(a) - reach(b))), rankOf = (n) => todo.filter((s) => s.rank === n);
     if (inStory && !ROUTES[here.NameID]) {
       const mark = P && nearest((P.icons || []).filter((i) => i.k === "Objective")); // the game marks the way itself
