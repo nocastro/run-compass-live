@@ -52,7 +52,7 @@ for (const odd of [null, 3, {}, { items: "x" }, { items: [null, { id: "x" }, { i
 
 // the catalogue: each item with its own class and its text in both languages, with the same names to fill in
 const seen = new Set(), toks = (s) => [...new Set(s.match(/\{[^}]+\}/g))].sort();
-for (const g of GEAR) { if (g.c) { assert(!seen.has(g.c), g.c); seen.add(g.c); } else assert(["skill", "legendary"].includes(g.k), g.n); assert(!g.en === !g.pt, g.n); if (g.en) assert.deepEqual(toks(g.en), toks(g.pt), g.n); assert(B.ORDER.includes(g.k) || g.k === "engram", g.k); }
+for (const g of GEAR) { if (g.c) { assert(!seen.has(g.c) || g.k === "skill", g.c); seen.add(g.c); } else assert(["skill", "legendary", "fusion"].includes(g.k), g.n); assert(!g.en === !g.pt, g.n); if (g.en) assert.deepEqual(toks(g.en), toks(g.pt), g.n); assert(B.ORDER.includes(g.k) || g.k === "engram", g.k); }
 for (const g of GEAR) assert(!/^Material_/.test(g.c || ""), g.n); // some wiki pages give the material's class for what it makes
 for (const [n, k] of Object.entries(ITEMS.classes)) { const g = GEAR.find((x) => x.n === n && x.c); if (g) assert.equal(g.c, k, n); }
 console.log("OK: the build");

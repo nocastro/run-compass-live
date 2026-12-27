@@ -4,15 +4,20 @@
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
   <title>Run Compass Live</title>
+  <link rel="stylesheet" href="panel.css" />
   <style>
     html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+    #tip { position: fixed; z-index: 1; pointer-events: none; font-size: calc(14px * var(--size, 1)); }
     canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
   </style>
 </head>
 <body>
-  <!-- Over the whole screen, see-through: the arrow, the way on the floor, marks in the world and on the minimap, the map. See marks.js. -->
+  <!-- Over the whole screen, see-through: where the step you're on is, marks in the world, on the minimap and on the game's map. See marks.js. -->
   <canvas id="c"></canvas>
+  <div id="tip" hidden></div>
   <script src="words.js"></script>
+  <script src="icons.js"></script>
+  <script src="pics.js"></script>
   <script src="nav-mesh.js"></script>
   <script src="bestiary.js"></script>
   <script src="map.js"></script>

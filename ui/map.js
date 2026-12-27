@@ -92,18 +92,17 @@ function wrap(str, width) {
   for (const w of String(str).split(" ")) { const t = line ? line + " " + w : w; if (line && g.measureText(t).width > width) { out.push(line); line = w; } else line = t; }
   return line ? [...out, line] : out;
 }
-/** Who you face: its health, weak spot, what hurts it. The boss the panel already explains doesn't get its line of advice again. */
+/** Who you face: its health, weak spot, what hurts it. As the game writes its objectives: a bar at the side, the name, grey words
+    with the ones that count in white, on a shade that fades away. The boss the panel already explains doesn't get its advice again. */
 function drawCard(m, s, H) {
-  const c = m.card, { say } = words(), w = 290 * s, pad = 14 * s, x = 28 * s, rows = [], told = model && model.boss && model.boss.row === c.key;
-  g.save();
-  const add = (label, value, color) => { if (!value) return; g.font = `500 ${13.5 * s}px ${FACE}`; wrap(label ? `${say(label)}: ${value}` : value, w - 2 * pad).forEach((line) => rows.push([line, color])); };
-  add("Weak spot", c.spot, "#d9b3ff"); add("Weak to", c.weak.join(", "), "#a5e0a9"); add("Resists", c.resist.join(", "), "#c4bbaa"); add("Immune to", c.immune.join(", "), "#ff9d86"); if (!told) add("", c.tip, "#f4eee2");
-  const h = pad * 2 + 34 * s + rows.length * 19 * s - (rows.length ? 0 : 8 * s), y = H * 0.36;
-  g.fillStyle = `rgba(17,15,13,${mode.prefs.ground})`; g.beginPath(); g.roundRect(x, y, w, h, 8 * s); g.fill();
-  g.textAlign = "left"; g.textBaseline = "top"; g.font = `650 ${16 * s}px ${FACE}`; g.fillStyle = "#fff6e4"; g.fillText(short(c.name, w - 2 * pad, 16 * s), x + pad, y + pad - 2 * s);
-  g.fillStyle = "rgba(236,224,200,.16)"; g.fillRect(x + pad, y + pad + 22 * s, w - 2 * pad, 4 * s);
-  g.fillStyle = RANK[c.rank][0]; g.fillRect(x + pad, y + pad + 22 * s, (w - 2 * pad) * Math.max(0, Math.min(1, m.hp)), 4 * s);
-  g.font = `500 ${13.5 * s}px ${FACE}`; rows.forEach(([line, color], i) => { g.fillStyle = color; g.fillText(line, x + pad, y + pad + 36 * s + i * 19 * s); });
+  const c = m.card, { say } = words(), w = 330 * s, x = 36 * s, rows = [], told = model && model.boss && model.boss.row === c.key, size = 15 * s, lh = 21 * s;
+  const add = (label, value, color) => { if (!value) return; g.font = `600 ${size}px ${FACE}`; wrap(label ? `${say(label)}: ${value}` : value, w - 30 * s).forEach((line, i) => rows.push([i || !label ? "" : `${say(label)}: `, i || !label ? line : line.slice(say(label).length + 2), color])); };
+  g.save(); add("Weak spot", c.spot, "#dcbcff"); add("Weak to", c.weak.join(", "), WHITE); add("Resists", c.resist.join(", "), GREY); add("Immune to", c.immune.join(", "), "#ff8a76"); if (!told) add("", c.tip, GREY);
+  const h = 56 * s + rows.length * lh + (rows.length ? 10 * s : 0), y = H * 0.36, a = mode.prefs.ground, shade = g.createLinearGradient(x, 0, x + w + 60 * s, 0); shade.addColorStop(0, `rgba(0,0,0,${a * 0.85})`); shade.addColorStop(0.6, `rgba(0,0,0,${a * 0.5})`); shade.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = shade; g.fillRect(x, y, w + 60 * s, h); g.fillStyle = c.rank === "plain" ? "#5a5a5a" : RANK[c.rank][0]; g.fillRect(x - 5 * s, y, 4 * s, h);
+  text(short(c.name, w - 20 * s, 20 * s), x + 14 * s, y + 20 * s, 20 * s, "#fff", "left");
+  g.fillStyle = "rgba(0,0,0,.6)"; g.fillRect(x + 14 * s, y + 38 * s, w - 30 * s, 6 * s); g.fillStyle = "#b8242a"; g.fillRect(x + 15 * s, y + 39 * s, (w - 32 * s) * Math.max(0, Math.min(1, m.hp)), 4 * s); // the game's own red
+  rows.forEach(([head, line, color], i) => { const ty = y + 62 * s + i * lh; let tx = x + 14 * s; if (head) { text(head, tx, ty, size, GREY, "left", 500); tx += g.measureText(head).width; } text(line, tx, ty, size, color, "left", head ? 600 : 500); });
   g.restore();
 }
 
@@ -116,8 +115,8 @@ function areaPicture(feet) {
     const k = y * G.W + x, a = G.start[k], b = G.start[k + 1]; if (a === b) continue;
     let dz = Infinity; for (let i = a; i < b; i++) if (Math.abs(G.z[i] - feet) < Math.abs(dz)) dz = G.z[i] - feet;
     const edge = [k - 1, k + 1, k - G.W, k + G.W].some((n) => G.start[n] === G.start[n + 1]), far = Math.min(1, Math.max(0, Math.abs(dz) - 200) / 1500);
-    const base = [176, 166, 146], to = dz > 0 ? [150, 92, 60] : [62, 92, 140], o = 4 * ((G.W - 1 - x) * G.H + y);
-    for (let i = 0; i < 3; i++) px[o + i] = edge ? 235 - 90 * far : (base[i] + (to[i] - base[i]) * far) * 0.62;
+    const base = [128, 128, 128], to = dz > 0 ? [150, 92, 60] : [62, 92, 140], o = 4 * ((G.W - 1 - x) * G.H + y);
+    for (let i = 0; i < 3; i++) px[o + i] = edge ? 150 - 60 * far : (base[i] + (to[i] - base[i]) * far) * 0.42;
     px[o + 3] = edge ? 255 : 215;
   }
   cx.putImageData(im, 0, 0); return c;
@@ -127,13 +126,13 @@ function drawArea(main, others, w, enemies, W, H, s, mb) {
     bh = H - 100 * s, top = 44 * s, foot = 40 * s, G = area.grid, ox = bx + bw / 2, oy = by + top + (bh - top - foot) / 2, ih = bh - top - foot;
   if (!G || !poi || poi.zone !== area.zone) { // nothing to draw: a line that says so, not a wall
     const why = say(area.bin ? "No map of this area yet" : "Map data missing: run install.bat"); g.font = `600 ${16 * s}px ${FACE}`; const w0 = g.measureText(why).width + 36 * s;
-    g.save(); g.fillStyle = `rgba(13,12,11,${mode.prefs.ground})`; g.beginPath(); g.roundRect(W / 2 - w0 / 2, 40 * s, w0, 40 * s, 8 * s); g.fill(); g.restore(); text(why, W / 2, 60 * s, 16 * s, "#f4eee2"); return;
+    g.save(); g.fillStyle = `rgba(0,0,0,${mode.prefs.ground})`; g.fillRect(W / 2 - w0 / 2, 40 * s, w0, 40 * s); g.restore(); text(why, W / 2, 60 * s, 16 * s); return;
   }
-  g.save(); g.fillStyle = `rgba(13,12,11,${Math.min(mode.prefs.ground, 0.86)})`; g.beginPath(); g.roundRect(bx, by, bw, bh, 8 * s); g.fill();
+  g.save(); g.fillStyle = `rgba(8,8,8,${Math.min(mode.prefs.ground, 0.86)})`; g.fillRect(bx, by, bw, bh); g.strokeStyle = "rgba(255,255,255,.13)"; g.lineWidth = 1; g.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
   const whole = area.view === 2, key = ((mode.prefs && mode.prefs.keys.map) || "").replace("Control", "Ctrl"), yT = by + top / 2, yF = by + bh - foot / 2;
   const plain = (str, x, y, size, color, align, weight = 500) => { g.font = `${weight} ${size}px ${FACE}`; g.textAlign = align; g.textBaseline = "middle"; g.fillStyle = color; g.fillText(str, x, y); return g.measureText(str).width; };
-  const tw = plain((model && model.place) || "", bx + 18 * s, yT, 17 * s, "#fff6e4", "left", 650);
-  plain(say(whole ? "The whole area" : "Around you"), bx + 32 * s + tw, yT, 14 * s, "#c4bbaa", "left"); plain(`${key}: ${say("next view")}`, bx + bw - 18 * s, yT, 14 * s, "#c4bbaa", "right");
+  plain((model && model.place) || "", ox, yT, 19 * s, "#e6e6e6", "center", 600);
+  plain(say(whole ? "The whole area" : "Around you"), bx + 18 * s, yT, 15 * s, "#a0a0a0", "left"); plain(`${key}: ${say("next view")}`, bx + bw - 18 * s, yT, 15 * s, "#a0a0a0", "right");
   g.save(); g.beginPath(); g.rect(bx, by + top, bw, ih); g.clip();
   const feet = nav.me[2] - 95, C = NavMesh.CELL, now = performance.now();
   if (!area.img || (Math.abs(feet - area.imgZ) > 200 && now - area.imgAt > 1000)) { area.img = areaPicture(feet); area.imgZ = feet; area.imgAt = now; }
@@ -143,31 +142,28 @@ function drawArea(main, others, w, enemies, W, H, s, mb) {
   g.imageSmoothingEnabled = true; g.drawImage(area.img, ix, iy, G.H * C * k, G.W * C * k);
   if (trail && trail.zone === area.zone) { // where you've all been
     g.beginPath(); for (const p of trail.pts) { const q = p[3] >= 0 && trail.pts[p[3]]; if (!q || Math.abs(p[2]) > 1e6 || Math.abs(q[2]) > 1e6) continue; g.moveTo(...at(q)); g.lineTo(...at(p)); }
-    g.strokeStyle = "rgba(127,207,131,.55)"; g.lineWidth = 2 * s; g.stroke();
+    g.strokeStyle = "rgba(127,207,131,.45)"; g.lineWidth = 2 * s; g.stroke();
   }
-  if (w) { g.beginPath(); w.forEach((p, i) => (i ? g.lineTo(...at(p)) : g.moveTo(...at(p)))); g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = 6 * s; g.stroke(); g.strokeStyle = GOLD; g.lineWidth = 3 * s; g.stroke(); }
-  // names never on top of each other: the first one to take a place keeps it
-  const taken = [], names = [], label = (str, x, y, size, color) => { if (!str) return; g.font = `600 ${size}px ${FACE}`; const a = g.measureText(str).width / 2 + 3 * s, r = [x - a, y - size * 0.7, x + a, y + size * 0.7]; if (taken.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) return; taken.push(r); names.push([str, x, y, size, color]); };
-  if (main) { const [x, y] = at(main.p); diamond(x, y, 10 * s, GOLD); label(short(main.label, 260 * s, 14 * s), x, y + 21 * s, 14 * s, "#fff6e4"); }
-  for (const l of poi.links || []) { const to = (model && model.exits && model.exits[l.name]) || l.label; if (!to) continue; const [x, y] = at(l.p), shut = locked(l.p), ours = model && model.exitsBuild && model.exitsBuild[l.name]; exitMark(x, y, s, shut); label(shut ? `${to} · ${say("Locked")}` : to, x, y - 15 * s, 13 * s, shut ? "#ff9d86" : "#cfe2ff"); if (ours) label(short(`! ${ours.join(", ")}`, 240 * s, 13 * s), x, y - 35 * s, 13 * s, "#8fe0c8"); } // "!": something of your build is there
-  for (const a of poi.acts || []) if (a.main) { const [x, y] = at(a.p); bangMark(x, y, s); }
-  for (const n of poi.people || []) { const who = PEOPLE[n.c]; if (!who) continue; const [x, y] = at(n.p); dotAt(x, y, 4.5 * s, "#9ec7ff"); label(who, x, y - 14 * s, 13 * s, "#fff6e4"); }
-  for (const t of others) if (!t.chest) { const [x, y] = at(t.p); diamond(x, y, 7 * s, t.color); label(t.label, x, y + 16 * s, 12.5 * s, "#fff6e4"); }
-  for (const a of poi.acts || []) if (a.open === false) diamond(...at(a.p), 6 * s, /Rare/.test(a.c) ? "#ffd76a" : "#cdbb93");
-  for (const m of enemies) { const [x, y] = at(m.p), [color, r] = RANK[m.card.rank]; dotAt(x, y, r * s, color, m.on); if (m.card.rank !== "plain") label(m.card.name, x, y - 14 * s, 12.5 * s, color); }
-  const [x, y] = at(nav.me), yaw = nav.cam[4] * D; pointer(x, y, Math.atan2(-Math.cos(yaw), Math.sin(yaw)), 13 * s, "#ffffff");
-  for (const n of names) text(...n);
+  if (w) wayLine(w, at, 3 * s);
+  const T = labels(), L = words(), gp = main && at(main.p), jobs = new Map(((model && model.town) || []).map((e) => [e.who, e.items.filter((i) => i.build)]));
+  if (gp) { sign(goalSign(), gp[0], gp[1], 32 * s); T.take([gp[0] - 16 * s, gp[1] - 16 * s, gp[0] + 16 * s, gp[1] + 16 * s]); T.put(short(goalWords(L)[0], 300 * s, 16 * s), gp[0] + 22 * s, gp[1], 16 * s); }
+  if (gp && (Math.abs(gp[0] - ox) > bw / 2 || Math.abs(gp[1] - oy) > ih / 2)) { const a = Math.atan2(gp[1] - oy, gp[0] - ox), c = Math.cos(a), v = Math.sin(a), r = Math.min((bw / 2 - 62 * s) / Math.abs(c || 1e-6), (ih / 2 - 62 * s) / Math.abs(v || 1e-6)); sign(goalSign(), ox + c * r, oy + v * r, 32 * s); pointer(ox + c * (r + 34 * s), oy + v * (r + 34 * s), a, 16 * s); } // off the picture: that way
+  for (const l of poi.links || []) { const to = (model && model.exits && model.exits[l.name]) || l.label; if (!to) continue; const [x, y] = at(l.p); if (gp && Math.hypot(x - gp[0], y - gp[1]) < 20 * s) continue; const shut = locked(l.p), ours = model && model.exitsBuild && model.exitsBuild[l.name]; sign(shut ? "deny" : "exit", x, y, 22 * s); T.put(shut ? `${to} (${say("Locked")})` : to, x + 16 * s, y, 14 * s, shut ? "#ff8a76" : GREY); if (ours && T.put(short(ours.join(", "), 260 * s, 13.5 * s), x + 34 * s, y + 19 * s, 13.5 * s, MINT)) buildMark(x + 23 * s, y + 19 * s, 7.5 * s); } // something of your build is there
+  for (const a of poi.acts || []) if (a.main) { const [x, y] = at(a.p); sign("main", x, y, 24 * s); }
+  for (const n of poi.people || []) { const who = PEOPLE[n.c]; if (!who) continue; const [x, y] = at(n.p), xs = jobs.get(who) || []; if (gp && Math.hypot(x - gp[0], y - gp[1]) < 12 * s) continue; if (xs.length) buildMark(x, y, 9 * s); else dotAt(x, y, 4.5 * s, "#6d74e0"); T.put(xs.length ? `${L.name(who)}: ${xs[0].text}` : L.name(who), x + 14 * s, y, 14 * s, xs.length ? MINT : GREY); }
+  for (const t of others) if (!t.chest && !t.who) { const [x, y] = at(t.p); sign(t.sign, x, y, 22 * s, t.color); T.put(t.label, x + 16 * s, y, 14 * s, GREY); }
+  for (const a of poi.acts || []) if (a.open === false) sign("spot", ...at(a.p), 15 * s, /Rare/.test(a.c) ? "#ffcf5c" : "");
+  for (const m of enemies) { const [x, y] = at(m.p), [color, r] = RANK[m.card.rank]; dotAt(x, y, r * s, color, m.on); if (m.card.rank !== "plain") T.put(m.card.name, x, y - 15 * s, 13.5 * s, color, "center"); }
+  const [x, y] = at(nav.me), yaw = nav.cam[4] * D; pointer(x, y, Math.atan2(-Math.cos(yaw), Math.sin(yaw)), 17 * s, GOLD);
+  T.draw();
   g.restore();
   // what the marks are
-  let lx = bx + 24 * s; const item = (mark, str) => { mark(lx, yF); lx += 14 * s + plain(say(str), lx + 14 * s, yF, 13 * s, "#c4bbaa", "left") + 26 * s; };
-  item((a, b) => pointer(a, b, -Math.PI / 2, 8 * s, "#ffffff"), "You"); if (main) item((a, b) => diamond(a, b, 7 * s, GOLD), "Objective"); item((a, b) => exitMark(a, b, s), "Exit"); item((a, b) => bangMark(a, b, s * 0.8), "Main path"); item((a, b) => diamond(a, b, 6 * s, "#cdbb93"), "Chest");
+  let lx = bx + 24 * s; const item = (mark, str) => { mark(lx, yF); lx += 14 * s + plain(say(str), lx + 14 * s, yF, 13 * s, "#a0a0a0", "left") + 26 * s; };
+  item((a, b) => pointer(a, b, -Math.PI / 2, 11 * s, GOLD), "You"); if (main) item((a, b) => sign(goalSign(), a, b, 20 * s), "Objective"); item((a, b) => sign("exit", a, b, 20 * s), "Exit"); item((a, b) => sign("main", a, b, 20 * s), "Main path"); item((a, b) => sign("spot", a, b, 15 * s), "Chest"); if (model && model.build) item((a, b) => buildMark(a, b, 8 * s), "Your build");
   item((a, b) => { g.strokeStyle = "rgb(127,207,131)"; g.lineWidth = 2 * s; g.beginPath(); g.moveTo(a - 8 * s, b); g.lineTo(a + 8 * s, b); g.stroke(); }, "Where you've been");
   g.restore();
 }
-/** The game's own mark of the main path. */
-function bangMark(x, y, s) { dotAt(x, y, 9 * s, "#f0a13a"); g.font = `800 ${14 * s}px ${FACE}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#1b160c"; g.fillText("!", x, y + 0.5 * s); }
 /** The people of Ward 13 who have something for you, by their class in the game. */
-const PEOPLE = { Ava: "McCabe", Ava_AfterIntro: "McCabe", Rigs: "Rigs", Wallace: "Wallace", Whispers: "Whispers", Cass: "Cass", MudTooth: "Mudtooth", DoctorNorah: "Dr. Norah", Brabus: "Brabus", Reggie: "Reggie" };
+const PEOPLE = { Ava: "McCabe", Ava_AfterIntro: "McCabe", Rigs: "Rigs", Wallace: "Wallace", Whispers: "Whispers", Cass: "Cass", MudTooth: "Mudtooth", DoctorNorah: "Dr. Norah", Brabus: "Brabus", Reggie: "Reggie", Bo_Ward: "Bo" };
 const locked = (p) => ((poi && poi.acts) || []).some((a) => a.lock && Math.hypot(...sub(a.p, p)) < 200);
-function exitMark(x, y, s, shut) { g.fillStyle = shut ? "#ff9d86" : "#9ec7ff"; g.strokeStyle = INK; g.lineWidth = 2; g.fillRect(x - 4.5 * s, y - 4.5 * s, 9 * s, 9 * s); g.strokeRect(x - 4.5 * s, y - 4.5 * s, 9 * s, 9 * s); }
 window.hud.onMap(() => { area.view = (area.view + 1) % 3; });

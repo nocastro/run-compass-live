@@ -41,7 +41,8 @@ if ($g) { $g | group ProviderName, Id | % { "  $($_.Name): $($_.Count) times, la
   const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(ps, "utf16le").toString("base64")], { encoding: "utf8", timeout: 60000 }); console.log((r.stdout || "").trimEnd() || "  Windows didn't answer");
 }
 const electron = path.join(root, "node_modules/electron/dist/electron.exe"), data = ["map.json", "map.bin", "enemies.json"].map((f) => path.join(root, "data", f));
-function state() { let all = true; for (const [ok, s] of [[fs.existsSync(electron), "what the app runs on"], [data.every((f) => fs.existsSync(f)), "map and enemy data, made from your game"]]) { console.log(`  [${ok ? "ok" : "MISSING"}] ${s}`); all = all && ok; } return all; }
+const pictures = path.join(root, "data/pictures"), drawn = () => fs.existsSync(pictures) && fs.readdirSync(pictures).length > 500 && fs.existsSync(path.join(pictures, "t_ui_core_hud_icon_attention.webp"));
+function state() { let all = true; for (const [ok, s] of [[fs.existsSync(electron), "what the app runs on"], [data.every((f) => fs.existsSync(f)), "map and enemy data, made from your game"], [drawn(), "the items' pictures, made from your game"]]) { console.log(`  [${ok ? "ok" : "MISSING"}] ${s}`); all = all && ok; } return all; }
 if (args.includes("--check")) { const ok = state(); crashes(); process.exit(ok ? 0 : 1); }
 if (args.includes("--no-ue4ss")) {
   if (!bin || !fs.existsSync(bin)) stop('Remnant 2 (Steam) not found. Say where with --game "..."');
@@ -51,6 +52,7 @@ if (args.includes("--no-ue4ss")) {
 }
 if (!paks || !fs.existsSync(paks)) stop('Remnant 2 (Steam) not found. Say where: node install.mjs --game "D:\\...\\steamapps\\common\\Remnant2"');
 oldModOff(); if (ue4ss()) console.log("UE4SS is still on in the game, and isn't needed: node install.mjs --no-ue4ss switches it off.");
-console.log("1/2 What the app runs on"); run("npm ci --no-audit --no-fund"); if (!fs.existsSync(electron)) run("node node_modules/electron/install.js");
-console.log("2/2 Map and enemy data, from your own game files"); run(`node reader/game-data.mjs "${paks}"`);
-console.log("\nIn place now:"); if (!state()) process.exit(1); console.log("\nStart it with start.bat.");
+console.log("1/3 What the app runs on"); run("npm ci --no-audit --no-fund"); if (!fs.existsSync(electron)) run("node node_modules/electron/install.js");
+console.log("2/3 Map, enemies and pictures, from your own game files"); run(`node reader/game-data.mjs "${paks}"`);
+console.log("3/3 Unpacking the pictures"); if (spawnSync(electron, [path.join(root, "reader/pictures.js")], { cwd: root, stdio: "inherit" }).status !== 0) console.log("The pictures couldn't be unpacked: the guide works without them, with plain signs in their place."); // e.g. a graphics driver without BC7
+console.log("\nIn place now:"); state(); if (!fs.existsSync(electron) || !data.every((f) => fs.existsSync(f))) process.exit(1); console.log("\nStart it with start.bat.");

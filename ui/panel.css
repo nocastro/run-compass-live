@@ -1,53 +1,88 @@
-/* The panel on top of the game, and the small window. Dark ground so it reads over any scene, gold only for what matters now. */
+/* What's on top of the game, written as the game writes: Montserrat (its own font; ui/fonts, OFL), white for what counts and grey for the
+   rest, to the right, on a black shade that fades away. The program's window (home.css) shares the pictures, the cards and the options. */
+@font-face { font-family: "Montserrat Game"; src: url("fonts/montserrat-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: block; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "Montserrat Game"; src: url("fonts/montserrat-latin-ext-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: block; unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+2C60-2C7F, U+A720-A7FF; }
 :root {
   --ground: 0.86; --gold: #e3c06a; --mint: #8fe0c8; --ink: #f4eee2; --dim: #c4bbaa; --line: rgba(236, 224, 200, 0.16); --field: rgba(236, 224, 200, 0.09);
   --base: 14px; color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; }
-html { font: 400 var(--base) / 1.4 "Segoe UI Variable Text", "Segoe UI", sans-serif; color: var(--ink); overflow: hidden; }
+html { font: 400 var(--base) / 1.4 "Montserrat Game", Montserrat, "Segoe UI", sans-serif; color: var(--ink); overflow: hidden; }
 body { background: transparent; }
 ::selection { background: var(--gold); color: #17140e; }
 [hidden] { display: none !important; }
 .ico { width: 1.3em; height: 1.3em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
-#hud { background: rgb(17 15 13 / var(--ground)); border-radius: 0.55em; overflow: hidden auto; max-height: 100vh; transition: opacity 0.2s ease-out; }
+.ico.sign { object-fit: contain; stroke: none; }
+
+#hud { --ink: #f2f2f2; --dim: #b9b9b9; --line: rgba(255, 255, 255, 0.12); --field: #2a2a2a; --edge: #4a4a4a; display: grid; gap: 0.5em; padding-right: 0; overflow: hidden auto; max-height: 100vh; text-align: right; font-weight: 500; line-height: 1.34; color: var(--ink); text-shadow: 0 0 0.25em rgba(0, 0, 0, 0.9), 0 1px 2px rgba(0, 0, 0, 0.9); transition: opacity 0.2s ease-out; scrollbar-width: none; }
 #hud.quiet { opacity: 0.4; }
-#hud.mouse { outline: 1px solid var(--gold); outline-offset: -1px; }
-#hud::-webkit-scrollbar { width: 8px; }
-#hud::-webkit-scrollbar-thumb { background: rgba(236, 224, 200, 0.25); border-radius: 4px; }
+#hud > * { position: relative; margin: 0; padding: 0.5em 1em 0.55em 2.4em; background: linear-gradient(to left, rgb(0 0 0 / var(--ground)), rgb(0 0 0 / calc(var(--ground) * 0.82)) 45%, rgb(0 0 0 / calc(var(--ground) * 0.5)) 80%, transparent); }
+#hud > *::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 3px; background: var(--edge); }
+#hud > .now::after { background: #fff; }
+#hud p, #hud li { overflow-wrap: anywhere; }
 
-header { display: flex; align-items: baseline; gap: 0.6em; padding: 0.7em 1em 0; color: var(--dim); font-size: 0.93em; }
-header b { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-header span { margin-left: auto; white-space: nowrap; }
-.mouse header { -webkit-app-region: drag; cursor: move; padding-bottom: 0.2em; }
-
-.now { display: grid; grid-template-columns: auto 1fr auto; gap: 0 0.65em; padding: 0.55em 1em 0.75em; }
-.now > .ico { color: var(--gold); margin-top: 0.12em; width: 1.5em; height: 1.5em; }
-.now h1 { font-size: 1.2em; font-weight: 650; line-height: 1.25; text-wrap: balance; }
-.now p { color: var(--dim); margin-top: 0.2em; }
+/* the step: like the game's notices, the sign at the end of the line */
+.now { display: flex; flex-direction: row-reverse; gap: 0.7em; align-items: flex-start; }
+.now > div { flex: 1; min-width: 0; }
+.now > .ico { width: 2em; height: 2em; margin: -0.15em -0.1em 0 0; }
+.now h1 { font-size: 1.22em; font-weight: 500; line-height: 1.25; text-wrap: balance; }
+.now p { color: var(--dim); margin-top: 0.15em; }
 .now.fresh h1, .now.fresh > .ico { animation: fresh 0.9s ease-out; }
-@keyframes fresh { from { color: #fff3cc; opacity: 0.2; } }
-
-.then { padding: 0 1em 0.7em; color: var(--dim); }
+@keyframes fresh { from { opacity: 0; } }
+#hud > .then { color: var(--dim); padding-block: 0.3em; }
 .then b { font-weight: 600; color: var(--ink); }
-.row { border-top: 1px solid var(--line); padding: 0.6em 1em; }
-.finds { display: flex; flex-wrap: wrap; gap: 0.25em 1em; color: var(--dim); }
-.finds > span { display: inline-flex; align-items: center; gap: 0.35em; }
-.finds .ring, .finds .amulet, .finds .simulacrum { color: var(--ink); }
-.boss p + p, .boss ul { margin-top: 0.3em; }
-.boss h2, .opts h2 { font-size: 1em; font-weight: 650; }
-.boss h2 { margin-top: 0.6em; }
-.boss ul { padding-left: 1.1em; }
-.boss li { margin-bottom: 0.2em; }
-.boss li::marker { color: var(--gold); }
-ol { list-style: none; padding: 0; }
-ol li { display: flex; gap: 0.6em; padding: 0.3em 0; align-items: flex-start; }
-ol li > .ico { color: var(--dim); margin-top: 0.05em; }
-ol small { display: block; font-size: 0.93em; color: var(--dim); }
-.hint { color: var(--dim); display: flex; flex-wrap: wrap; gap: 0.3em 1em; }
-kbd { font: inherit; font-weight: 600; color: var(--ink); background: var(--field); border-radius: 0.3em; padding: 0 0.4em; }
+#hud h2 { font-size: 1.08em; font-weight: 500; margin: 0 0 0.15em; color: var(--ink); }
+#hud .row > p, #hud .door p { color: var(--dim); }
+#hud .row b { font-weight: 700; color: #fff; }
+#hud small { display: block; font-size: 0.92em; color: var(--dim); }
+#hud ul, #hud ol { list-style: none; padding: 0; }
+#hud li + li { margin-top: 0.4em; }
+/* a picture or a sign goes at the end of its line */
+#hud .do li, #hud .build li, #hud ol li { display: flex; flex-direction: row-reverse; gap: 0.65em; align-items: center; }
+#hud .do li > span:last-child, #hud .build li > span:last-child, #hud ol li > span { flex: 1; min-width: 0; }
+#hud ol .ico { color: var(--dim); width: 1.6em; height: 1.6em; }
+#hud .price { justify-content: flex-end; }
+#hud .finds { display: flex; flex-direction: column; gap: 0.35em; }
+#hud .finds > span { display: flex; flex-direction: row-reverse; align-items: center; gap: 0.65em; color: var(--ink); }
+#hud .finds > span > .ico { width: 1.9em; height: 1.9em; margin-inline: 0.15em; flex: none; }
+#hud .finds .have { opacity: 0.55; }
+#hud .finds .chest { color: var(--dim); }
+#hud .prism, #hud .door { display: flex; flex-direction: row-reverse; gap: 0.75em; }
+#hud .prism > div, #hud .door > div { flex: 1; min-width: 0; }
+#hud .take { color: var(--dim); text-wrap: balance; } #hud .take li + li { margin-top: 0.1em; }
+#hud .finds .pic { width: 2.2em; height: 2.2em; }
+#hud .door > .ico { width: 1.7em; height: 1.7em; }
+#hud .door::after { background: #c8362c; }
+#hud .build::after { background: var(--mint); }
+#hud .build h2 { display: flex; flex-direction: row-reverse; gap: 0.4em; align-items: center; color: var(--mint); }
+#hud .ours { margin: 0 0.4em 0 0; }
+#hud .now .ours, #hud ol .ours { display: flex; justify-content: flex-end; margin: 0.15em 0 0; }
+#hud .hint { display: flex; flex-wrap: wrap; gap: 0.3em 1em; justify-content: flex-end; color: var(--dim); }
+kbd { font: inherit; font-weight: 600; color: #e6e6e6; background: #333; border-radius: 0.2em; padding: 0.05em 0.4em; }
 
-/* with the mouse */
+/* with the mouse: solid, and its buttons are the game's menu's */
+#hud.mouse { gap: 1px; scrollbar-width: thin; scrollbar-color: #4a4a4a transparent; }
+#hud.mouse > * { background: rgb(12 12 12 / 0.95); padding-left: 1em; }
+#hud header { display: flex; align-items: baseline; gap: 0.6em; -webkit-app-region: drag; cursor: move; color: var(--dim); }
+#hud header b { font-weight: 600; font-size: 1.08em; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hud header span { margin-left: auto; white-space: nowrap; }
+#hud button { background: linear-gradient(#1c1c1c, #161616); color: #d6d6d6; border: 1px solid #3d3d3d; border-radius: 0.25em; font-weight: 500; text-shadow: none; }
+#hud button:hover { border-color: #e8e8e8; color: #fff; background: #222; }
+#hud button:active { background: #2e2e2e; }
+#hud button:focus-visible { outline: 2px solid #fff; outline-offset: 0; }
+#hud button[aria-expanded="true"], #hud button[aria-checked="true"] { background: #d9d9d9; border-color: #d9d9d9; color: #111; font-weight: 600; }
+#hud button[aria-expanded="true"] .sign { filter: invert(1); }
+#hud ol button { display: flex; flex-direction: row-reverse; align-items: center; gap: 0.65em; width: 100%; margin: 0; padding: 0.4em 0.6em; text-align: right; }
+#hud ol button > span { flex: 1; min-width: 0; }
+#hud .foot { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4em; }
+#hud .foot button { display: flex; justify-content: space-between; flex-direction: row-reverse; align-items: center; gap: 0.6em; text-align: left; padding: 0.45em 0.7em; }
+#hud .foot button:not(:has(.ico)) { justify-content: center; text-align: center; }
+#hud .opts { text-align: left; }
+#hud .opts h2 { color: var(--dim); }
+
+/* the options, here and in the program's window; and what both share */
+.row { padding: 0.6em 1em; }
 button { font: inherit; color: var(--ink); background: var(--field); border: 0; border-radius: 0.4em; padding: 0.3em 0.7em; cursor: pointer; -webkit-app-region: no-drag; }
 button:hover { background: rgba(236, 224, 200, 0.2); }
 button:active { background: rgba(236, 224, 200, 0.28); }
@@ -55,7 +90,6 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 button:disabled { opacity: 0.4; cursor: default; }
 button[aria-expanded="true"], button[aria-checked="true"] { background: var(--gold); color: #1b160c; font-weight: 600; }
 .icon { padding: 0.3em; display: inline-flex; align-self: start; }
-ol button { width: 100%; text-align: left; display: flex; gap: 0.6em; background: none; padding: 0.3em 0.4em; margin: 0 -0.4em; }
 .opts { display: grid; gap: 0.5em; }
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; }
 .opt > span:first-child { color: var(--dim); }
@@ -67,35 +101,32 @@ ol button { width: 100%; text-align: left; display: flex; gap: 0.6em; background
 .foot { display: flex; flex-wrap: wrap; gap: 0.4em; }
 .foot button { display: inline-flex; align-items: center; gap: 0.4em; }
 
-/* the small window */
-.home { background: #12110f; padding: 28px 30px; height: 100vh; }
-.home h1 { font-size: 22px; font-weight: 650; line-height: 1.25; text-wrap: balance; }
-.home p { color: var(--dim); margin-top: 8px; }
-.home dl { margin-top: 28px; display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; align-items: baseline; }
-.home dd { color: var(--dim); }
-.home .notes { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 12px; }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
-.finds small { display: block; font-size: 0.85em; color: var(--dim); }
-.prize h2 { font-size: 1em; font-weight: 650; margin-bottom: 0.3em; }
-.prize ul { padding-left: 1.1em; }
-.prize li { margin-bottom: 0.3em; }
-.prize li::marker { color: var(--gold); }
-.prize small { display: block; font-size: 0.93em; color: var(--dim); }
-.finds .have { opacity: 0.6; }
-.door { display: flex; gap: 0.65em; }
-.door > .ico { color: #ff9d86; width: 1.5em; height: 1.5em; }
-.door h2 { font-size: 1em; font-weight: 650; }
-.door p, .door small { color: var(--dim); }
-.door b { font-weight: 600; color: var(--ink); }
-.door small { display: block; font-size: 0.93em; }
-.goal h2 { font-size: 1em; font-weight: 650; }
-.goal p { color: var(--dim); }
 /* the mark of what belongs to your build */
 .ours { display: inline-flex; align-items: center; gap: 0.3em; color: var(--mint); font-weight: 600; margin-left: 0.4em; vertical-align: bottom; }
-.now .ours, ol .ours { display: flex; margin: 0.15em 0 0; }
-.finds .mine > .ico, .build h2 { color: var(--mint); }
-.finds .mine { color: var(--ink); font-weight: 600; }
-.build h2 { font-size: 1em; font-weight: 650; display: flex; gap: 0.4em; align-items: center; }
-.build ul { list-style: none; padding: 0; }
-.build li { margin-top: 0.25em; }
-.build small { display: block; font-size: 0.93em; color: var(--dim); }
+/* pictures */
+.pic { display: inline-grid; place-items: center; flex: none; width: 2.7em; height: 2.7em; border: 1px solid #3a3a3a; border-radius: 0.25em; background: linear-gradient(#1f1f1f, #121212); overflow: hidden; color: var(--dim); }
+.pic img { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; display: block; }
+.pic.tall img { object-fit: cover; object-position: 50% 42%; transform: scale(1.05); }
+.price { display: flex; flex-wrap: wrap; gap: 0 0.8em; color: var(--dim); font-size: 0.93em; font-variant-numeric: tabular-nums; }
+.price > span { display: inline-flex; align-items: center; gap: 0.2em; }
+.price .pic { width: 1.5em; height: 1.5em; background: none; border: 0; }
+.price .short, .short { color: #ff8a76; }
+.prism > .pic { width: 3.2em; height: 3.2em; }
+/* what an item is: beside the panel, and in the program's window. As the game's own item cards: black, a thin line, white on grey */
+.card { width: 25em; max-width: 100%; background: rgb(11 11 11 / 0.97); border: 1px solid #3d3d3d; border-radius: 0.2em; padding: 0.9em 1.1em 1em; color: #f2f2f2; font-weight: 500; line-height: 1.38; }
+.card header { display: flex; gap: 0.9em; padding: 0 0 0.8em; align-items: center; color: inherit; font-size: inherit; border-bottom: 1px solid #2c2c2c; }
+.card header > .pic { width: 5.4em; height: 5.4em; }
+.card header div { min-width: 0; }
+.card header span { margin: 0; white-space: normal; }
+.card h3 { font-size: 1.3em; font-weight: 500; line-height: 1.2; text-wrap: balance; }
+.card h3 em { font-style: normal; font-weight: 600; }
+.card header p, .card .note { color: #a6a6a6; font-size: 0.93em; }
+.card .own { color: #a5e0a9; } .card .mint { color: var(--mint); }
+.card .does { margin-top: 0.75em; color: #bdbdbd; } .card .does b { color: #fff; font-weight: 700; }
+.card dl { margin-top: 0.75em; display: grid; grid-template-columns: 1fr 1fr; gap: 0.1em 1.4em; }
+.card dl div { display: flex; justify-content: space-between; gap: 0.6em; padding: 0.1em 0; }
+.card dt { color: #a6a6a6; font-size: 0.93em; } .card dd { margin: 0; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.card .note { margin-top: 0.4em; }
+.card section { margin-top: 0.8em; border-top: 1px solid #2c2c2c; padding-top: 0.65em; } .card h4 { font-size: 1em; font-weight: 600; } .card section > p { color: #bdbdbd; } .card section .does { margin-top: 0.15em; }
+.card .lore { margin-top: 0.8em; font-style: italic; color: #8f8f8f; font-size: 0.93em; }

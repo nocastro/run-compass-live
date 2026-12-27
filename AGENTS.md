@@ -22,8 +22,10 @@ src/main.js ── once a second ──→ src/guide.js: the steps, from the wor
    │
 src/hud.js: the two windows on top of the game, keys, settings (overlay.json)
    ├→ ui/panel.*   the step now, options
-   └→ ui/marks.*   arrow, trail, marks; ui/map.js: map, radar, enemy card
-ui/home.*       the program's own window: how it's going, and the Build tab (src/build.js, src/gear.json; saved in build.json)
+   └→ ui/marks.*   arrow, marks; ui/map.js: map, radar, enemy card
+ui/home.*       the program's own window: Guide, Build (src/build.js, src/gear.json; saved in build.json), Items, Ward 13, Options. Opens over the game with F5 (showHome in src/main.js); closed, it waits by the clock
+src/item.js     what an item is, for the card (pure)       src/town.js   Ward 13's errands and the prism (pure)
+src/page.js     reads a build's link in a hidden window    ui/pics.js    the pictures and the card, for every page
 ui/nav-mesh.js  ways over the floors (pure)     ui/bestiary.js  enemies (pure)     ui/words.js  English and Portuguese
 ```
 
@@ -31,7 +33,7 @@ Lines from the reader (`t`):
 
 | `t` | How often | Content |
 |---|---|---|
-| `nav` | ~30/s | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera), `menu` (1 while one of the game's own screens is open, from its HUD's list: the overlay hides) |
+| `nav` | ~30/s | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera), `menu` (1 while one of the game's own screens is open, from its HUD's list: the overlay hides, except on the map screen, where `mm` is as wide as the screen, 2560x1440, and `ui/marks.js` draws the way with that same camera) |
 | `mon` | 5/s | `c` class chain, `f` faction, `p` position, `hp` 0–1, `on` targets you, `w` weak spots left |
 | `poi` | 1/s | `icons`, `links` (ways out, checkpoints), `acts` (things, chests; `lock` and `keys`, the items' classes, on what's locked; `main` where the game's own "!" is), `weak`, `people` (Ward 13) |
 | `trail` | when it grows | `pts`: x, y, z, index of the previous point |
@@ -39,7 +41,9 @@ Lines from the reader (`t`):
 
 Centimetres. The minimap's model is the world at 1:100, 10000 units lower. `me` is the middle of the body, 95 cm above the floor.
 
-`data/` is made by `reader/game-data.mjs` from the user's own game. It's game content: never commit it.
+`data/` is made by `reader/game-data.mjs` from the user's own game, and `reader/pictures.js` (Electron, WebGL) unpacks the items' pictures from it into `data/pictures/`. It's game content: never commit it.
+
+`src/gear.json` has, for each item, the number of its texts in the game's table (`e` what it does, `e2` at level 10, `q` its lore), never the text; `v` fills in the text's `{placeholders}` and `s` its numbers, both from the wiki. A sentence with a number nobody knows is left out.
 
 Facts about the game come from its own files and from remnant2.wiki.gg, never from memory: `src/places.json` (side rooms and encounters, by quest class), `src/items.json` (each boss's rewards and the way to win that gives each, what every material makes and who makes it, and the game class of every item named), `src/bosses.json` (tactics, by enemy row), `BOSS` in `src/guide.js` and `ui/bestiary.js`. The wiki gives the class in an item's `filepath` and the row in a creature's `key`: join by those, not by a name that looks alike.
 
@@ -51,18 +55,22 @@ The way over the floors joins the stops of each lift (`Elevator*` marks). With n
 
 `have` in the world file is what the character owns (`{class: quantity}`); it hides rewards and finds you already have and lists in Ward 13 what your materials can become. Some wiki pages give the material's class for the mod it makes: the test refuses that. Portuguese texts use the game's own names (`RunCompassText.json`), also inside sentences.
 
-`gear` in the world file is how far the character is: `lv` (level by class), `on` (equipped), `traits` (`[points, extra from the archetype]`, and `Archetype_X` with its level), `points` (left to spend).
+`gear` in the world file is how far the character is: `lv` (level by class), `on` (equipped), `traits` (`[points, extra from the archetype]`, and `Archetype_X` with its level), `points` (left to spend), `prisms` (`{class: {roll, xp, seg: [[row, level]]}}`: whether three choices are waiting, the experience not used yet, what's on it).
+
+`src/town.js`: an errand is only said when it can be paid for now, from one purse, the build's first. The prism's levels cost 5000 + 300 for each one before (the wiki); a fusion wants both its bonuses at +5.
 
 `src/build.js` (pure) is the Build tab: `parse` finds every item name of `src/gear.json` in a pasted text (English or the game's language; one word only counts alone on its line or after a label), `status` compares it with `have` and `gear` and orders the next steps, `mark` puts the build's "!" on finds, rewards, crafts, steps and ways out. Where an item is in this world comes from the events the game rolled (`rolled`). `src/gear.json` has each item's class, kind and where it comes from in both languages, with the game's names between braces; some wiki pages give the material's class for what it makes: the test refuses that. Upgrade costs are from the wiki (Rigs, Dwell).
 
-The build's "!" is mint and in a diamond; the game's own "!" (main path) is orange and round. Don't mix them.
+The build's "!" is mint and in a diamond; the game's own "!" is a white disc (someone to see) or orange (main path). The reader can't tell when the game shows its own disc on someone, so ours goes a row above. Don't mix them.
 
 What the guide takes from the world: a dungeon is the area whose quest has its ID, and the quest's `ZoneID` is where its entrance is. One with a door on to somewhere else is part of the story. The exceptions, from the wiki, are the constants at the top of `src/guide.js`.
 
 ## Design rules
 
-- One thing at a time: one step, one arrow, one trail. The arrow carries distance and time, so nothing else repeats them.
-- The middle of the screen is the game. Names in the world show only when you look at the mark; nothing points from the edges.
+- It has to look like the game's own HUD, not like a program on top of it: its signs (`Pics.sign`, from the user's own game), its typeface (Montserrat, in `ui/fonts/`), white text with a soft shadow, no boxes, borders or rounded cards.
+- One thing at a time: one step, one mark: the game's disc with "!" and the errand beside it; off screen, the same disc at the edge with the game's chevron. Only the current target does that. Nothing is drawn on the floor (the user found it needless).
+- The middle of the screen is the game. Other names in the world show only when you look at the mark.
+- It shares the computer with the game: `ui/marks.js` draws only when something changed. Measure before adding anything that moves by itself.
 - Everything that can be moved is moved by a plain drag in mouse mode, and one button puts it back.
 - Every word needs its Portuguese in `ui/words.js`; the test checks it.
 - Only reading: never add writing to the game's memory.
@@ -81,18 +89,17 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 
 ## Tests
 
-- `npm test`: floors, ways, enemy cards, guide, words, settings, builds.
+- `npm test`: floors, ways, enemy cards, guide, words, settings, builds, Ward 13, the prism, the cards.
 - `electron.exe . --try`: every window loads.
-- `electron.exe tests\build-window.test.js`: the Build tab used as a person would: paste, change, remove, add.
+- `electron.exe tests\build-window.test.js`: the program's window used as a person would: paste a build, change it, look up an item.
 - `electron.exe tests\hud.test.js`: the windows follow the game's on every screen, and hide in its menus.
 - With the game and the app closed: `powershell -ExecutionPolicy Bypass -File tests\live-reader.test.ps1 -Dump <UE4SS_ObjectDump.txt>` (about 4 minutes) runs the real reader against a stand-in process laid out from the dump. The dump is game data: never commit it.
 
 ## Not verified in a live game yet
 
-- Everything the overlay draws, over the real game: map, radar, card, arrow, trail; and whether F6, F7 and F8 clash with a key the user bound.
+- Everything the overlay draws, over the real game: map, radar, card; and whether F5, F6, F7 and F8 clash with a key the user bound; and whether F5's window gives the game its focus back when it closes.
 - Doors: `Locked` was seen true on the Labyrinth's door in N'Erud and false on open ones; a door that asks for an item (`Key`) hasn't been seen yet.
 - `gear`: levels, equipped items, traits and points were read only from the stand-in process. To see in a real game: whether a weapon's `Level` is the +N on the screen, and whether a trait's `Level` already includes the archetype's points (`LevelMods`).
-- A build copied from a real build site: tested only with texts written for it.
 - What's in an area (`finds`): the names come from the quests; "picked up" relies on the loot's `Destroyed` flag and the quest's state.
 - `menu`: `screens opened` in `RunCompassReader-check.txt` names every screen met; one you play on with belongs in `PLAYING` (`RemnantMemory.cs`).
 - The five storylines and the adventures that weren't in the save used for testing: played only in worlds built from the game's files and the wiki.

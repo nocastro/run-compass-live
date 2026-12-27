@@ -8,13 +8,20 @@
   <link rel="stylesheet" href="home.css" />
 </head>
 <body class="window">
-  <!-- The program's own window: is it working and which keys, and your build. The guide itself is on top of the game. -->
-  <nav role="tablist"><button role="tab" id="tab-guide" aria-controls="guide" aria-selected="true"></button><button role="tab" id="tab-build" aria-controls="build" aria-selected="false" tabindex="-1"></button></nav>
-  <main class="home" id="guide" role="tabpanel" aria-labelledby="tab-guide"></main>
-  <main class="buildtab" id="build" role="tabpanel" aria-labelledby="tab-build" hidden></main>
+  <!-- The program's own window. On the left the pages, in the middle the page, on the right what the item you point at is. -->
+  <div class="bar"><span id="going"></span></div>
+  <nav role="tablist" aria-orientation="vertical"></nav>
+  <main id="guide" role="tabpanel" aria-labelledby="tab-guide"></main>
+  <main id="build" role="tabpanel" aria-labelledby="tab-build" hidden></main>
+  <main id="items" role="tabpanel" aria-labelledby="tab-items" hidden></main>
+  <main id="ward" role="tabpanel" aria-labelledby="tab-ward" hidden></main>
+  <main id="options" role="tabpanel" aria-labelledby="tab-options" hidden></main>
+  <aside id="detail" aria-live="polite"></aside>
   <datalist id="names"></datalist>
   <script src="words.js"></script>
   <script src="icons.js"></script>
+  <script src="pics.js"></script>
+  <script src="options.js"></script>
   <script src="home.js"></script>
 </body>
 </html>

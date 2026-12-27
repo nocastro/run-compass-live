@@ -38,6 +38,7 @@ function Try-Reader($title, $shift, $late, $flags) {
   $live = if (Test-Path $out) { ConvertFrom-Json ([IO.File]::ReadAllText($out)) }; Check ($live -and $live.here -eq 48 -and $live.meta.props.Seed -eq 777) "the world and area in RunCompassLive.json"
   Check ($live -and $live.have.Material_HexWreath -eq 3 -and $live.have.Weapon_Nightfall -eq 1 -and -not $live.have.Material_SoulSliver) "what you own: $($live.have | ConvertTo-Json -Compress)"
   $g2 = $live.gear; Check ($g2 -and $g2.lv.Weapon_Nightfall -eq 7 -and "$($g2.on)" -eq "Weapon_Nightfall" -and "$($g2.traits.Trait_Vigor)" -eq "5 3" -and "$($g2.traits.Archetype_Hunter)" -eq "9 0" -and $g2.points -eq 4) "how far it is: $($g2 | ConvertTo-Json -Compress)"
+  $pr = $g2.prisms.PrismOfVoracity; Check ($pr -and $pr.roll -eq 1 -and $pr.xp -eq 7000 -and "$($pr.seg[0]) $($pr.seg[1])" -eq "ModDuration 6 SkillDuration 2") "the prism: $($pr | ConvertTo-Json -Compress)"
   "  --- RunCompassReader-check.txt"; Get-Content (Join-Path $tmp "RunCompassReader-check.txt") -ErrorAction SilentlyContinue | Select-Object -First 6 | ForEach-Object { "  $_" }
   $log = Join-Path $tmp "RunCompassReader.log"; if (Test-Path $log) { "  --- RunCompassReader.log"; Get-Content $log | ForEach-Object { "  $_" } }
   if ($Keep) { Copy-Item (Join-Path $tmp "RunCompassReader-sample.jsonl") $Keep -Force }

@@ -207,6 +207,7 @@ public class LiveReader {
   int Q_ID = 0x330, Q_SEED = 0x338, Q_STATE = 0x33C, Q_DIFF = 0x444, Q_ZONE = 0x454, Q_RESPZONE = 0x4F0, Q_RESPLINK = 0x4F4;
   int INV_ITEMS = 0x1D8, I_SIZE = 40, I_BP = 0x8, I_HIDDEN = 0x12, I_INST = 0x18, I_SLOT = 0x14, INST_QTY = 0x2C, INST_LEVEL = 0x28;
   int T_LIST = 0x170, T_POINTS = 0xD4, T_SIZE = 0x50, T_BP = 0x38, T_LEVEL = 0x28, T_MODS = 0x8, TM_SIZE = 2, TM_LEVEL = 1;
+  int PR_SEGMENTS = 0x58, PR_ROLL = 0x6C, PR_XP = 0x84, PS_SIZE = 0x28, PS_ROW = 0, PS_LEVEL = 8;
   static bool Ptr(long v) { return v > 0x10000 && v < 0x7FFFFFFFFFFF; }
   int Q_GOALS = 0x350, G_LABEL = 0xA0, G_TEXT = 0xB8, G_HIDDEN = 0xD4, G_STATE = 0xD6;
   int SUB_QUESTID = 0x358, E_SPAWNS = 0x3F8, S_SIZE = 168, S_TYPE = 0x0, S_BP_PKG = 0x10, S_BP_ASSET = 0x18, S_DESTROYED = 0x90;
@@ -229,6 +230,7 @@ public class LiveReader {
     "Q_ID RemnantQuest.ID", "Q_SEED RemnantQuest.Seed", "Q_STATE RemnantQuest.QuestState", "Q_DIFF RemnantQuest.Difficulty", "Q_ZONE RemnantQuest.ZoneID", "Q_RESPZONE RemnantQuest.RespawnZoneID", "Q_RESPLINK RemnantQuest.RespawnLinkNameID",
     "INV_ITEMS InventoryComponent.Items", "I_SIZE InventoryItem", "I_BP InventoryItem.ItemBP", "I_HIDDEN InventoryItem.Hidden", "I_INST InventoryItem.InstanceData", "INST_QTY ItemInstanceData.Quantity", "I_SLOT InventoryItem.EquipmentSlotIndex", "INST_LEVEL ItemInstanceData.Level",
     "T_LIST TraitsComponent.Traits", "T_POINTS TraitsComponent.TraitPoints", "T_SIZE TraitInfo", "T_BP TraitInfo.TraitBP", "T_LEVEL TraitInfo.Level", "T_MODS TraitInfo.LevelMods", "TM_SIZE TraitModLevel", "TM_LEVEL TraitModLevel.Level",
+    "PR_SEGMENTS PrismStoneInstanceData.CurrentSegments", "PR_ROLL PrismStoneInstanceData.PendingRoll", "PR_XP PrismStoneInstanceData.PendingExperience", "PS_SIZE PrismSegment", "PS_ROW PrismSegment.RowName", "PS_LEVEL PrismSegment.Level",
     "Q_GOALS Quest.QuestObjectives", "G_LABEL QuestObjective.Label", "G_TEXT QuestObjective.Description", "G_HIDDEN QuestObjective.Hidden", "G_STATE QuestObjective.State",
     "SUB_QUESTID RemnantQuestSubQuest.QuestID", "E_SPAWNS RemnantQuestEntity.Spawns", "S_SIZE RemnantQuestEntityInfo", "S_DESTROYED RemnantQuestEntityInfo.Destroyed",
     "A_ROOT Actor.RootComponent", "GI_PLAYERS GameInstance.LocalPlayers", "LP_PC Player.PlayerController", "PC_PAWN PlayerController.AcknowledgedPawn", "PC_CAMERA PlayerController.PlayerCameraManager", "PC_HUD PlayerController.MyHUD", "HUD_STACK UIHud.UIActorStack", "CAM_CACHE PlayerCameraManager.CameraCachePrivate",
@@ -582,14 +584,21 @@ public class LiveReader {
   /** How far your things are: "lv" the level of each item that has one, "on" what's equipped, "traits" the points in each trait and the level
       of each archetype (the game keeps both in one list; what the archetype itself gives is in LevelMods), "points" the ones left to spend. */
   string Gear(long me, byte[] bag, int n) {
-    var lv = new SortedDictionary<string, int>(StringComparer.Ordinal); var on = new SortedSet<string>(StringComparer.Ordinal); int worn = 0, was;
+    var lv = new SortedDictionary<string, int>(StringComparer.Ordinal); var on = new SortedSet<string>(StringComparer.Ordinal); int worn = 0, was; var prisms = new StringBuilder();
     for (int i = 0; i < n; i++) {
       long bp = BitConverter.ToInt64(bag, i * I_SIZE + I_BP), inst = BitConverter.ToInt64(bag, i * I_SIZE + I_INST); if (!Ptr(bp)) continue; string name = ItemName(bp);
       int level = Ptr(inst) ? m.B(inst + INST_LEVEL) : 0; if (level > 0 && level <= 31 && (!lv.TryGetValue(name, out was) || was < level)) lv[name] = level;
       if (BitConverter.ToInt32(bag, i * I_SIZE + I_SLOT) >= 0) { worn++; on.Add(name); }
+      if (name.StartsWith("Prism") && Ptr(inst) && Chain(m.Q(inst + 0x10)).Contains("PrismStoneInstanceData")) { // what's on it, whether three choices are waiting, and its experience not used yet
+        long seg = m.Q(inst + PR_SEGMENTS); int k = Ptr(seg) ? m.I(inst + PR_SEGMENTS + 8) : 0; var xp = m.Read(inst + PR_XP, 4);
+        prisms.Append(prisms.Length > 0 ? "," : "").Append(J(name)).Append(":{\"roll\":").Append(m.B(inst + PR_ROLL) != 0 ? 1 : 0).Append(",\"xp\":").Append(xp == null ? 0 : (int)BitConverter.ToSingle(xp, 0)).Append(",\"seg\":[");
+        for (int j = 0; j < k && j < 16; j++) prisms.Append(j > 0 ? "," : "").Append('[').Append(J(m.FName(seg + (long)j * PS_SIZE + PS_ROW))).Append(',').Append(m.I(seg + (long)j * PS_SIZE + PS_LEVEL)).Append(']');
+        prisms.Append("]}");
+      }
     }
     var sb = new StringBuilder("{\"lv\":{"); foreach (var k in lv) sb.Append(sb.Length > 7 ? "," : "").Append(J(k.Key)).Append(':').Append(k.Value); sb.Append('}');
     if (worn > 0 && worn < 64) { sb.Append(",\"on\":["); bool first = true; foreach (var k in on) { sb.Append(first ? "" : ",").Append(J(k)); first = false; } sb.Append(']'); } // all of them "equipped": the field isn't what it was
+    if (prisms.Length > 0) sb.Append(",\"prisms\":{").Append(prisms).Append('}');
     int at = Field(m.Q(me + 0x10), "Traits")[0]; long t = at < 0 ? 0 : m.Q(me + at), list = Ptr(t) ? m.Q(t + T_LIST) : 0; int c = Ptr(list) ? m.I(t + T_LIST + 8) : 0;
     if (c > 0 && c < 256) {
       var tr = new SortedDictionary<string, int[]>(StringComparer.Ordinal);

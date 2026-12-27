@@ -89,6 +89,6 @@ for (const [, s] of all.matchAll(/\bsay\("([^"]+)"/g)) assert(W.PT[s], "no Portu
 for (const [a, b] of Object.entries(W.PT)) assert.deepEqual((a.match(/\{\w\}/g) || []).sort(), (b.match(/\{\w\}/g) || []).sort(), a);
 
 // the settings: anything odd in the file goes back to its default
-assert.deepEqual(clean(null).keys, KEYS); assert.equal(clean({ size: 9, trail: "line", ground: "x" }).size, OPTIONS.size[0]); assert.equal(clean({ trail: "line" }).trail, "line");
+assert.deepEqual(clean(null).keys, KEYS); assert.deepEqual(clean({ keys: { panel: "F6", map: "F9", hide: "F8" } }).keys, { window: "F5", panel: "F6", map: "F9", hide: "F8" }); // saved before there was a key for the window assert.equal(clean({ size: 9, card: "all", ground: "x" }).size, OPTIONS.size[0]); assert.equal(clean({ card: "all", trail: "line" }).card, "all");
 assert.deepEqual(clean({ keys: { panel: "F7" } }).keys, KEYS); assert.equal(clean({ keys: { panel: "Control+Shift+P" } }).keys.panel, "Control+Shift+P"); assert.equal(clean({ keys: { map: "A" } }).keys.map, "F7"); assert.equal(clean({ x: "1" }).x, null);
 console.log("OK: guide, words and settings");

@@ -8,7 +8,7 @@
   "scripts": {
     "start": "electron .",
     "game-data": "node reader/game-data.mjs",
-    "test": "node tests/nav-mesh.test.js && node tests/guide.test.js && node tests/build.test.js"
+    "test": "node tests/nav-mesh.test.js && node tests/guide.test.js && node tests/build.test.js && node tests/town.test.js"
   },
   "dependencies": {
     "electron": "45.8.2",

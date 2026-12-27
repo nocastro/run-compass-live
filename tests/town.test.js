@@ -1,0 +1,34 @@
+// Ward 13, the prism and the items' cards, on made-up characters. node tests/town.test.js
+const assert = require("assert"), T = require("../src/town"), B = require("../src/build"), I = require("../src/item"), W = require("../ui/words"), GEAR = require("../src/gear.json");
+const L = W.words("en"), c = (n, k) => B.ALL.find((g) => g.n === n && (!k || g.k === k)).c, make = (t) => B.clean({ items: B.parse(t, L).items });
+const world = (have, gear = {}) => ({ here: "town", zones: [], events: [], have: { Material_Scraps: 1000, ...have }, gear }), at = (live, b) => { const st = B.status({ build: b, live, L }); return { st, live, L }; };
+
+// one purse: 1000 scrap buys the helmet and the gloves, and what's left doesn't also pay for something else
+const b = make("Bruiser Helmet\nBruiser Gloves\nMudtooth's Tonic"), e = T.errands(at(world({}), b));
+assert.deepEqual(e.map((x) => [x.who, x.items.map((i) => i.text)]), [["Whispers", ["Buy Bruiser Helmet", "Buy Bruiser Gloves"]]]);
+assert.deepEqual(T.errands(at(world({ Material_Scraps: 2000 }), b)).map((x) => x.who), ["Whispers", "Mudtooth"]);
+assert.deepEqual(T.errands(at(world({ Material_Scraps: 10 }), b)), []); assert.deepEqual(T.errands({ live: null, st: null, L }), []);
+// without a build: the weapon you carry
+const gun = c("Tech 22"), carry = world({ [gun]: 1, Material_Iron: 25 }, { on: [gun], lv: { [gun]: 4 } });
+assert.deepEqual(T.errands(at(carry, null))[0].items[0].text, "Upgrade Tech 22 to +5"); assert.deepEqual(T.errands(at(world({ [gun]: 1, Material_Iron: 11 }, carry.gear), null)), []);
+
+// in town: a step per person, the nearest one of that name, then the World Stone; in a world, one step to go back
+const poi = { icons: [{ k: "Waypoint", p: [9, 9, 0] }], links: [], people: [{ c: "Whispers", p: [100, 0, 0] }] }, model = (status) => ({ status, steps: [{ id: "x" }], crafts: [], skipped: 0, nav: null, build: null });
+const go = (status, o = {}) => T.apply(model(status), { ...at(world({}), b), poi, me: [0, 0, 0], ...o });
+assert.deepEqual(go("town").steps.map((s) => s.id), ["t:Whispers", "t:stone"]); assert.deepEqual(go("town").nav.at, [100, 0, 0]); assert.deepEqual(go("town", { skipped: ["t:Whispers"] }).nav, { id: "t:stone", at: [9, 9, 0], text: "Go through the World Stone" });
+assert.deepEqual(go("game").steps.map((s) => s.id), ["x", "town"]); assert.deepEqual(go("game", { pinned: "town" }).steps.map((s) => s.id), ["town", "x"]); assert.equal(go("game", { skipped: ["town"] }).skipped, 1); assert.equal(go("closed").steps.length, 1);
+
+// the prism: 5000, 5300, 5600... a level, and 50000 for the last
+assert.deepEqual([1, 2, 50, 51].map(T.need), [5000, 5300, 19700, 50000]);
+const row = (n) => B.ALL.find((g) => g.k === "fragment" && g.n === n).row, pr = (seg, xp = 32947, t = "Prism of Voracity\nLongevity\nSharpshooter") => T.prism(at(world({}, { prisms: { PrismOfVoracity: { roll: 0, xp, seg } } }), make(t)));
+assert.deepEqual([pr([]).ready, pr([]).level, pr([]).uses], [5, 0, true]); assert.equal(pr([], 4999).ready, 0); assert.deepEqual(pr([]).take.map((x) => x.name), ["Mod Duration", "Skill Duration"]);
+assert.deepEqual(pr([[row("Mod Duration"), 6]]).take.map((x) => x.name), ["Skill Duration"]); assert.deepEqual(pr([[row("Mod Duration"), 6], [row("Skill Duration"), 5]]).take.map((x) => x.name), ["Longevity"]);
+assert.equal(T.prism(at(world({}), b)), null); assert.equal(pr([], 9000, "Vigor").uses, null);
+
+// cards: numbers filled in and marked, a sentence with an unknown number left out, tags never shown
+assert.deepEqual(I.rich("Up by <stat>{a}%</>. Lasts {b}s. Ends.", { a: "10-20" }, L), [["Up by ", false], ["10 to 20%", true], [". Ends.", false]]); assert.deepEqual(I.rich("", {}, L), []);
+const texts = Object.fromEntries(GEAR.flatMap((g) => [g.e, g.e2, g.q, g.m && g.m.e]).filter(Boolean).map((h) => [h, "Does <stat>{x}</> things."]));
+for (const g of B.ALL) { const id = `${g.k}:${g.n}`, card = I.card(id, { L: W.words("pt", texts), live: null }); assert(card && card.name && card.kind, id); assert(!/[{}<>]/.test(JSON.stringify([card.text, card.lines, card.how, card.lore])), id); }
+assert.equal(I.card("nothing:at all", { L, live: null }), null); assert.equal(I.card(gun, { L, live: carry }).level, 4); assert.equal(I.card(gun, { L, live: carry }).own, true);
+const list = I.list({ L, live: carry, spots: new Map() }); assert(list.length > 850); assert.equal(list.find((x) => x.cls === gun).own, true);
+console.log("OK: Ward 13, the prism and the cards");

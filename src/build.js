@@ -5,7 +5,7 @@ const GEAR = require("./gear.json");
 const ITEMS = require("./items.json"), PLACES = require("./places.json");
 const base = (s) => String(s || "").split("/").pop().split(".").pop().replace(/_C$/, "");
 const fold = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^a-z0-9'+]+/g, " ").replace(/(^|\s)'+|'+(?=\s|$)/g, "$1").trim();
-const ORDER = ["arch", "skill", "trait", "long", "melee", "hand", "mod", "mutator", "head", "body", "legs", "hands", "relic", "fragment", "legendary", "amulet", "ring", "concoction", "use"];
+const ORDER = ["arch", "skill", "trait", "long", "melee", "hand", "mod", "mutator", "head", "body", "legs", "hands", "relic", "prism", "fusion", "fragment", "legendary", "amulet", "ring", "concoction", "use"];
 const WEAPON = { long: 1, melee: 1, hand: 1 };
 const ARCHES = [...new Set(GEAR.filter((g) => g.k === "engram").map((g) => g.arch))];
 /** Everything a build can name: the items, and the archetypes, told by the engram that gives them. */
@@ -14,6 +14,7 @@ const idOf = (g) => `${g.k}:${g.n}`, byId = new Map(ALL.map((g) => [idOf(g), g])
 /** Headings of a pasted page, to tell apart what has the same name (Ammo Reserves is a trait and a fragment). */
 const HEADS = { trait: /^(traits?|caracteristicas?|tracos?)\b/, fragment: /^(relic )?(fragments?|fragmentos?)\b/, mutator: /^(mutators?|mutadore?s?)\b/, ring: /^(rings?|aneis|anel)\b/, mod: /^(weapon )?mods?\b/, amulet: /^(amulets?|amuletos?)\b/ };
 
+const ALONE = /^\s*(?:lv\.?|level|n[ií]vel)?\s*[x+]?\s*(\d{1,2})\s*(?:pts?|points?|pontos?)?\s*$/i; // a line that is only a level
 const books = new Map(); // names by language: folded name -> what it can be
 function book(L) {
   const key = L.known("Vigor") + L.lang; if (books.has(key)) return books.get(key);
@@ -28,13 +29,17 @@ function book(L) {
     in English or in the game's language. A name alone on its line (or after "Ring:") counts; inside a sentence, only names of two words or more. */
 function parse(text, L) {
   const { names, longest } = book(L), found = new Map(), unknown = []; let head = "", last = null, before = 0;
-  const add = (gs, want) => { const g = gs.find((x) => x.k === head) || gs[0], id = idOf(g), was = found.get(id); if (!was) found.set(id, { id, want: 0 }); if (want) found.get(id).want = Math.max(found.get(id).want, want); return g; };
+  const over = new Set(); let at = 0;
+  const solid = new Set(), add = (gs, want) => { const g = gs.find((x) => x.k === (over.has(at) ? "trait" : head)) || gs[0], id = idOf(g), was = found.get(id); if (!was) found.set(id, { id, want: 0 }); if (want) found.get(id).want = Math.max(found.get(id).want, want); return g; };
   const top = (g, n) => (g.k === "trait" || g.k === "arch" || g.k === "mutator" ? n >= 1 && n <= 10 : WEAPON[g.k] ? n >= 1 && n <= 20 : false);
   const lines = String(text).slice(0, 400000).split(/[\r\n\t]+/).flatMap((l) => (names.has(fold(l)) ? [l] : l.split(/[;|•·]+|,(?!\d)|\s[\/–—]\s|\s-\s/))); // some names have a slash or a comma in them
-  for (const line of lines) {
-    let raw = line.replace(/https?:\/\/\S+/g, " ").trim(); if (!raw) continue;
-    const alone = /^\s*(?:lv\.?|level|n[ií]vel)?\s*[x+]?\s*(\d{1,2})\s*(?:pts?|points?|pontos?)?\s*$/i.exec(raw);
-    if (alone) { const n = +alone[1]; if (last && !last.want && top(last.g, n)) { add([last.g], n); last.want = n; before = 0; } else before = n; continue; } // the number under a trait's name, or over it
+  // a trait's points on a line of their own go under its name or over it: over it when the list starts with a number
+  const isTrait = (l) => (names.get(fold(l)) || []).some((g) => g.k === "trait"), rows = lines.map((l) => l.replace(/https?:\/\/\S+/g, " ").trim()).filter(Boolean);
+  for (let i = 0; i < rows.length; i++) if (isTrait(rows[i]) && ALONE.test(rows[i - 1] || "") && (over.has(i - 2) || !isTrait(rows[i - 2] || ""))) over.add(i);
+  for (; at < rows.length; at++) {
+    let raw = rows[at];
+    const alone = ALONE.exec(raw);
+    if (alone) { const n = +alone[1]; if (!over.has(at + 1) && last && !last.want && top(last.g, n)) { add([last.g], n); last.want = n; before = 0; } else before = n; continue; } // the number under a trait's name, or over it
     const whole = fold(raw), kind = Object.keys(HEADS).find((k) => HEADS[k].test(whole)); if (kind && !names.has(whole)) head = kind;
     let label = ""; const m = /^([^:]{2,24}):\s*(.+)$/.exec(raw); if (m && !names.has(whole)) { label = m[1]; raw = m[2]; }
     // the numbers around the name
@@ -47,12 +52,13 @@ function parse(text, L) {
         const gs = names.get(words.slice(i, i + n).join(" ")); if (!gs) continue;
         if (n < 2 && plain > n && !label) continue; // one word inside a sentence: "spirit", "barrier"...
         const g = add(gs, 0); let want = num && top(g, +num[1]) ? +num[1] : 0; if (!want && before && top(g, before) && g.k === "trait") want = before;
-        if (want) add([g], want); last = { g, want }; before = 0; took = n; hit++;
+        if (want) add([g], want); last = { g, want }; before = 0; took = n; hit++; if (plain <= n || label) solid.add(idOf(g));
       }
       i += took || 1;
     }
     if (!hit && label && HEADS[Object.keys(HEADS).find((k) => HEADS[k].test(fold(label)))] && raw.length < 60) unknown.push(raw);
   }
+  if (solid.size > 4) for (const id of found.keys()) if (!solid.has(id)) found.delete(id); // a real list: what its description only talks about isn't in it
   const rank = (x) => ORDER.indexOf(byId.get(x.id).k); // a list keeps the order it was pasted in: that's the order the points go in
   return { items: [...found.values()].map((x, i) => [x, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]), unknown: [...new Set(unknown)].slice(0, 12) };
 }
@@ -87,21 +93,25 @@ function status({ build, live, L, playing = true }) {
   if (!build || !build.items || !build.items.length) return null;
   const have = (live && live.have) || null, gear = (live && live.gear) || {}, lv = gear.lv || {}, on = gear.on ? new Set(gear.on) : null, traits = gear.traits || null, pt = L.lang === "pt";
   const zones = (live && live.zones) || [], here = playing && live ? live.here : null, spots = live ? rolled(live) : new Map(), label = (id) => { const z = zones.find((x) => x.ID === id); return z ? L.name(z.Label) : ""; };
-  const speak = (s) => String(s || "").replace(/\{([^}]+)\}/g, (all, n) => L.name(n)), many = (n) => Number(n).toLocaleString(pt ? "pt-BR" : "en-US"), own = (c) => (have && have[c]) || 0;
+  const speak = (s) => String(s || "").replace(/\{([^}]+)\}/g, (all, n) => L.name(n)).replace(/\bem Setor 13/g, "no Setor 13"), many = (n) => Number(n).toLocaleString(pt ? "pt-BR" : "en-US"), own = (c) => (have && have[c]) || 0;
   const off = new Set(build.off || []), rows = [], next = []; let points = gear.points || 0;
   for (const x of build.items) {
     const g = byId.get(x.id); if (!g || off.has(x.id)) continue;
     const r = { id: x.id, kind: g.k, name: L.name(g.n), state: "unknown", level: null, want: 0, how: "", where: "" };
-    if (g.k === "skill" || g.k === "legendary") {
+    if (r.cls = g.c || "", g.k === "fusion") {
+      r.how = L.say("On the prism: {a} and {b}, both at +5 or more", { a: L.name(g.of[0]), b: L.name(g.of[1]) });
+      if (gear.prisms) { const s = Object.values(gear.prisms).flatMap((p) => p.seg).find((s) => s[0] === g.row); r.state = s ? "have" : "missing"; if (s) r.level = r.want = s[1]; }
+    } else if (g.k === "skill" || g.k === "legendary") {
       r.how = g.k === "skill" ? L.say("{x}, level {n}", { x: L.name(g.arch), n: g.at }) : speak(pt ? g.pt : g.en);
-      const a = traits && traits["Archetype_" + g.arch]; if (g.k === "skill" && traits) r.state = a && a[0] >= g.at ? "have" : "missing";
+      const a = traits && traits["Archetype_" + g.arch]; if (g.k === "skill" && traits) r.state = a && a[0] + 1 >= g.at ? "have" : "missing";
+      if (g.k === "legendary") { r.how = L.say("The prism's bonus at level 51"); if (gear.prisms) r.state = Object.values(gear.prisms).some((p) => p.seg.some((s) => s[0] === g.row)) ? "have" : "missing"; }
     } else if (g.k === "trait") {
       const t = traits && traits[g.c]; r.want = x.want || 0;
       if (traits) { r.level = t ? t[0] + t[1] : 0; r.state = !t ? "missing" : !r.want ? "have" : r.level >= r.want ? "have" : "raise"; }
       if (traits && !t) r.how = speak(pt ? g.pt : g.en);
     } else if (g.k === "arch") {
       const a = traits && traits["Archetype_" + g.n]; r.want = 10;
-      if (a) { r.level = a[0]; r.state = a[0] >= 10 ? "have" : "raise"; if (r.state === "raise") r.how = L.say("Goes up as you kill, while it's equipped"); }
+      if (a) { r.level = Math.min(10, a[0] + 1); /* the game counts from 0 */ r.state = r.level >= 10 ? "have" : "raise"; if (r.state === "raise") r.how = L.say("Goes up as you kill, while it's equipped"); }
       else if (have) { r.state = own(g.c) ? "have" : "missing"; r.how = own(g.c) ? L.say("You have the engram: {x}", { x: L.name(g.engram) }) : speak(pt ? g.pt : g.en); }
     } else if (have) {
       r.state = own(g.c) ? "have" : "missing"; if (own(g.c) && on && on.has(g.c)) r.on = true;
@@ -124,11 +134,11 @@ function status({ build, live, L, playing = true }) {
   each((r) => r.where, (r) => step(r, "main", L.say("Get the {x}", { x: r.name }), L.say("In this world: {x}", { x: r.where }) + (r.how ? " · " + r.how : "")));
   each((r) => r.ready, (r) => step(r, "plus", L.say("Upgrade {x} to +{n}", { x: r.name, n: r.level + 1 }), L.say("With {x}, in Ward 13. You have what it takes", { x: L.name(r.who) }), "town"));
   if (on) each((r) => r.state !== "missing" && ["long", "melee", "hand", "head", "body", "legs", "hands", "relic", "amulet", "ring"].includes(r.kind) && !r.on, (r) => step(r, "go", L.say("Equip {x}", { x: r.name }), L.say("It's in your bag"), "now"));
-  each((r) => r.state === "missing" && r.how && r.kind !== "skill", (r) => step(r, "go", L.say("Get the {x}", { x: r.name }), r.how));
-  const things = rows.filter((r) => r.kind !== "trait" && r.kind !== "skill" && r.kind !== "legendary"), tr = rows.filter((r) => r.kind === "trait" && r.want);
+  each((r) => r.state === "missing" && r.how && !["skill", "fusion", "legendary"].includes(r.kind), (r) => step(r, "go", L.say("Get the {x}", { x: r.name }), r.how));
+  const things = rows.filter((r) => r.kind !== "trait" && !["skill", "legendary", "fusion"].includes(r.kind)), tr = rows.filter((r) => r.kind === "trait" && r.want);
   return {
     read: !!have, rows, next, off: build.items.filter((x) => off.has(x.id)).length, unknown: build.unknown || [], points: gear.points ?? null,
-    title: rows.filter((r) => r.kind === "arch").map((r) => r.name).join(" + "), got: things.filter((r) => r.state === "have" || r.state === "raise").length, of: things.length,
+    name: build.name || "", title: rows.filter((r) => r.kind === "arch").map((r) => r.name).join(" + "), got: things.filter((r) => r.state === "have" || r.state === "raise").length, of: things.length,
     spent: traits ? tr.reduce((n, r) => n + Math.min(r.level, r.want), 0) : null, toSpend: tr.reduce((n, r) => n + r.want, 0),
     classes: rows.filter((r) => r.state === "missing").map((r) => byId.get(r.id).c).filter(Boolean),
   };
@@ -147,7 +157,7 @@ function mark(model, st, live) {
   return {
     ...model, steps: model.steps.map((s) => { const names = s.ends ? there(at(s.ends)) : []; return names.length ? { ...s, build: names } : s; }),
     finds: flag(model.finds), crafts: flag(model.crafts), prize: model.prize && { ...model.prize, get: flag(model.prize.get) }, exitsBuild,
-    build: { next: now.slice(0, 6).map(({ kind, text, sub }) => ({ kind, text, sub })), more: Math.max(0, now.length - 6) },
+    build: { next: now.slice(0, 6).map(({ id, kind, text, sub }) => ({ id, cls: byId.get(id).c || "", kind, text, sub })), more: Math.max(0, now.length - 6) },
   };
 }
 /** A saved build, or what the window sends: only what's known, in shape. */
@@ -155,7 +165,7 @@ function clean(b) {
   if (!b || !Array.isArray(b.items)) return null;
   const seen = new Set(), items = b.items.filter((x) => x && byId.has(x.id) && !seen.has(x.id) && seen.add(x.id)).slice(0, 200).map((x) => ({ id: x.id, want: Number.isInteger(x.want) && x.want >= 0 && x.want <= 20 ? x.want : 0 }));
   const strings = (xs) => (Array.isArray(xs) ? xs.filter((x) => typeof x === "string").map((x) => x.slice(0, 80)).slice(0, 200) : []);
-  return items.length ? { items, off: strings(b.off).filter((x) => seen.has(x)), unknown: strings(b.unknown) } : null;
+  return items.length ? { items, off: strings(b.off).filter((x) => seen.has(x)), unknown: strings(b.unknown), ...(typeof b.name === "string" && b.name.trim() ? { name: b.name.trim().slice(0, 120) } : {}) } : null;
 }
 /** The build changed by hand: "want" sets a goal, "remove" and "back" take an item out and bring the removed ones back, "add" takes a name. */
 function change(b, what, id, value, L) {

@@ -93,15 +93,16 @@ static class Fake {
     Action<int, int> show = (cnt, bl) => { for (int i = 0; i < bl; i++) Q(pool + 8 * i, blocks[i]); I(guo + 0x20, objs.Count); I(guo + 0x24, cnt); I(guo + 0x28, n); I(guo + 0x2C, (cnt + 0xFFFF) >> 16); Q(guo + 0x10, chunks); };
     show(first, firstBlocks); Console.WriteLine("ready objects " + objs.Count + " names " + ids.Count + " blocks " + blocks.Count + " guo " + guo.ToString("X")); Console.Out.Flush();
     if (late > 0) { Thread.Sleep(late * 1000); show(objs.Count, blocks.Count); }
-    // what you own: a material (3 of it), another all used up, a weapon
-    long bag = New(3 * 0x28), inv = ofClass["RemnantPlayerInventoryComponent"].Find(x => RQ(x + 0x20) == me); string[] own = { "Material_HexWreath_C", "Material_SoulSliver_C", "Weapon_Nightfall_C" };
-    for (int i = 0; i < 3; i++) { long bp; if (!byPath.TryGetValue(own[i], out bp)) bp = Obj("BlueprintGeneratedClass", byPath["BlueprintGeneratedClass"], own[i], 0, 0x80); long inst = New(0x80); I(inst + P("ItemInstanceData.Quantity"), i == 0 ? 3 : 0); Q(bag + i * 0x28 + P("InventoryItem.ItemBP"), bp); Q(bag + i * 0x28 + P("InventoryItem.InstanceData"), inst);
-      I(bag + i * 0x28 + P("InventoryItem.EquipmentSlotIndex"), i == 2 ? 1 : -1); if (i == 2) B(inst + P("ItemInstanceData.Level"), 7); } // the weapon: +7, in your hands
+    // what you own: a material (3 of it), another all used up, a weapon, a prism
+    long bag = New(4 * 0x28), inv = ofClass["RemnantPlayerInventoryComponent"].Find(x => RQ(x + 0x20) == me); string[] own = { "Material_HexWreath_C", "Material_SoulSliver_C", "Weapon_Nightfall_C", "PrismOfVoracity_C" };
+    for (int i = 0; i < 4; i++) { long bp; if (!byPath.TryGetValue(own[i], out bp)) bp = Obj("BlueprintGeneratedClass", byPath["BlueprintGeneratedClass"], own[i], 0, 0x80); long inst = i == 3 ? Obj("PrismStoneInstanceData", byPath["PrismStoneInstanceData"], "Prism", me, 0x100) : New(0x80); I(inst + P("ItemInstanceData.Quantity"), i == 0 ? 3 : 0); Q(bag + i * 0x28 + P("InventoryItem.ItemBP"), bp); Q(bag + i * 0x28 + P("InventoryItem.InstanceData"), inst);
+      I(bag + i * 0x28 + P("InventoryItem.EquipmentSlotIndex"), i == 2 ? 1 : -1); if (i == 2) B(inst + P("ItemInstanceData.Level"), 7); // the weapon: +7, in your hands
+      if (i == 3) { long sg = New(2 * 0x28); Name(sg, "ModDuration"); I(sg + 8, 6); Name(sg + 0x28, "SkillDuration"); I(sg + 0x30, 2); Q(inst + P("PrismStoneInstanceData.CurrentSegments"), sg); I(inst + P("PrismStoneInstanceData.CurrentSegments") + 8, 2); B(inst + P("PrismStoneInstanceData.PendingRoll"), 1); Fl(inst + P("PrismStoneInstanceData.PendingExperience"), 7000); } } // two bonuses on it, three choices waiting
     // your traits: 5 points in one and 3 more from the archetype, the archetype's own level, 4 points left
     long tc = byPath["RemnantTraitsComponent"], tr = Obj("RemnantTraitsComponent", tc, "Traits", me, 0x1000), tl = New(2 * 0x50), up = New(16); string[] know = { "Trait_Vigor_C", "Archetype_Hunter_C" };
     for (int i = 0; i < 2; i++) { long bp; if (!byPath.TryGetValue(know[i], out bp)) bp = Obj("BlueprintGeneratedClass", byPath["BlueprintGeneratedClass"], know[i], 0, 0x80); Q(tl + i * 0x50 + P("TraitInfo.TraitBP"), bp); I(tl + i * 0x50 + P("TraitInfo.Level"), i == 0 ? 5 : 9); }
     B(up + P("TraitModLevel.Level"), 3); Q(tl + P("TraitInfo.LevelMods"), up); I(tl + P("TraitInfo.LevelMods") + 8, 1); Q(tr + P("TraitsComponent.Traits"), tl); I(tr + P("TraitsComponent.Traits") + 8, 2); I(tr + P("TraitsComponent.TraitPoints"), 4); Q(me + P("Character_Master_Player_Base_C.Traits"), tr);
-    Q(me + P("CharacterGunfire.CachedInventory"), inv); Q(inv + P("InventoryComponent.Items"), bag); I(inv + P("InventoryComponent.Items") + 8, 3);
+    Q(me + P("CharacterGunfire.CachedInventory"), inv); Q(inv + P("InventoryComponent.Items"), bag); I(inv + P("InventoryComponent.Items") + 8, 4);
     // the game's list of open screens, in turns: none, the menu, the item wheel (you play on with it)
     long hud = one("TPSHud_C"), open = New(8), menu = one("Dialog_InGameMenu_C"), stack = hud + P("UIHud.UIActorStack"); Q(pc + P("PlayerController.MyHUD"), hud); Q(stack, open);
     for (int i = 0; ; i++) { if (i % 3 > 0) Q(open, i % 3 == 1 ? menu : wheel); I(stack + 8, i % 3 == 0 ? 0 : 1); Thread.Sleep(3000); }

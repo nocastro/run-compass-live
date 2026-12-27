@@ -1,7 +1,7 @@
 "use strict";
 /* Starts everything: a small window that says how it's going, the overlay (hud.js), and, while the game runs, the memory
    reader (reader/live-reader.ps1). Once a second the guide (guide.js) works out what to do from what the reader said. */
-const { app, BrowserWindow, ipcMain, net, protocol } = require("electron");
+const { app, BrowserWindow, ipcMain, Menu, nativeImage, net, protocol, Tray } = require("electron");
 const { execFile, spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -9,6 +9,9 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 const Guide = require("./guide");
 const Build = require("./build");
+const Town = require("./town");
+const Item = require("./item");
+const { readPage, isLink } = require("./page");
 const { words } = require("../ui/words");
 const { createHud } = require("./hud");
 
@@ -39,7 +42,8 @@ const last = { nav: "", poi: null, navAt: 0 };
 // ---- the game's own screens (menu, map, trader, talk, cutscene): nothing is drawn over them. It only counts once you were seen
 // playing, so a screen the game would always keep open can't keep the guide away
 let played = false;
-function inMenu(open) { if (!open) played = true; if (hud) hud.menu(open && played); }
+const MAP = /"mm":\[(?:[^,\]]+,){8}(\d+),(\d+)\]/; // its map screen is filmed as wide as the screen; the minimap, square
+function inMenu(line) { const open = line.includes('"menu":1'); if (!open) played = true; const m = open && MAP.exec(line); if (hud) hud.menu(open && played, !!m && +m[1] > 1.2 * +m[2]); }
 
 // ---- the reader
 function startReader() {
@@ -53,7 +57,7 @@ function startReader() {
     for (const l of lines) {
       if (l[0] !== "{") continue;
       if (hud) hud.line(l);
-      if (l.startsWith('{"t":"nav"')) { last.nav = l; last.navAt = Date.now(); inMenu(l.includes('"menu":1')); } else if (l.startsWith('{"t":"poi"')) try { last.poi = JSON.parse(l); } catch { /* half a line */ }
+      if (l.startsWith('{"t":"nav"')) { last.nav = l; last.navAt = Date.now(); inMenu(l); } else if (l.startsWith('{"t":"poi"')) try { last.poi = JSON.parse(l); } catch { /* half a line */ }
     }
   });
   reader.on("close", () => { if (hud) hud.menu(false); }); // after its last line: closed from a menu, the guide would stay away
@@ -78,14 +82,27 @@ function carriedIn(w, seed) {
 }
 const BUILD = path.join(app.getPath("userData"), "build.json"); let build = null; try { build = Build.clean(JSON.parse(fs.readFileSync(BUILD, "utf8"))); } catch { /* none yet */ }
 /** What the Build tab asks for. A text with nothing known in it leaves the build as it was, and says so. */
-function onBuild(what, id, value) {
+let asked = 0;
+async function onBuild(what, id, value) {
   const t = texts(), L = words(language(), t && t.texts); let b;
-  if (what === "read") { const r = Build.parse(String(id || ""), L); b = Build.clean({ ...r, off: [] }); if (!b) return home.webContents.send("build", { failed: /^\s*https?:\/\/\S+\s*$/.test(id) ? "link" : "empty" }); }
+  if (what === "read") {
+    const link = isLink(id), mine = ++asked, no = (failed) => { if (home && !home.isDestroyed()) home.webContents.send("build", { failed }); }; let text = String(id || ""), name = "";
+    if (link) {
+      home.webContents.send("build", { opening: true });
+      const page = await readPage(link, (x) => Build.parse(x, L).items.length > 4).catch((err) => { fs.appendFileSync(LOG, `${new Date().toISOString()} page: ${err.message}\n`); return { error: "offline" }; });
+      if (mine !== asked || !home || home.isDestroyed()) return; // another one was pasted, or it was closed
+      if (page.error) return no(page.error); text = page.text; name = page.title;
+    }
+    b = Build.clean({ ...Build.parse(text, L), off: [], name }); if (!b) return no(link ? "page" : "empty");
+  }
+  else if (what === "stop") { asked++; return; }
   else b = Build.change(build, what, String(id || ""), value, L);
   build = b; try { fs.writeFileSync(BUILD, JSON.stringify(build)); } catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} build: ${err.message}\n`); }
   shown = ""; answer = what === "read"; tick(); answer = false;
 }
 let shown = "", named = "", answer = false;
+let state = null; // what the cards are written from
+const itemCard = (id) => (state ? Item.card(id, { ...state, row: state.st && state.st.rows.find((r) => r.id === id || (r.cls && r.cls === id)) }) : null);
 let sent = "", skipped = [], pinned = "", current = "", world = "";
 const language = () => { const t = texts(); return /^pt/i.test((t && t.culture) || app.getLocale()) ? "pt" : "en"; };
 function tick() {
@@ -103,6 +120,9 @@ function tick() {
   let st = null;
   try { st = Build.status({ build, live: w || (running ? null : live()), L, playing: !!w }); m = Build.mark(m, st, w); } // with the game closed: how it was when you last played
   catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} build: ${err.stack}\n`); }
+  try { m = Town.apply(m, { live: w, st, poi, me, L, skipped, pinned }); m.people = Object.fromEntries(Object.keys(Town.PEOPLE).map((n) => [n, L.name(n)])); }
+  catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} town: ${err.stack}\n`); }
+  state = { st, live: w || (running ? null : live()), L };
   current = m.nav ? m.nav.id : "";
   const json = JSON.stringify(m);
   if (json !== sent) { sent = json; if (hud) hud.model(m); }
@@ -110,7 +130,7 @@ function tick() {
     const b = JSON.stringify([L.lang, st]); if (b !== shown) { shown = b; home.webContents.send("build", { lang: L.lang, status: st, live: !!w, read: answer }); }
     const n = L.lang + !!L.known("Vigor"); if (n !== named) { named = n; home.webContents.send("names", Build.names(L)); }
   }
-  if (home && !home.isDestroyed()) home.webContents.send("home", { lang: L.lang, state: readerFailed ? "failed" : running ? (w ? "following" : "open") : "waiting", place: m.place, world: m.world, log: LOG, data: fs.existsSync(path.join(ROOT, "data", "map.bin")), keys: hud ? hud.get().prefs.keys : {} });
+  if (home && !home.isDestroyed()) home.webContents.send("home", { lang: L.lang, state: readerFailed ? "failed" : running ? (w ? "following" : "open") : "waiting", place: m.place, world: m.world, log: LOG, over, data: fs.existsSync(path.join(ROOT, "data", "map.bin")), prefs: hud ? hud.get().prefs : null, taken: hud ? hud.get().taken : [], model: m });
 }
 function step(what, id) {
   if (what === "skip" && !skipped.includes(id)) { skipped.push(id); if (pinned === id) pinned = ""; }
@@ -119,12 +139,30 @@ function step(what, id) {
   tick();
 }
 
+// ---- the program's window: over the game with its key, like one of the game's own screens, or on the desktop; closed, it waits by the clock
+let over = false, tray = null;
+const ICON = path.join(ROOT, "ui", "icon.png");
+function showHome(onGame) {
+  if (!home || home.isDestroyed()) return;
+  over = !!onGame; if (home.isMinimized()) home.restore();
+  if (over) { const a = hud.area(), width = Math.min(1240, a.width - 60), height = Math.min(820, a.height - 60); home.setBounds({ x: Math.round(a.x + (a.width - width) / 2), y: Math.round(a.y + (a.height - height) / 2), width, height }); }
+  home.setAlwaysOnTop(over, "screen-saver"); home.setSkipTaskbar(over); home.show(); home.focus(); tick();
+}
+function hideHome() { if (home && !home.isDestroyed()) { home.hide(); home.setAlwaysOnTop(false); } over = false; } // Windows puts the game back in front
+function makeTray() {
+  const L = words(language()), auto = { path: process.execPath, args: [ROOT, "--hidden"] };
+  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16, quality: "best" })); tray.setToolTip("Run Compass Live"); tray.on("click", () => showHome(false));
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: L.say("Open"), click: () => showHome(false) }, { label: L.say("Start with Windows"), type: "checkbox", checked: app.getLoginItemSettings(auto).openAtLogin, click: (i) => app.setLoginItemSettings({ ...auto, openAtLogin: i.checked }) }, { type: "separator" }, { label: L.say("Quit"), click: () => app.quit() }]));
+}
+
 function openHome() {
-  home = new BrowserWindow({ width: 620, height: 760, minWidth: 460, minHeight: 470, title: "Run Compass Live", backgroundColor: "#12110f", autoHideMenuBar: true, show: false, webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true } });
+  home = new BrowserWindow({ width: 1240, height: 800, minWidth: 760, minHeight: 540, titleBarStyle: "hidden", titleBarOverlay: { color: "#0e0d0b", symbolColor: "#c4bbaa", height: 38 }, icon: ICON, title: "Run Compass Live", backgroundColor: "#12110f", autoHideMenuBar: true, show: false, webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true } });
   home.setMenu(null);
   home.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   home.webContents.on("will-navigate", (e) => e.preventDefault());
-  home.once("ready-to-show", () => { if (!TRY) home.show(); });
+  home.once("ready-to-show", () => { if (!TRY && !process.argv.includes("--hidden")) home.show(); });
+  home.on("close", (e) => { if (!TRY && !app.isQuitting) { e.preventDefault(); hideHome(); } }); // the guide goes on
+  home.on("blur", () => { if (over) hideHome(); }); // back to the game, or to another program
   home.webContents.on("did-finish-load", () => { shown = named = ""; tick(); });
   home.on("closed", () => { home = null; if (hud) hud.close(); app.quit(); });
   return home.loadURL(ORIGIN + "/ui/home.html");
@@ -132,14 +170,20 @@ function openHome() {
 
 if (!TRY && !app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on("second-instance", () => { if (home) { if (home.isMinimized()) home.restore(); home.focus(); } });
-  app.on("before-quit", () => { if (reader) reader.kill(); });
+  app.on("second-instance", () => { showHome(false); });
+  app.on("before-quit", () => { app.isQuitting = true; if (reader) reader.kill(); });
   app.whenReady().then(async () => {
     protocol.handle("rc", serve);
-    hud = createHud({ dir: app.getPath("userData"), origin: ORIGIN, onDo: step, front: !TRY });
-    ipcMain.on("build", (e, what, id, value) => { if (home && e.sender === home.webContents && ["read", "want", "remove", "back", "forget", "add"].includes(what)) onBuild(what, id, value); });
+    hud = createHud({ dir: app.getPath("userData"), origin: ORIGIN, onDo: step, item: itemCard, onWindow: () => showHome(true), front: !TRY });
+    const ours = (e) => home && !home.isDestroyed() && e.sender === home.webContents;
+    ipcMain.handle("item", (e, id) => (ours(e) ? itemCard(String(id)) : null));
+    ipcMain.handle("items", (e) => (ours(e) && state ? Item.list({ ...state, spots: state.live && state.live.events ? Build.rolled(state.live) : null }) : []));
+    ipcMain.on("home-do", (e, what, id) => { if (!ours(e)) return; if (what === "close") { if (over) hideHome(); } else if (["skip", "pin", "restore"].includes(what)) step(what, String(id || "")); });
+    ipcMain.on("home-set", (e, k, v) => { if (ours(e)) { hud.set(k, v); tick(); } });
+    ipcMain.on("build", (e, what, id, value) => { if (home && e.sender === home.webContents && ["read", "want", "remove", "back", "forget", "add", "stop"].includes(what)) onBuild(what, id, value); });
     await openHome();
     if (TRY) return tryIt();
+    makeTray();
     lookForGame(); setInterval(lookForGame, 5000); setInterval(tick, 1000);
   });
 }

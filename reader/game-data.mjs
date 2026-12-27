@@ -193,3 +193,49 @@ const write = (f, data) => { fs.writeFileSync(path.join(OUT, f + ".tmp"), data);
   write("enemies.json", JSON.stringify({ rows, classes }));
   console.log(`enemies: ${Object.keys(rows).length} stats rows, ${Object.keys(classes).length} blueprints`);
 }
+{
+  // the pictures the game shows for its items, and the ones behind its travel screen. A cooked texture: "PF_<format>", the first
+  // mip's number, how many; each mip: its data's number, the data itself when it isn't in the .ubulk, width, height, depth.
+  // They stay packed as the graphics card reads them (BC7, BC1, BC3): reader/pictures.js, run after this, turns them into .webp
+  const GEAR = JSON.parse(fs.readFileSync(path.join(here, "../src/gear.json"), "utf8")), OF = JSON.parse(fs.readFileSync(path.join(here, "../src/items.json"), "utf8")).classes;
+  const classes = new Map([...GEAR.map((g) => g.c), ...GEAR.map((g) => g.m && g.m.c), ...Object.values(OF), ...["Scraps", "Iron", "ForgedIron", "GalvanizedIron", "HardenedIron", "LumeniteCrystal", "LumeniteCorrupted", "Simulacrum", "RelicDust", "TomeOfKnowledge"].map((n) => "Material_" + n)].filter(Boolean).map((c) => [c.toLowerCase(), c]));
+  const BLOCK = { PF_BC7: 16, PF_DXT5: 16, PF_DXT1: 8 }, tex = new Map(), items = new Map();
+  for (const f of find(/\.(uasset|ubulk)$/)) {
+    const bulk = /\.ubulk$/.test(f.file), k = path.posix.basename(f.name, ".ubulk").toLowerCase();
+    if (/^(t|ui)_/.test(k)) { const t = tex.get(k) || {}; t[bulk ? "bulk" : "head"] = f; tex.set(k, t); } else if (!bulk && classes.has(k) && !items.has(k)) items.set(k, f);
+  }
+  /** The mip whose longer side is at most `side`: { format, w, h, data }, or null. */
+  const mip = (t, side) => {
+    if (!t || !t.head) return null;
+    const b = t.head.read(), at = b.indexOf("PF_", asset(b).header, "latin1"); if (at < 0) return null;
+    const end = b.indexOf(0, at), format = b.toString("latin1", at, end), W = b.readInt32LE(at - 16), H = b.readInt32LE(at - 12), size = BLOCK[format]; if (!size) return null;
+    let p = end + 9, out = 0; // after its name: the first mip, how many
+    for (let i = 0, n = b.readInt32LE(end + 5); i < n; i++) {
+      const w = Math.max(1, W >> i), h = Math.max(1, H >> i), len = Math.ceil(w / 4) * Math.ceil(h / 4) * size; p += 4; // its data's number
+      const inside = !(b.readInt32LE(p) === w && b.readInt32LE(p + 4) === h), data = inside ? b.subarray(p, p + len) : null; if (inside) p += len;
+      if (b.readInt32LE(p) !== w || b.readInt32LE(p + 4) !== h) return null; p += 12;
+      if (Math.max(w, h) <= side || i === n - 1) { const d = data || (t.bulk && t.bulk.read().subarray(out, out + len)); return d && d.length === len ? { format, w, h, data: d } : null; }
+      if (!inside) out += len;
+    }
+    return null;
+  };
+  const list = [], bin = [], of = {}, done = new Map(); let at = 0;
+  const put = (name, side) => { if (done.has(name)) return done.get(name); const m = mip(tex.get(name.toLowerCase()), side); done.set(name, !!m); if (m) { list.push([name, m.format, m.w, m.h, at, m.data.length]); bin.push(m.data); at += m.data.length; } return !!m; };
+  const trait = [...tex.keys()].filter((k) => /^t_ui_icon_trait_(archetype_)?card_/.test(k));
+  for (const [k, c] of classes) {
+    if (!items.has(k)) continue;
+    const named = asset(items.get(k).read()).names.filter((n) => n.startsWith("/Game/") && /\/T_[^/]+$/.test(n)).map((n) => n.split("/").pop());
+    const pick = named.filter((n) => /^T_(UI|Icon)/i.test(n)).sort((a, b) => /_Icon$/i.test(b) - /_Icon$/i.test(a))[0] || (/^Trait_/.test(c) && trait.find((t) => t.replace(/^.*card_/, "") === ({ trait_wayfarer: "worldwalker", trait_scholar: "elderknowledge", trait_untouchable: "evader", trait_fortify: "ironskin" }[k] || k.slice(6)))) || (/^PrismOf/.test(c) && "T_UI_Icon_Prism_01");
+    // a few were renamed with a number after the item was made, or the item doesn't name its own
+    const other = () => { const n = (pick || "").toLowerCase(), tail = k.replace(/^(weapon_|armor_|consumable_|relic_consumable_|material_)/, ""); return [...tex.keys()].find((t) => n && t.startsWith(n) && /^_?\d+$/.test(t.slice(n.length))) || [...tex.keys()].filter((t) => /^t_ui_/.test(t) && t.includes(tail)).sort((x, y) => x.length - y.length)[0] || (/^metagem_/.test(k) && [...tex.keys()].find((t) => /^t_ui_icon_gear_meta/.test(t) && !/dlc/.test(t))); };
+    if (pick && put(pick, /^t_ui_icon_trait/i.test(pick) ? 256 : 160)) of[c] = pick; else { const o = other(); if (o && put(o, 160)) of[c] = o; }
+  }
+  const back = [...tex.keys()].filter((k) => /^t_ui_travel_lockedbackground_/.test(k)); for (const k of back) put(k, 1024);
+  // the signs of the game's own HUD, map and menus (ui/pics.js SIGNS says what each is used for)
+  const signs = ["T_UI_Core_HUD_Icon_Attention", "T_UI_Core_HUD_Icon_Arrow", "T_UI_Core_HUD_Icon_WorldStone", "T_UI_Core_HUD_Icon_Exit", "T_UI_Core_HUD_Icon_Deny", "T_UI_Core_HUD_Icon_Interact", "T_UI_Icon_PickUpItem", "UI_ICON_Minimap_Zone_Objective", "UI_ICON_MiniMap_Zone_Completed",
+    "T_UI_Travel_Icon_Mode_01", "T_UI_Travel_Icon_Mode_02", "T_UI_Travel_Icon_Difficulty_01", "T_UI_Icon_Travel_Lock_Basic", "T_UI_Core_Icon_Category_Quest", "T_UI_Core_Icon_Category_Trinket", "T_UI_Core_Icon_Category_Misc", "T_Icon_Ping_GoThisWay", "T_UI_Core_Icon_Settings", "T_UI_Core_Icon_Leave"].filter((n) => !put(n, 256));
+  if (signs.length) console.log("  the game's signs not found (drawn by hand instead): " + signs.join(", "));
+  write("pictures.bin", Buffer.concat(bin)); write("pictures.json", JSON.stringify({ of, list }));
+  console.log(`pictures: ${list.length} for ${Object.keys(of).length} of ${classes.size} items, ${(at / 1048576).toFixed(1)} MB packed`);
+  console.log("  without one: " + [...classes.values()].filter((c) => !of[c]).join(", "));
+}

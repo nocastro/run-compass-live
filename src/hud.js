@@ -1,34 +1,33 @@
 "use strict";
 /* What's on top of Remnant 2: two see-through windows that clicks go through, shown only while the game is the window in front.
    - the panel (ui/panel.html): the step you're on;
-   - the markers (ui/marks.html), over the whole screen: the arrow, the way on the floor, the map, enemies.
+   - the markers (ui/marks.html), over the whole screen: the arrow, the map, enemies.
    src/guide.js works out what to show; reader/live-reader.ps1 says where you are.
-   Keys, while the game is in front (they can be changed in the options): F6 use the panel with the mouse, F7 the map, F8 show / hide.
-   Ctrl+Shift+M / K / O do the same. In mouse mode a click beside the panel, Esc or F6 goes back to the game. */
+   Keys, while the game is in front (they can be changed in the options): F5 the program's window over the game (main.js), F6 use the
+   panel with the mouse, F7 the map, F8 show / hide. Ctrl+Shift+B / M / K / O do the same. In mouse mode a click beside the panel, Esc or F6 goes back to the game. */
 const { BrowserWindow, app, globalShortcut, ipcMain, screen } = require("electron");
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
-const WIDTH = 348;
-const KEYS = { panel: "F6", map: "F7", hide: "F8" }, CHORDS = { panel: "Control+Shift+M", map: "Control+Shift+K", hide: "Control+Shift+O" };
+const WIDTH = 400, RIGHT = 36; // on a game 1080 high
+const KEYS = { window: "F5", panel: "F6", map: "F7", hide: "F8" }, CHORDS = { window: "Control+Shift+B", panel: "Control+Shift+M", map: "Control+Shift+K", hide: "Control+Shift+O" };
 // what can be set in the panel's options, and to what; the first is the default
 const OPTIONS = {
-  size: [1, 0.88, 1.15, 1.3], ground: [0.86, 0.6, 0.72, 0.96], panel: ["focus", "full"], arrow: [true, false], trail: ["chevrons", "line", "off"],
+  size: [1, 0.88, 1.15, 1.3], ground: [0.86, 0.6, 0.72, 0.96], panel: ["focus", "full"], arrow: [true, false],
   radar: [true, false], card: ["strong", "all", "off"], chests: [true, false], calm: [true, false],
 };
 const key = (k) => typeof k === "string" && /^(F([1-9]|1\d|2[0-4])|Insert|Delete|Home|End|PageUp|PageDown|((Control|Alt|Shift)\+)+[A-Z0-9])$/.test(k);
 /** The saved settings, with anything missing or odd back to its default. */
 function clean(p) {
-  const o = { off: false, x: null, y: null, arrowX: null, arrowY: null, met: false, keys: { ...KEYS } };
+  const o = { off: false, x: null, y: null, met: false, keys: { ...KEYS } };
   p = p && typeof p === "object" ? p : {};
   for (const k of ["off", "met"]) if (typeof p[k] === "boolean") o[k] = p[k];
-  for (const k of ["x", "y", "arrowX", "arrowY"]) if (Number.isFinite(p[k])) o[k] = p[k];
+  for (const k of ["x", "y"]) if (Number.isFinite(p[k])) o[k] = p[k];
   if (o.x === null || o.y === null) o.x = o.y = null; // half a place is none
-  if (![o.arrowX, o.arrowY].every((v) => v !== null && v >= 0 && v <= 1)) o.arrowX = o.arrowY = null;
   for (const k in OPTIONS) o[k] = OPTIONS[k].includes(p[k]) ? p[k] : OPTIONS[k][0];
   for (const k in KEYS) if (p.keys && key(p.keys[k])) o.keys[k] = p.keys[k];
-  if (new Set(Object.values(o.keys)).size < 3) o.keys = { ...KEYS };
+  if (new Set(Object.values(o.keys)).size < Object.keys(KEYS).length) o.keys = { ...KEYS };
   return o;
 }
 
@@ -49,12 +48,12 @@ function seen(line) {
   return { name, at: +width >= 640 && +height >= 360 ? screen.screenToDipRect(null, { x: +x, y: +y, width: +width, height: +height }) : null };
 }
 
-/** opts: dir (where overlay.json is kept), origin, onDo(what, id), front (false: don't watch which program is in front; tests say it) */
+/** opts: dir (where overlay.json is kept), origin, onDo(what, id), item(id) an item's card, onWindow() its key was pressed, front (false: don't watch which program is in front; tests say it) */
 function createHud(opts) {
   const file = path.join(opts.dir, "overlay.json");
   let prefs; try { prefs = clean(JSON.parse(fs.readFileSync(file, "utf8"))); } catch { prefs = clean(); }
   const save = () => { try { fs.writeFileSync(file, JSON.stringify(prefs)); } catch { /* not important */ } };
-  let panel = null, marks = null, marksReady = false, model = null, mouse = false, front = false, menu = false, game = null, fight = false, capture = false, taken = [];
+  let panel = null, marks = null, marksReady = false, model = null, mouse = false, front = false, menu = false, big = false, game = null, fight = false, capture = false, taken = [];
 
   const web = { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false };
   function make(page, title, bounds) {
@@ -67,11 +66,11 @@ function createHud(opts) {
     w.loadURL(opts.origin + page);
     return w;
   }
-  const width = () => Math.round(WIDTH * prefs.size);
   /** Where the game is on the screen: its window, or the main screen while that isn't known. */
   const area = () => game || screen.getPrimaryDisplay().bounds;
+  const width = () => Math.round(WIDTH * prefs.size * Math.max(0.85, area().height / 1080));
   /** Top right, under the game's own minimap and the notices it shows there (measured: down to 362 of 1080). */
-  function home() { const wa = area(); return { x: wa.x + wa.width - width() - 16, y: wa.y + Math.round(wa.height * 0.345) }; }
+  function home() { const wa = area(); return { x: Math.round(wa.x + wa.width - width() - (RIGHT * wa.height) / 1080), y: wa.y + Math.round(wa.height * 0.345) }; }
   function spot() {
     const on = prefs.x !== null && screen.getAllDisplays().some(({ workArea: a }) => prefs.x >= a.x - 40 && prefs.x < a.x + a.width - 80 && prefs.y >= a.y - 10 && prefs.y < a.y + a.height - 40);
     return on ? { x: prefs.x, y: prefs.y } : home();
@@ -83,7 +82,7 @@ function createHud(opts) {
     send(panel, "overlay-mode", s); if (marksReady) send(marks, "overlay-mode", s);
   }
   function show() {
-    for (const [w, want] of [[marks, !prefs.off && front && (mouse || !menu)], [panel, !prefs.off && (mouse || (front && !menu))]]) {
+    for (const [w, want] of [[marks, !prefs.off && front && (mouse || !menu || big)], [panel, !prefs.off && (mouse || (front && !menu && !(model && model.status === "loading")))]]) {
       if (!w) continue;
       if (want && !w.isVisible()) { w.showInactive(); w.setAlwaysOnTop(true, "screen-saver"); } else if (!want && w.isVisible()) w.hide();
     }
@@ -91,7 +90,7 @@ function createHud(opts) {
   }
 
   // ---- keys: taken only while the game (or the panel, in mouse mode) is in front, so they stay free everywhere else
-  const doKey = { panel: () => setMouse(!mouse), map: () => { if (marks && marks.isVisible()) send(marks, "map"); }, hide: () => { prefs.off = !prefs.off; save(); if (prefs.off && mouse) setMouse(false); show(); } };
+  const doKey = { window: () => { setMouse(false); if (opts.onWindow) opts.onWindow(); }, panel: () => setMouse(!mouse), map: () => { if (marks && marks.isVisible()) send(marks, "map"); }, hide: () => { prefs.off = !prefs.off; save(); if (prefs.off && mouse) setMouse(false); show(); } };
   let held = "";
   function keys() {
     const want = capture ? "" : front || mouse ? JSON.stringify(prefs.keys) : "-";
@@ -113,8 +112,7 @@ function createHud(opts) {
   }
   function set(k, v) {
     if (k === "keys") { if (!v || !(v.name in KEYS) || !key(v.key)) return; const other = Object.keys(KEYS).find((n) => n !== v.name && prefs.keys[n] === v.key); if (other) prefs.keys[other] = prefs.keys[v.name]; prefs.keys[v.name] = v.key; capture = false; } // the other one had it: they swap
-    else if (k === "arrowAt") { if (v && !(v.x >= 0 && v.x <= 1 && v.y >= 0 && v.y <= 1)) return; prefs.arrowX = v ? v.x : null; prefs.arrowY = v ? v.y : null; }
-    else if (k === "home") { prefs.x = prefs.y = prefs.arrowX = prefs.arrowY = null; place(); }
+    else if (k === "home") { prefs.x = prefs.y = null; place(); }
     else if (k === "defaults") { prefs = { ...clean(), met: true }; place(); }
     else if (OPTIONS[k] && OPTIONS[k].includes(v)) { prefs[k] = v; if (k === "size") resize(); }
     else return;
@@ -133,7 +131,7 @@ function createHud(opts) {
   ipcMain.on("overlay-size", (e, h) => { if (mine(e, panel)) { tall = Math.ceil(Number(h) || 0); resize(); } });
   ipcMain.on("overlay-mouse", (e, on) => { if (mine(e, panel) || mine(e, marks)) setMouse(!!on); });
   ipcMain.on("overlay-set", (e, k, v) => { if (mine(e, panel) || mine(e, marks)) { set(k, v); if (mine(e, marks) && mouse) panel.moveTop(); } });
-  ipcMain.on("overlay-touch", (e) => { if (mine(e, marks) && mouse) panel.moveTop(); }); // a click on the markers brings them up: the panel stays on top
+  ipcMain.on("overlay-tip", (e, id, y) => { if (mine(e, panel)) send(marks, "tip", { card: mouse && id && opts.item ? opts.item(String(id)) : null, y: Number(y) || 0 }); });
   ipcMain.on("overlay-capture", (e, on) => { if (mine(e, panel)) { capture = !!on; keys(); } });
   ipcMain.on("overlay-fight", (e, on) => { if (mine(e, marks) && fight !== !!on) { fight = !!on; state(); } });
   ipcMain.on("overlay-do", (e, what, id) => { if (mine(e, panel) && ["skip", "pin", "restore"].includes(what)) opts.onDo(what, String(id || "")); });
@@ -167,7 +165,7 @@ function createHud(opts) {
   app.on("will-quit", () => globalShortcut.unregisterAll());
   if (opts.front !== false) watchFront();
 
-  const tell = (m) => { model = m; send(panel, "overlay-model", m); if (marksReady) send(marks, "overlay-model", m); };
-  return { model: tell, menu: (on) => { if (on !== menu) { menu = on; show(); } }, line: (l) => { if (marksReady) send(marks, "nav", l); }, close: () => { for (const w of [panel, marks]) if (w) w.close(); }, setFront, setMouse, set, get: () => ({ prefs, mouse, front, fight, taken, panel, marks }) };
+  const tell = (m) => { const was = model && model.status; model = m; if (was !== m.status) show(); send(panel, "overlay-model", m); if (marksReady) send(marks, "overlay-model", m); };
+  return { model: tell, /* on: one of the game's screens is open; map: it's its map, where the marks stay */ menu: (on, map = false) => { if (on !== menu || map !== big) { menu = on; big = map; show(); } }, line: (l) => { if (marksReady) send(marks, "nav", l); }, close: () => { for (const w of [panel, marks]) if (w) w.close(); }, setFront, setMouse, set, area, get: () => ({ prefs, mouse, front, fight, taken, panel, marks }) };
 }
 module.exports = { createHud, clean, seen, WATCH, OPTIONS, KEYS };
