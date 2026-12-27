@@ -41,9 +41,15 @@ function card(id, { L, live, row }) {
   if (row && row.state === "missing") { if (row.where) c.where = row.here ? L.say("In this area") : L.say("In this world: {x}", { x: row.where }); if (row.how) c.how = row.how; }
   return c;
 }
+/** What it does in a few words, for who sees it for the first time: the first sentences of the game's text, or what an armor protects. */
+function gist(g, L) {
+  if (g.s && g.s.armor) return `${L.known("Armor") || L.say("Armor")} ${Number(g.s.armor).toLocaleString(L.lang === "pt" ? "pt-BR" : "en-US")}`;
+  const all = rich(L.text(g.e), g.v, L).map(([t]) => t).join("").split("\n")[0].split(/(?<=[.!?])\s+/); let s = ""; for (const x of all) { if (s && s.length + x.length > 95) break; s += (s ? " " : "") + x; }
+  return s.length > 130 ? `${s.slice(0, 126).replace(/\s+\S*$/, "")}...` : s;
+}
 /** Everything there is, for the Items page: [{ id, cls, k, name, own, where }]. where: the area of this world it's in, when the game rolled it. */
 function list({ L, live, spots }) {
   const have = live && live.have, zones = (live && live.zones) || [], at = (c) => { const z = spots && spots.has(c) && zones.find((x) => x.ID === spots.get(c)); return z ? L.name(z.Label) : ""; };
   return ALL.filter((g) => !["fusion", "legendary"].includes(g.k)).map((g) => { const own = !have || !g.c ? null : g.k === "arch" ? null : g.c in have || !!((live.gear || {}).traits || {})[g.c]; return { id: `${g.k}:${g.n}`, cls: g.c || "", k: g.k, name: L.name(g.n), own, where: own ? "" : at(g.c) }; }).sort((a, b) => a.name.localeCompare(b.name, L.lang));
 }
-module.exports = { card, list, rich, KIND };
+module.exports = { gist, card, list, rich, KIND };

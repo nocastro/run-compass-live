@@ -29,7 +29,7 @@ function doorHtml(d, say) {
   return `<section class="row door">${sign("lock")}<div><h2>${esc(say("Locked door"))}${d.to ? `: ${esc(d.to)}` : ""}</h2>${keys || `<p>${esc(d.why)}</p>`}</div></section>`;
 }
 /** What to do with someone in town: each thing with its picture and what it takes. bare: the line above already says what to do with them. */
-const doHtml = (xs, bare) => `<ul class="do">${xs.map((x) => `<li>${Pics.html(x.cls, x.id)}<span>${esc(bare ? x.name : x.text)}${x.who ? `<small>${esc(x.who)}</small>` : ""}${Pics.price(x.cost)}</span></li>`).join("")}</ul>`;
+const doHtml = (xs, bare) => `<ul class="do">${xs.map((x) => `<li>${Pics.html(x.cls, x.id)}<span>${esc(bare ? x.name : x.text)}${x.gist ? `<small>${esc(x.gist)}</small>` : ""}${x.who ? `<small>${esc(x.who)}</small>` : ""}${Pics.price(x.cost)}</span></li>`).join("")}</ul>`;
 /** The step with someone in town, as one errand: "Buy from Whispers", and under it what. Different things to do: "Talk to", and each says its own. */
 const ERRAND = { buy: "Buy from {x}", upgrade: "Upgrade with {x}", make: "Have it made by {x}" };
 function errand(now, L) { const xs = now.do || [], who = /^t:(?!stone)(.+)/.exec(now.id), one = who && xs.length && xs.every((x) => x.do === xs[0].do); return one ? { title: L.say(ERRAND[xs[0].do], { x: (model.people && model.people[who[1]]) || L.name(who[1]) }), bare: true } : { title: now.text, bare: false }; }
@@ -62,7 +62,7 @@ function draw() {
   if (mouse && options) { /* only the options: the steps come back when they close */ } else if (now) {
     const job = errand(now, L);
     s += `<section class="now ${now.id !== nowId ? "fresh" : ""}">${signOf(now)}<div><h1>${esc(job.title)}</h1>${now.sub ? `<p>${esc(now.sub)}</p>` : ""}${ours(now, say)}</div>${mouse && now.kind !== "done" ? `<button class="icon" data-do="skip" data-id="${esc(now.id)}" title="${esc(say("Skip this step"))}" aria-label="${esc(say("Skip this step"))}">${icon("skip")}</button>` : ""}${now.do ? doHtml(now.do, job.bare) : ""}</section>`; // what it's about, in the same block
-    if (model.steps[1] && !full && !mouse) s += `<p class="then" data-keep="5">${esc(say("Then"))}: <b>${esc(errand(model.steps[1], L).title)}</b></p>`;
+    if (model.steps[1] && !full && !mouse) { const next = model.steps[1], j = errand(next, L); s += `<section class="then" data-keep="5"><p>${esc(say("Then"))}: <b>${esc(j.title)}</b></p>${next.do ? doHtml(next.do.slice(0, 2), j.bare) : next.sub ? `<small>${esc(next.sub)}</small>` : ""}</section>`; }
     if (model.goal) s += `<section class="row goal" data-keep="6" aria-label="${esc(say("The game's objective"))}"><h2>${esc(model.goal.name)}</h2><p>${esc(model.goal.text)}</p></section>`;
     if (model.door) s += doorHtml(model.door, say);
     if (model.boss) s += bossHtml(model.boss, full, say);

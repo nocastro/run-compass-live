@@ -34,7 +34,7 @@ function drawTabs() {
 
 // ---- pieces
 const tile = (cls, id, name, { state = "", tag = "", sub = "", mine = false } = {}) => `<button class="tile ${state}${mine ? " mine" : ""}" data-item="${esc(id)}">${Pics.html(cls)}<span class="nm">${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${tag ? `<em>${esc(tag)}</em>` : ""}</button>`;
-const jobs = (xs, who) => `<ul class="jobs">${xs.map((x) => `<li><button class="job" data-item="${esc(x.id)}">${Pics.html(x.cls)}<span>${esc(x.text)}${x.build ? ` <i class="violet">${esc(say("From your build"))}</i>` : ""}${who && x.who ? `<small>${esc(x.who)}</small>` : ""}${x.from ? `<small>${esc(x.from)}</small>` : ""}</span>${Pics.price(x.cost)}</button></li>`).join("")}</ul>`;
+const jobs = (xs, who) => `<ul class="jobs">${xs.map((x) => `<li><button class="job" data-item="${esc(x.id)}">${Pics.html(x.cls)}<span>${esc(x.text)}${x.build ? ` <i class="violet">${esc(say("From your build"))}</i>` : ""}${who && x.who ? `<small>${esc(x.who)}</small>` : ""}${x.gist ? `<small>${esc(x.gist)}</small>` : ""}${x.from ? `<small>${esc(x.from)}</small>` : ""}</span>${Pics.price(x.cost)}</button></li>`).join("")}</ul>`;
 const bar = (n, of) => `<progress value="${n}" max="${of || 1}"></progress>`;
 
 // ---- Guide

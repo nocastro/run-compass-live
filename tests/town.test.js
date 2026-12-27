@@ -6,11 +6,13 @@ const world = (have, gear = {}) => ({ here: "town", zones: [], events: [], have:
 // one purse: 1000 scrap buys the helmet and the gloves, and what's left doesn't also pay for something else
 const b = make("Bruiser Helmet\nBruiser Gloves\nMudtooth's Tonic"), e = T.errands(at(world({}), b));
 assert.deepEqual(e.map((x) => [x.who, x.items.map((i) => i.text)]), [["Whispers", ["Buy Bruiser Helmet", "Buy Bruiser Gloves"]]]);
-assert.deepEqual(T.errands(at(world({ Material_Scraps: 2000 }), b)).map((x) => x.who), ["Whispers", "Mudtooth"]);
+// a drink is spent: only when it's a quarter at most of what's left after what stays yours. Each thing says what it does
+assert.deepEqual(T.errands(at(world({ Material_Scraps: 2774 }), b)).map((x) => x.who), ["Whispers"]); assert.deepEqual(T.errands(at(world({ Material_Scraps: 2775 }), b)).map((x) => x.who), ["Whispers", "Mudtooth"]); assert.match(e[0].items[0].gist, /^Armor \d/);
 assert.deepEqual(T.errands(at(world({ Material_Scraps: 10 }), b)), []); assert.deepEqual(T.errands({ live: null, st: null, L }), []);
 // without a build: the weapon you carry
-const gun = c("Tech 22"), carry = world({ [gun]: 1, Material_Iron: 25 }, { on: [gun], lv: { [gun]: 4 } });
-assert.deepEqual(T.errands(at(carry, null))[0].items[0].text, "Upgrade Tech 22 to +5"); assert.deepEqual(T.errands(at(world({ [gun]: 1, Material_Iron: 11 }, carry.gear), null)), []);
+const gun = c("Tech 22"), carry = world({ [gun]: 1, Material_Iron: 48, Material_Scraps: 2000 }, { on: [gun], lv: { [gun]: 4 } });
+assert.deepEqual(T.errands(at(carry, null))[0].items[0].text, "Upgrade Tech 22 to +5"); assert.deepEqual(T.errands(at(world({ [gun]: 1, Material_Iron: 47, Material_Scraps: 2000 }, carry.gear), null)), []); // it would take too much of it
+{ const mine = make("Tech 22+10"), row = (iron) => at(world({ [gun]: 1, Material_Iron: iron, Material_Scraps: 2000 }, carry.gear), mine); assert.equal(T.errands(row(48)).length, 1); assert.deepEqual(T.errands(row(47)), []); }
 
 // in town: a step per person, the nearest one of that name, then the World Stone; in a world, one step to go back
 const poi = { icons: [{ k: "Waypoint", p: [9, 9, 0] }], links: [], people: [{ c: "Whispers", p: [100, 0, 0] }] }, model = (status) => ({ status, steps: [{ id: "x" }], crafts: [], skipped: 0, nav: null, build: null });

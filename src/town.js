@@ -1,10 +1,12 @@
 "use strict";
 /* What's waiting for you in Ward 13 and on your prism. In a world: that it's worth going back, for what and with whom. In town: a
    step per person, with where they are. Only what you can pay for right now becomes a step. Pure, like guide.js. */
-const { cost, sale, ALL, MAT } = require("./build");
+const { cost, sale, free, easy, ALL, MAT } = require("./build"), { gist } = require("./item");
 const byClass = new Map(ALL.filter((g) => g.k !== "arch" && g.c).map((g) => [g.c, g])), byId = new Map(ALL.map((g) => [`${g.k}:${g.n}`, g]));
 /** Who's who, by the class the game gives them. */
 const PEOPLE = { McCabe: ["Ava", "Ava_AfterIntro"], Rigs: ["Rigs"], Wallace: ["Wallace"], Whispers: ["Whispers"], Cass: ["Cass"], Mudtooth: ["MudTooth"], "Dr. Norah": ["DoctorNorah"], Brabus: ["Brabus"], Reggie: ["Reggie"], Dwell: ["Dwell", "Dwell_Ward", "Dwell_Ward13"] };
+/** What each is for, under their name: who starts out doesn't know them. */
+const ROLE = { McCabe: "Makes weapons and mods", Rigs: "Upgrades weapons", Wallace: "Makes archetypes", Whispers: "Sells armor", Cass: "Sells rings, amulets and materials", Mudtooth: "Sells drinks", Brabus: "Sells weapons", Dwell: "Mutators and fragments" };
 const WEAPONS = { long: 1, hand: 1, melee: 1 }, n0 = (s) => Number(String(s).replace(/\D/g, ""));
 
 /** [{ who, items: [{ id, cls, do: upgrade | make | buy, text, cost: [{ name, cls, need, have }], build }] }], yours first. */
@@ -12,10 +14,10 @@ function errands({ live, st, L, crafts = [] }) {
   const have = (live && live.have) || null; if (!have) return [];
   const gear = live.gear || {}, purse = { ...have }, own = (c) => purse[c] || 0, by = new Map(), done = new Set();
   const price = (xs) => xs.map(([n, need]) => ({ name: L.name(n), cls: MAT[n], need, have: own(MAT[n]) })), pays = (xs) => xs.every((x) => x.have >= x.need);
-  const put = (who, x) => { if (done.has(x.cls) || !pays(x.cost)) return; done.add(x.cls); if (x.build) for (const c of x.cost) purse[c.cls] -= c.need; /* what's promised to one isn't there for the next */ if (!by.has(who)) by.set(who, []); by.get(who).push(x); };
+  const put = (who, x) => { if (done.has(x.cls) || !pays(x.cost)) return; done.add(x.cls); x.gist = x.do === "upgrade" ? L.say("More damage") : gist(byId.get(x.id), L); if (x.build) for (const c of x.cost) purse[c.cls] -= c.need; /* what's promised to one isn't there for the next */ if (!by.has(who)) by.set(who, []); by.get(who).push(x); };
   const rows = (st && st.rows) || [];
-  for (const r of rows) if (r.state === "raise" && r.cost) { const g = byId.get(r.id); put(r.who, { id: r.id, cls: g.c, do: "upgrade", name: `${r.name} +${r.level + 1}`, text: L.say("Upgrade {x} to +{n}", { x: r.name, n: r.level + 1 }), cost: price(cost(g, r.level)), build: true }); }
-  for (const r of rows) if (r.state === "missing") {
+  for (const r of rows) if (r.state === "raise" && r.cost && !r.save) { const g = byId.get(r.id); put(r.who, { id: r.id, cls: g.c, do: "upgrade", name: `${r.name} +${r.level + 1}`, text: L.say("Upgrade {x} to +{n}", { x: r.name, n: r.level + 1 }), cost: price(cost(g, r.level)), build: true }); }
+  for (const r of rows) if (r.state === "missing" && !r.save) {
     const g = byId.get(r.id), m = sale(g);
     if (m && PEOPLE[m.who]) put(m.who, { id: r.id, cls: g.c, do: "buy", name: r.name, text: L.say("Buy {x}", { x: r.name }), cost: price(m.cost), build: true });
   }
@@ -24,7 +26,7 @@ function errands({ live, st, L, crafts = [] }) {
     put(c.who, { id: `${g.k}:${g.n}`, cls: g.c, do: "make", name: c.name, text: L.say("Have {x} made", { x: c.name }), from: c.from, cost: price(m ? [["Lumenite Crystal", n0(m[1])], ["Scrap", n0(m[2])]] : [["Lumenite Crystal", WEAPONS[g.k] ? 7 : 5]]), build: rows.some((r) => r.id === `${g.k}:${g.n}`) });
   }
   // what you carry, when no build says what to raise
-  if (!rows.some((r) => WEAPONS[r.kind] && r.on)) for (const c of gear.on || []) { const g = byClass.get(c), lv = (gear.lv || {})[c] || 0; if (g && WEAPONS[g.k] && lv < (g.sp ? 10 : 20)) put("Rigs", { id: `${g.k}:${g.n}`, cls: c, do: "upgrade", name: `${L.name(g.n)} +${lv + 1}`, text: L.say("Upgrade {x} to +{n}", { x: L.name(g.n), n: lv + 1 }), cost: price(cost(g, lv)), build: !rows.length }); }
+  if (!rows.some((r) => WEAPONS[r.kind] && r.on)) for (const c of gear.on || []) { const g = byClass.get(c), lv = (gear.lv || {})[c] || 0; if (g && WEAPONS[g.k] && lv < (g.sp ? 10 : 20) && easy(cost(g, lv), free(have, rows))) put("Rigs", { id: `${g.k}:${g.n}`, cls: c, do: "upgrade", name: `${L.name(g.n)} +${lv + 1}`, text: L.say("Upgrade {x} to +{n}", { x: L.name(g.n), n: lv + 1 }), cost: price(cost(g, lv)), build: !rows.length }); }
   const out = [...by].map(([who, items]) => ({ who, name: L.name(who), items: items.sort((a, b) => !!b.build - !!a.build) }));
   return out.sort((a, b) => b.items.filter((x) => x.build).length - a.items.filter((x) => x.build).length);
 }
@@ -70,8 +72,8 @@ function apply(m, { live, st, poi, me, L, skipped = [], pinned = "" }) {
   const goes = list.filter((e) => e.items.some((x) => x.build)).map((e) => ({ ...e, items: e.items.filter((x) => x.build) })), ids = new Set(list.flatMap((e) => e.items.map((x) => x.id)));
   const out = { ...m, town: list, prism: pr && (pr.ready || pr.roll) ? pr : null, build: m.build && { ...m.build, next: m.build.next.filter((n) => !ids.has(n.id)) } };
   if (inTown) {
-    const steps = goes.map((e) => { const p = ((poi && poi.people) || []).filter((x) => PEOPLE[e.who].includes(x.c)).map((x) => x.p); return { id: "t:" + e.who, kind: "talk", text: L.say("Talk to {x}", { x: L.name(e.who) }), sub: p.length || !poi ? "" : L.say("no arrow: the way there isn't known yet"), do: e.items, who: e.who, at: near(p) }; });
-    steps.push({ id: "t:stone", kind: "story", text: L.say("Go through the World Stone"), sub: L.say(goes.length ? "When you're done here" : "Nothing left to do here for now"), at: stone });
+    const steps = goes.map((e) => { const p = ((poi && poi.people) || []).filter((x) => PEOPLE[e.who].includes(x.c)).map((x) => x.p); return { id: "t:" + e.who, kind: "talk", text: L.say("Talk to {x}", { x: L.name(e.who) }), sub: p.length || !poi ? (ROLE[e.who] ? L.say(ROLE[e.who]) : "") : L.say("no arrow: the way there isn't known yet"), do: e.items, who: e.who, at: near(p) }; });
+    steps.push({ id: "t:stone", kind: "story", text: L.say("Go through the World Stone"), sub: st && st.roll && st.roll[0].items.length ? L.say("In adventure mode, {x} can have {n} of what your build lacks", { x: st.roll[0].name, n: st.roll[0].items.length }) : L.say(goes.length ? "When you're done here" : "Nothing left to do here for now"), at: stone });
     const left = steps.filter((s) => s.id === "t:stone" || !skipped.includes(s.id)), i = left.findIndex((s) => s.id === pinned); if (i > 0) left.unshift(...left.splice(i, 1));
     return { ...out, steps: left.map(({ at, who, ...s }) => s), skipped: steps.length - left.length, nav: { id: left[0].id, at: left[0].at, text: left[0].text } };
   }

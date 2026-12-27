@@ -19,7 +19,7 @@ function marks({ ui, m, st, who = "", L }) {
   const cost = (j) => L.say("From your build") + (j && j.cost ? ": " + j.cost.map((c) => `${c.need.toLocaleString(L.lang === "pt" ? "pt-BR" : "en-US")} ${c.name}`).join(", ") : "");
   for (const x of of("item")) {
     const r = mine.get(x.c);
-    if (x.do === BUY) { const j = job("buy", x.c); if (j && j.build) put(x, "do", cost(j)); else if (r && r.state === "missing") put(x, "yours", L.say("From your build, but you can't pay for it yet")); }
+    if (x.do === BUY) { const j = job("buy", x.c); if (j && j.build) put(x, "do", cost(j)); else if (r && r.state === "missing") put(x, "yours", r.save ? r.line : L.say("From your build, but you can't pay for it yet")); }
     else if (x.do === UPGRADE) { const j = job("upgrade", x.c); if (j) put(x, j.build ? "do" : "yours", j.text); }
     else if (x.do === SELL) { if (r) put(x, "keep", L.say("From your build: don't sell it")); }
     else if (x.do === EQUIP && r && r.wear) put(x, "do", L.say("Equip {x}", { x: r.name }));

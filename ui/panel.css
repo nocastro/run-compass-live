@@ -31,6 +31,7 @@ body { background: transparent; }
 .now.fresh h1, .now.fresh > .ico { animation: fresh 0.9s ease-out; }
 @keyframes fresh { from { opacity: 0; } }
 #hud > .then { color: var(--dim); padding-block: 0.3em; }
+#hud > .then .do { margin-top: 0.3em; } #hud .then .do li > .pic { width: 2.1em; height: 2.1em; } .then .do span { color: var(--ink); }
 .then b { font-weight: 600; color: var(--ink); }
 #hud h2 { font-size: 1.08em; font-weight: 500; margin: 0 0 0.15em; color: var(--ink); }
 #hud .row > p, #hud .door p { color: var(--dim); }

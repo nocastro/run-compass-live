@@ -65,6 +65,12 @@ function parse(text, L) {
 
 // ---- upgrades: what each level costs (remnant2.wiki.gg: Rigs, Dwell)
 const IRON = ["Iron", "Forged Iron", "Galvanized Iron", "Hardened Iron"], MAT = { Iron: "Material_Iron", "Forged Iron": "Material_ForgedIron", "Galvanized Iron": "Material_GalvanizedIron", "Hardened Iron": "Material_HardenedIron", "Lumenite Crystal": "Material_LumeniteCrystal", "Corrupted Lumenite Crystal": "Material_LumeniteCorrupted", Simulacrum: "Material_Simulacrum", Scrap: "Material_Scraps", "Relic Dust": "Material_RelicDust" };
+/* What's worth spending, for someone who has little: first what's bought once and stays yours. What's spent again and again (the next +1 of a
+   weapon, a drink for an hour) only when it takes a quarter at most of what's left over after that. Our judgement, not a rule of the game. */
+const DRINK = /^(concoction|use)$/;
+/** What's free of each material, by its English name: what you have less what the build's own things for sale cost. */
+function free(have, rows) { const left = Object.fromEntries(Object.entries(MAT).map(([n, c]) => [n, (have && have[c]) || 0])); for (const r of rows) { const g = byId.get(r.id), m = r.state === "missing" && !DRINK.test(g.k) && sale(g); if (m) for (const [n, k] of m.cost) left[n] -= k; } return left; }
+const easy = (xs, left) => xs.every(([n, k]) => k * 4 <= left[n]);
 /** Who sells it in Ward 13, and for how much; null when nobody does, or only after something else: with a condition after the price it may not be on sale yet. */
 const sale = (g) => { const m = /^Purchased from \{?([\w. ]+?)\}? in \{Ward 13\} for ([\d,.]+) \{(Scrap|Relic Dust)\}(?: and ([\d,.]+) \{(Scrap|Relic Dust)\})?\.?$/.exec(g.en || ""), n = (x) => Number(x.replace(/\D/g, "")); return m && { who: m[1], cost: [[m[3], n(m[2])], ...(m[5] ? [[m[5], n(m[4])]] : [])] }; };
 const SPECIAL = [[0, 5, 2], [0, 10, 2], [0, 15, 2], [1, 15, 2], [1, 20, 3], [2, 15, 3], [2, 20, 3], [3, 15, 4], [3, 20, 4]], MUTATOR = [[1, 250], [1, 300], [2, 300], [2, 400], [2, 400], [3, 500], [3, 500], [3, 600], [3, 750], [5, 1000]];
@@ -132,14 +138,15 @@ function status({ build, live, L, playing = true }) {
   }
   // each in one line: can it be had now, from whom and for how much, or what's in the way. get: have | now | world (it's in this one) | later
   const deeper = (g) => (gear.prisms ? g.of.map((n) => { const row = (ALL.find((x) => x.k === "fragment" && x.n === n) || {}).row, s = Object.values(gear.prisms).flatMap((p) => p.seg).find((s) => s[0] === row); return `${L.name(n)} ${Math.min(5, s ? s[1] : 0)}/5`; }).join(" · ") : L.say("Missing"));
+  const left = free(have, rows); for (const r of rows) { const g = byId.get(r.id), m = r.state === "missing" && DRINK.test(g.k) && sale(g); if (r.ready) r.save = !easy(cost(g, r.level), left); else if (m) r.save = !easy(m.cost, left); }
   for (const r of rows) {
     const g = byId.get(r.id), sell = sale(g), craft = ITEMS.crafts.find((c) => c[2] === g.n); if (r.state === "unknown") continue;
     const set = (get, line) => { r.get = get; r.line = line; };
     if (r.kind === "skill" && r.wear) set("now", L.say("Unlocked: choose it in the {x}", { x: L.say("Archetype tab") }));
     else if (r.kind === "trait" && r.state === "raise") set(!r.free && gear.points > 0 ? "now" : "have", r.free ? r.how : gear.points > 0 ? L.say("Put points in it now") : L.say("Needs trait points"));
-    else if (r.cost) { const short = r.cost.filter((c) => c.have < c.need); set(r.ready ? "now" : "have", r.ready ? L.say("{x} upgrades it now", { x: L.name(r.who) }) : L.say("For +{n} you need {x}", { n: r.level + 1, x: short.map((c) => `${many(c.need - c.have)} ${c.name}`).join(", ") })); }
+    else if (r.cost) { const short = r.cost.filter((c) => c.have < c.need); set(r.ready && !r.save ? "now" : "have", r.ready && r.save ? L.say("Good for now: save up before +{n}", { n: r.level + 1 }) : r.ready ? L.say("{x} upgrades it now", { x: L.name(r.who) }) : L.say("For +{n} you need {x}", { n: r.level + 1, x: short.map((c) => `${many(c.need - c.have)} ${c.name}`).join(", ") })); }
     else if (r.state !== "missing") set("have", r.on ? L.say("equipped") : r.kind === "arch" ? L.say("Level {n} of 10", { n: r.level }) : r.kind === "trait" ? L.say("Done") : on && ["long", "melee", "hand", "head", "body", "legs", "hands", "relic", "amulet", "ring"].includes(r.kind) ? L.say("In your bag, not equipped") : L.say("You have it"));
-    else if (sell) { const short = sell.cost.filter(([n, k]) => own(MAT[n]) < k), list = (xs, left) => xs.map(([n, k]) => `${many(left ? k - own(MAT[n]) : k)} ${L.name(n)}`).join(" + "); set(short.length ? "later" : "now", short.length ? L.say("{x} sells it: you're short of {y}", { x: L.name(sell.who), y: list(short, true) }) : L.say("Buy it now: {x}, {y}", { x: L.name(sell.who), y: list(sell.cost) })); }
+    else if (sell) { const short = sell.cost.filter(([n, k]) => own(MAT[n]) < k), list = (xs, left) => xs.map(([n, k]) => `${many(left ? k - own(MAT[n]) : k)} ${L.name(n)}`).join(" + "); set(short.length ? "later" : "now", short.length ? L.say("{x} sells it: you're short of {y}", { x: L.name(sell.who), y: list(short, true) }) : L.say(r.save ? "It can wait: {x}, {y}" : "Buy it now: {x}, {y}", { x: L.name(sell.who), y: list(sell.cost) })); }
     else if (r.make) set("now", L.say("{x} can make it: you have the material", { x: L.name(craft ? craft[3] : "McCabe") }));
     else if (r.here || r.where) set("world", r.here ? L.say("In this area") : L.say("In this world: {x}", { x: r.where }));
     else if (r.kind === "skill") { const a = traits && traits["Archetype_" + g.arch]; set("later", a ? L.say("At level {n} of {x}, you're at {m}", { n: g.at, x: L.name(g.arch), m: a[0] }) : r.how); }
@@ -154,7 +161,7 @@ function status({ build, live, L, playing = true }) {
   for (const r of rows) if (r.kind === "trait" && r.state === "raise" && !r.free && points > 0) { const n = Math.min(points, r.want - r.level); points -= n; said.add(r.id); step(r, "plus", n === 1 ? L.say("Put 1 point in {x}", { x: r.name }) : L.say("Put {n} points in {x}", { n, x: r.name }), L.say("From {a} to {b}, in the traits screen", { a: r.level, b: r.level + n }), "now", { put: n }); }
   each((r) => r.make, (r) => step(r, "main", L.say("Have it made: {x}", { x: r.name }), r.how, "town"));
   each((r) => r.where, (r) => step(r, "main", L.say("Get the {x}", { x: r.name }), L.say("In this world: {x}", { x: r.where }) + (r.how ? " · " + r.how : "")));
-  each((r) => r.ready, (r) => step(r, "plus", L.say("Upgrade {x} to +{n}", { x: r.name, n: r.level + 1 }), L.say("With {x}, in Ward 13. You have what it takes", { x: L.name(r.who) }), "town"));
+  each((r) => r.ready && !r.save, (r) => step(r, "plus", L.say("Upgrade {x} to +{n}", { x: r.name, n: r.level + 1 }), L.say("With {x}, in Ward 13. You have what it takes", { x: L.name(r.who) }), "town"));
   if (on) for (const r of rows) if (r.state !== "missing" && ["long", "melee", "hand", "head", "body", "legs", "hands", "relic", "amulet", "ring"].includes(r.kind) && !r.on) r.wear = true; // also what gets an upgrade first
   each((r) => r.kind === "skill" && r.wear, (r) => step(r, "main", L.say("Use the skill {x}", { x: r.name }), L.say("In the menu, {x}", { x: L.say("Archetype tab") }), "now", { equip: true }));
   each((r) => r.wear, (r) => step(r, "go", L.say("Equip {x}", { x: r.name }), L.say("It's in your bag"), "now", { equip: true }));
@@ -213,4 +220,4 @@ function change(b, what, id, value, L) {
 }
 /** Every name that can be added, in your language. */
 const names = (L) => [...new Set(ALL.map((g) => L.name(g.n)))].sort((a, b) => a.localeCompare(b, L.lang));
-module.exports = { parse, status, mark, clean, change, names, cost, rolled, sale, ORDER, ALL, MAT };
+module.exports = { parse, status, mark, clean, change, names, cost, rolled, sale, free, easy, ORDER, ALL, MAT };
