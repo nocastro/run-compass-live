@@ -9,6 +9,11 @@ const go = (at, x = {}) => marks({ ui: { s: "", at }, m, st, L, ...x }).map((o) 
 assert.deepEqual(go([item("Armor_Head_Hunter", 1013, 519), item("Armor_Head_Challenger", 1475, 519), item("Armor_Body_Challenger", 1591, 519), item("Armor_Gloves_Challenger", 1013, 1100)], { who: "Whispers" }), [["do", "item", 1475, ""], ["yours", "item", 1591, ""], ["do", "item", 1013, "down"]]);
 assert.deepEqual(go([item("Weapon_MachinePistol", 1013, 519, 2)]), [["keep", "item", 1013, ""]]); assert.deepEqual(go([item("Weapon_MachinePistol", 1013, 519, 3)], { who: "Rigs" }), [["do", "item", 1013, ""]]);
 assert.deepEqual(go([item("Weapon_MachinePistol", 1013, 519, 0)]), []); // in the bag, already in use: nothing to do
+// Dwell's things are on the tab of what he makes: the one to have now; too dear yet; the fragments one of the build's can come out of
+{ const recipe = (c, x) => ({ k: "recipe", c, n: "CraftingRecipe", r: [x, 517, 111, 111], in: list }), row = (kind, name, cls, state = "missing") => ({ id: `${kind}:${name}`, kind, name, cls, state });
+  const rows = [row("mutator", "Fetid Wounds", "MetaGem_FetidWounds"), row("mutator", "Battery", "MetaGem_Battery"), row("fragment", "Mod Duration", "")], town = require("../src/town").errands({ live: { have: { Material_RelicDust: 105, Material_Scraps: 4130 } }, st: { rows: rows.slice(0, 1) }, L });
+  const at = [{ k: "tab", c: "BuyTab", r: [881, 0, 158, 65] }, { k: "tab", c: "CraftTab", r: [1005, 439, 273, 67] }], dwell = (xs) => marks({ ui: { at: [...at, ...xs] }, m: { town }, st: { rows, next: [] }, who: "Dwell", L }).map((o) => [o.kind, o.k, o.r[0]]);
+  assert.deepEqual(dwell([recipe("GemContainer_RedGems_NoShare", 1010), recipe("GemContainer_YellowGems_NoShare", 1242), recipe("MetaGem_FetidWounds", 1300), recipe("MetaGem_Battery", 1589), recipe("MetaGem_Slayer", 1700)]), [["yours", "recipe", 1242], ["do", "recipe", 1300], ["yours", "recipe", 1589]]); assert.deepEqual(dwell([]), [["do", "tab", 1005]]); }
 // the talk: the answer that leads there; with somebody who has nothing for you, none
 const talk = ["Question", "Merchant", "Leave"].map((c, i) => ({ k: "option", c, r: [1223, 528 + 67 * i, 631, 67] }));
 assert.deepEqual(marks({ ui: { at: talk }, m, st, who: "Whispers", L }).map((o) => o.r[1]), [595]); assert.deepEqual(go(talk, { who: "Cass" }), []); assert.deepEqual(go(talk), []);

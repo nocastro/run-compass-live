@@ -6,7 +6,7 @@
 const EQUIP = 0, BUY = 1, SELL = 2, UPGRADE = 3; // the game's EInventoryAction: what a click on an item does there
 const ANSWER = { buy: "Merchant", upgrade: "Upgrade", make: "Craft" }, TAB = { buy: "BuyTab", upgrade: "UpgradeTab", make: "CraftTab" };
 
-const { spare } = require("./town");
+const { spare } = require("./town"), byId = new Map(require("./build").ALL.map((g) => [`${g.k}:${g.n}`, g]));
 
 /** m: the guide's model (after Town.apply). st: the build's. who: the person of Ward 13 you're with, or "".
     → [{ r, in, say, way: "" | "up" | "down", kind: do | yours | keep | on | note }], in the order they matter. */
@@ -25,7 +25,10 @@ function marks({ ui, m, st, who = "", L }) {
     else if (x.do === EQUIP && r && r.wear) put(x, "do", L.say("Equip {x}", { x: r.name }));
   }
   for (const x of of("skill")) { const r = mine.get(x.c); if (r) put(x, r.wear ? "do" : r.on ? "on" : "yours", r.wear ? L.say("Use this one") : r.on ? "" : r.line || ""); } // yours, in use, or still locked
-  for (const x of of("recipe")) { const j = job("make", x.c) || job("make", x.n); if (j) put(x, j.build ? "do" : "yours", j.text); }
+  for (const x of of("recipe")) { const j = job("make", x.c) || job("make", x.n); if (j) { put(x, j.build ? "do" : "yours", j.text); continue; }
+    const r = mine.get(x.c), col = (/^GemContainer_(\w+?)Gems/.exec(x.c) || [])[1], f = col && rows.find((r) => r.kind === "fragment" && r.state === "missing" && (byId.get(r.id) || {}).col === col); // Dwell's: too dear yet; and the kind of fragment one of the build's can come out of
+    if (r && r.state === "missing") put(x, "yours", r.save ? r.line : L.say("From your build, but you can't pay for it yet")); else if (f) { put(x, "yours", L.say("By chance, from your build: {x}", { x: f.name })); }
+  }
   for (const x of of("trait")) { const n = next.find((n) => n.put && (mine.get(x.c) || {}).id === n.id); if (n) put(x, "do", `+${n.put}`); }
   const choices = of("choice"), take = (m.prism && m.prism.take) || [];
   if (choices.length) { const best = take.map((t) => choices.find((x) => x.c === t.row)).filter(Boolean); best.forEach((x, i) => put(x, i ? "yours" : "do", L.say(i ? "Also good for your build" : "Choose this one")));

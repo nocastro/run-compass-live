@@ -56,9 +56,9 @@ for (const [k, e] of Object.entries(B.entries)) assert(e.length === 5 && (!e[2] 
   const J = N.build([sq(0, 800), sq(1300, 700)], [], { hops: [[[750, 150, 95], [1350, 150, 95]]] }); assert(way(J, me, p).unsure); assert.strictEqual(way(J, p, me), null);
   const up = sq(0, 800); for (let i = 2; i < 12; i += 3) up.verts[i] = 600; const a = [700, 150, 695], b = [1000, 150, 500], c = [1400, 150, 95], F = N.build([up, sq(1300, 700)], [[b, a], [c, b]]); assert(way(F, [100, 150, 695], p), "a fall"); assert.strictEqual(way(F, p, [100, 150, 695]), null, "not back up"); }
 // from one reading to the next: how fast each goes, and who was hurt; not one that comes in with its health still settling
-{ const X = (id, x, hp) => ({ id, c: ["X_C"], p: [x, 0, 0], hp }); let f = B.follow([], [X(1, 0, 1), X(2, 1000, 1), X(3, 0, 8.9)], 0.2); assert(f.every((m) => !m.hurt));
-  f = B.follow(f, [X(2, 1100, 0.999), X(1, 20, 1), X(3, 0, 1)], 0.2); assert.deepStrictEqual(f.map((m) => m.hurt), [true, false, false]); assert.deepStrictEqual(f[0].v, [500, 0, 0]); }
-// a boss whose health counts from 1000, first seen in the middle of the fight: part of the whole, hurt by a shot, down to its last point
+{ const X = (id, x, hp) => ({ id, c: ["X_C"], p: [x, 0, 0], hp }); let f = B.follow([], [X(1, 0, 1000), X(2, 1000, 1000), X(3, 0, 8.9)], 0.2); assert(f.every((m) => !m.hurt));
+  f = B.follow(f, [X(2, 1100, 999), X(1, 20, 1000), X(3, 0, 8.9)], 0.2); assert.deepStrictEqual(f.map((m) => m.hurt), [true, false, false]); assert.deepStrictEqual(f[0].v, [500, 0, 0]); }
+// health counts from 1000: part of the whole, hurt by a shot, down to its last point
 { const X = (hp) => [{ id: 9, c: ["Char_Nerud_Harvester_Miniboss_C"], p: [0, 0, 0], hp }], go = (list) => { let f = []; return list.map((hp) => { f = B.follow(f, X(hp), 0.2); return [Math.round(f[0].hp * 1000), f[0].hurt]; }); };
   assert.deepStrictEqual(go([948, 938.6, 938.6, 5, 0.5]), [[948, false], [939, true], [939, false], [5, true], [1, true]]); assert.deepStrictEqual(go([1000, 990.6]), [[1000, false], [991, true]]); }
 console.log("OK: floors, ways and enemy cards");

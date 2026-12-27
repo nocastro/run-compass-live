@@ -19,7 +19,7 @@ function errands({ live, st, L, crafts = [] }) {
   for (const r of rows) if (r.state === "raise" && r.cost && !r.save) { const g = byId.get(r.id); put(r.who, { id: r.id, cls: g.c, do: "upgrade", name: `${r.name} +${r.level + 1}`, text: L.say("Upgrade {x} to +{n}", { x: r.name, n: r.level + 1 }), cost: price(cost(g, r.level)), build: true }); }
   for (const r of rows) if (r.state === "missing" && !r.save) {
     const g = byId.get(r.id), m = sale(g);
-    if (m && PEOPLE[m.who]) put(m.who, { id: r.id, cls: g.c, do: "buy", name: r.name, text: L.say("Buy {x}", { x: r.name }), cost: price(m.cost), build: true });
+    if (m && PEOPLE[m.who]) put(m.who, { id: r.id, cls: g.c, do: m.who === "Dwell" ? "make" : "buy" /* what Dwell sells is on the tab of what he makes */, name: r.name, text: L.say("Buy {x}", { x: r.name }), cost: price(m.cost), build: true });
   }
   for (const c of crafts) {
     const g = byClass.get(c.cls[0]), m = g && /Costs? ([\d,]+) \{Lumenite Crystal\}(?: and |, )([\d,]+) \{Scrap\}/.exec(g.en || ""); if (!g || c.lack) continue;

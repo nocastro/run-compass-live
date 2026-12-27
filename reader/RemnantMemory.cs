@@ -621,7 +621,7 @@ public class LiveReader {
     long lp = m.Q(m.Q(gameInstance + GI_PLAYERS)), pc = Ptr(lp) ? m.Q(lp + LP_PC) : 0; return Ptr(pc) ? m.Q(pc + PC_PAWN) : 0;
   }
   /** The characters near you that aren't players, from the game's own list (CharacterManager.Characters): which one (id, the same while it lives), class and what it's
-      built on (c), faction (f), health 0..1 (hp), after you (on), weak spots not broken yet, by the game's name for them (w). null when the game closed meanwhile. */
+      built on (c), faction (f), health 1000..0 (hp), after you (on), weak spots not broken yet, by the game's name for them (w). null when the game closed meanwhile. */
   public string Monsters() {
     var sb = new StringBuilder("{\"t\":\"mon\",\"list\":["); bool first = true; int near = 0; long me = Me(), mgr = Ptr(me) ? m.Q(me + CH_MANAGER) : 0;
     monFrom = "you"; if (!Ptr(mgr) || !Chain(m.Q(mgr + 0x10)).Contains("CharacterManager")) { mgr = manager; monFrom = "objects"; } // you don't have it: the one found among the objects
@@ -632,7 +632,7 @@ public class LiveReader {
         long c = m.Q(list + i * 8L); if (!Ptr(c)) continue;
         var ch = Chain(m.Q(c + 0x10)); if (!ch.Contains("AICharacter") || ch.Contains("PlayerGunfire")) continue;
         var p = At(c); var hb = m.Read(c + CH_HEALTH, 4); if (p == null || hb == null) continue;
-        float hp = BitConverter.ToSingle(hb, 0); if (!(hp > 0) || hp > 1e6) continue; // dead (or not a number). Some count from 1000, not from 1: ui/bestiary.js, follow
+        float hp = BitConverter.ToSingle(hb, 0); if (!(hp > 0) || hp > 1e6) continue; // dead (or not a number). It goes from 1000 to 0
         double d = Math.Sqrt((p[0] - my[0]) * (p[0] - my[0]) + (p[1] - my[1]) * (p[1] - my[1]) + (p[2] - my[2]) * (p[2] - my[2])); if (d > 15000) continue;
         long fac = m.Q(c + CH_FACTION);
         sb.Append(first ? "" : ",").Append("{\"id\":").Append(c).Append(",\"c\":["); first = false; near++;

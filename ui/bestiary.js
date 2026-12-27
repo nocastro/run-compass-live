@@ -192,12 +192,11 @@
   /** Is it against you? The players', the townspeople's and neutral ones aren't. Nor is what only counts as a character: loose tendrils, planted staves, health bars. */
   const hostile = (mon) => (mon.f ? /^Faction_Enemy/.test(mon.f) : true) && !/NPC|Companion|Summon|Critter|Drone_Player|Perk_|_Tendril|PlantedStaff|Health_Displayer|Penitent_Variant_Wall|_Caged_/i.test(mon.c[0] || "");
   /** The list with what changed since the one before (dt seconds earlier): how fast each goes (v), and whether it was hurt.
-      The game's health goes from 1 to 0, but a dungeon's boss was seen going from 1000 (N'Erudian Reaper), and others start at 2 to 9 for a moment while they come in:
-      hp is always the part left, of the most it had (top); raw is the game's number. Coming down to 1 from under 10 is having come in, not a wound. */
+      The game's health goes from 1000 to 0, for everybody: hp becomes the part left, 1 to 0. */
   function follow(was, list, dt) {
     const by = new Map(was.map((x) => [x.id, x]));
-    return list.map((m) => { const q = by.get(m.id); const raw = m.hp, settled = q && q.top <= 10 && q.raw > 1.001 && raw <= 1.001, top = Math.max(raw > 10 ? 1000 : 1, raw, q && !settled ? q.top : 0);
-      return { ...m, raw, top, hp: raw / top, v: q && dt > 0.05 && dt < 1 ? m.p.map((v, i) => (v - q.p[i]) / dt) : [0, 0, 0], hurt: !!q && !settled && (q.raw - raw) / top > 0.0002 }; });
+    return list.map((m) => { const q = by.get(m.id); const hp = m.hp / 1000;
+      return { ...m, hp, v: q && dt > 0.05 && dt < 1 ? m.p.map((v, i) => (v - q.p[i]) / dt) : [0, 0, 0], hurt: !!q && q.hp - hp > 0.0002 }; });
   }
   /** boss, aberration, elite or plain. */
   function rank(key, r) {
