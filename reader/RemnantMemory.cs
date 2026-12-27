@@ -345,6 +345,7 @@ public class LiveReader {
       if (cls == "" && (a = At(w, "InspectInfo")) >= 0) cls = Stands(m.Q(w + a));
       a = At(w, "Action"); return cls == "" ? null : "\"k\":\"item\",\"c\":" + J(cls) + ",\"do\":" + (a < 0 ? -1 : m.B(w + a));
     }
+    if (c == "Widget_Archetype_Skill_Slot_C") { a = At(w, "CachedItemClass"); long bp = a < 0 ? 0 : m.Q(w + a); return Ptr(bp) ? "\"k\":\"skill\",\"c\":" + J(ItemName(bp)) : null; }
     if (c == "Widget_Recipe_C") { a = At(w, "InspectInfo"); b = At(w, "Recipe"); return a < 0 ? null : "\"k\":\"recipe\",\"c\":" + J(Stands(m.Q(w + a))) + ",\"n\":" + J(b < 0 ? "" : Stands(m.Q(w + b + 8))); }
     if (c == "Widget_Trait_C") { a = At(w, "TraitInfo"); long bp = a < 0 ? 0 : m.Q(w + a + T_BP); return Ptr(bp) ? "\"k\":\"trait\",\"c\":" + J(ItemName(bp)) : null; }
     if (c == "Widget_RelicFragmentsScreen_StatChoiceBox_C") { a = At(w, "SegmentRowName"); return a < 0 ? null : "\"k\":\"choice\",\"c\":" + J(m.FName(w + a)); }
@@ -789,5 +790,30 @@ public class LiveReader {
     string have = Have(); if (have != null) sb.Append(",\"have\":").Append(have).Append(",\"gear\":").Append(gear);
     sb.Append(",\"here\":").Append(here == null ? "null" : here == "town" ? "\"town\"" : here).Append("}");
     return sb.ToString();
+  }
+}
+
+/** Which program is in front, and where the game's window is when it's that: "name" or "name|x|y|width|height", in pixels. On a thread
+    of its own: it answers at once also while the reader is busy with the game's memory. */
+public static class Front {
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+  [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, int[] r);
+  [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, int[] p);
+  static uint was; static string name = "";
+  public static string Line(IntPtr h, string game) {
+    uint p; GetWindowThreadProcessId(h, out p);
+    if (p != was) { was = p; try { using (var x = Process.GetProcessById((int)p)) name = x.ProcessName; } catch (Exception) { name = ""; } }
+    var r = new int[4]; var o = new int[2];
+    return name.StartsWith(game, StringComparison.OrdinalIgnoreCase) && GetClientRect(h, r) && ClientToScreen(h, o) ? name + "|" + o[0] + "|" + o[1] + "|" + r[2] + "|" + r[3] : name;
+  }
+  /** Says it on standard output whenever it changes. only: a window to look at instead of the one in front (tests). */
+  public static void Start(string game, long only) {
+    var t = new System.Threading.Thread(() => {
+      SetThreadDpiAwarenessContext(new IntPtr(-4)); string last = null; // real pixels on every screen, whatever its scaling
+      while (true) { string s = Line(only != 0 ? new IntPtr(only) : GetForegroundWindow(), game); if (s != last) { last = s; Console.Out.WriteLine("{\"t\":\"front\",\"s\":\"" + s.Replace("\\", "").Replace("\"", "") + "\"}"); Console.Out.Flush(); } System.Threading.Thread.Sleep(300); }
+    });
+    t.IsBackground = true; t.Start();
   }
 }

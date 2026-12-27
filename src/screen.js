@@ -1,31 +1,35 @@
 "use strict";
 /* The game's own screens (the reader's ui lines): which of what they show the guide means. In a talk, the answer to pick; at a trader,
    what to buy, upgrade or have made; the traits to put points in; the prism's choice; what to equip. Pure, like guide.js.
-   ui: { s, at: [{ k: item | recipe | trait | choice | prism | option | tab, c: class, do, r: [x, y, w, h], in: the list it scrolls in }] }, in the
+   ui: { s, at: [{ k: item | skill | recipe | trait | choice | prism | option | tab, c: class, do, r: [x, y, w, h], in: the list it scrolls in }] }, in the
    screen's pixels. */
 const EQUIP = 0, BUY = 1, SELL = 2, UPGRADE = 3; // the game's EInventoryAction: what a click on an item does there
 const ANSWER = { buy: "Merchant", upgrade: "Upgrade", make: "Craft" }, TAB = { buy: "BuyTab", upgrade: "UpgradeTab", make: "CraftTab" };
 
+const { spare } = require("./town");
+
 /** m: the guide's model (after Town.apply). st: the build's. who: the person of Ward 13 you're with, or "".
-    → [{ r, in, say, way: "" | "up" | "down", kind: do | yours | keep }], in the order they matter. */
+    → [{ r, in, say, way: "" | "up" | "down", kind: do | yours | keep | on | note }], in the order they matter. */
 function marks({ ui, m, st, who = "", L }) {
   const at = (ui && ui.at) || []; if (!at.length || !m) return [];
   const rows = (st && st.rows) || [], next = (st && st.next) || [], out = [], jobs = (m.town || []).filter((e) => !who || e.who === who).flatMap((e) => e.items), of = (k) => at.filter((x) => x.k === k);
   const mine = new Map(rows.filter((r) => r.cls).map((r) => [r.cls, r]));
   const put = (x, kind, say = "") => { const i = x.in, mid = x.r[1] + x.r[3] / 2, way = !i || (mid > i[1] && mid < i[1] + i[3]) ? "" : mid <= i[1] ? "up" : "down"; if (!out.some((o) => o.x === x)) out.push({ x, k: x.k, r: x.r, in: i, say, name: (mine.get(x.c) || jobs.find((j) => j.cls === x.c) || {}).name || "", way, kind }); };
-  const job = (what, cls) => jobs.find((j) => j.do === what && j.cls === cls), wear = new Set(next.filter((n) => n.equip).map((n) => n.id));
+  const job = (what, cls) => jobs.find((j) => j.do === what && j.cls === cls), learn = rows.filter((r) => r.kind === "skill" && r.wear);
   const cost = (j) => L.say("From your build") + (j && j.cost ? ": " + j.cost.map((c) => `${c.need.toLocaleString(L.lang === "pt" ? "pt-BR" : "en-US")} ${c.name}`).join(", ") : "");
   for (const x of of("item")) {
     const r = mine.get(x.c);
     if (x.do === BUY) { const j = job("buy", x.c); if (j && j.build) put(x, "do", cost(j)); else if (r && r.state === "missing") put(x, "yours", L.say("From your build, but you can't pay for it yet")); }
     else if (x.do === UPGRADE) { const j = job("upgrade", x.c); if (j) put(x, j.build ? "do" : "yours", j.text); }
     else if (x.do === SELL) { if (r) put(x, "keep", L.say("From your build: don't sell it")); }
-    else if (x.do === EQUIP && r && wear.has(r.id)) put(x, "do", L.say("Equip {x}", { x: r.name }));
+    else if (x.do === EQUIP && r && r.wear) put(x, "do", L.say("Equip {x}", { x: r.name }));
   }
+  for (const x of of("skill")) { const r = mine.get(x.c); if (r) put(x, r.wear ? "do" : r.on ? "on" : "yours", r.wear ? L.say("Use this one") : r.on ? "" : r.line || ""); } // yours, in use, or still locked
   for (const x of of("recipe")) { const j = job("make", x.c) || job("make", x.n); if (j) put(x, j.build ? "do" : "yours", j.text); }
   for (const x of of("trait")) { const n = next.find((n) => n.put && (mine.get(x.c) || {}).id === n.id); if (n) put(x, "do", `+${n.put}`); }
   const choices = of("choice"), take = (m.prism && m.prism.take) || [];
-  if (choices.length) { const best = take.map((t) => choices.find((x) => x.c === t.row)).filter(Boolean); best.forEach((x, i) => put(x, i ? "yours" : "do", L.say(i ? "Also good for your build" : "Choose this one"))); } // take is in the order that matters
+  if (choices.length) { const best = take.map((t) => choices.find((x) => x.c === t.row)).filter(Boolean); best.forEach((x, i) => put(x, i ? "yours" : "do", L.say(i ? "Also good for your build" : "Choose this one")));
+    if (!best.length) { const t = spare({ rows: choices.map((x) => x.c), pr: m.prism, st, L }), x = t && (t.row ? choices.find((x) => x.c === t.row) : choices[choices.length >> 1]); if (x) { put(x, t.row ? "do" : "note", t.row ? L.say("Not in your build, but the best of these") : t.why); Object.assign(out.at(-1), { why: t.row ? t.why : "", full: t.full ? L.say("It takes a place your build needs: from level 10 on, the prism can be cleansed") : "" }); } } } // take is in the order that matters
   else if (m.prism) for (const x of of("prism")) put(x, "do", L.say("Click to choose an upgrade"));
   // where to click to get there, when it isn't on the screen yet
   const options = of("option"), wants = [...new Set(jobs.filter((j) => j.build).map((j) => j.do))];
@@ -33,6 +37,7 @@ function marks({ ui, m, st, who = "", L }) {
   const tab = (n) => at.find((x) => x.k === "tab" && x.c === n), go = (n) => { const x = tab(n); if (x) put(x, "do"); };
   if (!out.some((o) => o.kind === "do" && o.x.k !== "tab")) for (const w of wants) if (tab(TAB[w])) { go(TAB[w]); break; }
   if (next.some((n) => n.put) && !of("trait").length) go("TraitTab");
+  if (learn.length && !of("skill").length) go("ArchetypeTab");
   if (m.prism && !of("prism").length && !choices.length) go("FragmentsTab");
   // several out of sight the same way: one sign says it, with how many
   const seen = out.filter((o) => !o.way), far = ["up", "down"].flatMap((w) => { const xs = out.filter((o) => o.way === w && o.kind === "do"); return xs.length ? [{ ...xs[0], n: xs.length }] : []; });

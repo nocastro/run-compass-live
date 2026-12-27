@@ -37,7 +37,8 @@ Lines from the reader (`t`):
 | `nav` | ~30/s | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera), `menu` (1 while one of the game's own screens is open, from its HUD's list: the overlay hides, except on the map screen, where `mm` is as wide as the screen, 2560x1440, and `ui/marks.js` draws the way with that same camera) |
 | `mon` | 5/s | `c` class chain, `f` faction, `p` position, `hp` 0–1, `on` targets you, `w` weak spots left |
 | `poi` | 1/s | `icons`, `links` (ways out, checkpoints), `acts` (things, chests; `lock` and `keys`, the items' classes, on what's locked; `main` where the game's own "!" is), `weak`, `people` (Ward 13) |
-| `ui` | when it changes, with one of the game's screens open | `s` the screen, `at`: what it shows, each with its kind `k` (item, recipe, trait, choice, prism, option, tab), class `c`, `r` (x, y, width, height, in the screen's pixels), `in` (the list it scrolls in), `do` (what a click does there: the game's `EInventoryAction`, 0 equip, 1 buy, 2 sell, 3 upgrade); `tip`: the card the game has open over an item |
+| `ui` | when it changes, with one of the game's screens open | `s` the screen, `at`: what it shows, each with its kind `k` (item, skill, recipe, trait, choice, prism, option, tab), class `c`, `r` (x, y, width, height, in the screen's pixels), `in` (the list it scrolls in), `do` (what a click does there: the game's `EInventoryAction`, 0 equip, 1 buy, 2 sell, 3 upgrade); `tip`: the card the game has open over an item |
+| `front` | when it changes | `s`: the program in front, and the game's window when it's that: `name\|x\|y\|width\|height` |
 | `trail` | when it grows | `pts`: x, y, z, index of the previous point |
 | `map` | when it changes | `pieces`: mesh, quaternion, position, scale |
 
@@ -57,13 +58,13 @@ The way over the floors joins the stops of each lift (`Elevator*` marks). With n
 
 `have` in the world file is what the character owns (`{class: quantity}`); it hides rewards and finds you already have and lists in Ward 13 what your materials can become. Some wiki pages give the material's class for the mod it makes: the test refuses that. Portuguese texts use the game's own names (`RunCompassText.json`), also inside sentences.
 
-`gear` in the world file is how far the character is: `lv` (level by class), `on` (equipped), `traits` (`[points, extra from the archetype]`, and `Archetype_X` with its level), `points` (left to spend: the game keeps the total ever earned, and each trait's `Level` is what it took of it; what the archetype gives is apart, and its own trait goes up by itself), `prisms` (`{class: {roll, xp, seg: [[row, level]]}}`: whether three choices are waiting, the experience not used yet, what's on it).
+`gear` in the world file is how far the character is: `lv` (level by class), `on` (equipped), `traits` (`[points, extra from the archetype]`, and `Archetype_X` with its level, the number the game shows; the skills unlocked are in `have`), `points` (left to spend: the game keeps the total ever earned, and each trait's `Level` is what it took of it; what the archetype gives is apart, and its own trait goes up by itself), `prisms` (`{class: {roll, xp, seg: [[row, level]]}}`: whether three choices are waiting, the experience not used yet, what's on it).
 
-`src/town.js`: an errand is only said when it can be paid for now, from one purse, the build's first. The prism's levels cost 5000 + 300 for each one before (the wiki); a fusion wants both its bonuses at +5.
+`src/town.js`: an errand is only said when it can be paid for now, from one purse, the build's first. The prism's levels cost 5000 + 300 for each one before (the wiki); a fusion wants both its bonuses at +5. With none of the build's among the three choices, `spare` says which to take and why: our judgement, not a fact.
 
 `src/build.js` (pure) is the Build tab: `parse` finds every item name of `src/gear.json` in a pasted text (English or the game's language; one word only counts alone on its line or after a label), `status` compares it with `have` and `gear` and orders the next steps, `mark` puts the build's "!" on finds, rewards, crafts, steps and ways out. Where an item is in this world comes from the events the game rolled (`rolled`). `src/gear.json` has each item's class, kind and where it comes from in both languages, with the game's names between braces; some wiki pages give the material's class for what it makes: the test refuses that. Upgrade costs are from the wiki (Rigs, Dwell).
 
-The build's "!" is mint and in a diamond; the game's own "!" is a white disc (someone to see) or orange (main path). The reader can't tell when the game shows its own disc on someone, so ours goes a row above. Don't mix them.
+Everything of ours is violet (the user asked: the game's own white isn't noticed): the "!" in a disc is what to do, in a diamond it's the build's. The game's own "!" is a white disc (someone to see), orange (main path) or gold (a new item). A skill to use gets a gold edge. The reader can't tell when the game shows its own disc on someone, so ours goes a row above. Don't mix them.
 
 What the guide takes from the world: a dungeon is the area whose quest has its ID, and the quest's `ZoneID` is where its entrance is. One with a door on to somewhere else is part of the story. The exceptions, from the wiki, are the constants at the top of `src/guide.js`.
 
@@ -71,8 +72,8 @@ The game's screens: the reader starts at the open `UIActor`'s widget and goes do
 
 ## Design rules
 
-- It has to look like the game's own HUD, not like a program on top of it: its signs (`Pics.sign`, from the user's own game), its typeface (Montserrat, in `ui/fonts/`), white text with a soft shadow, no boxes, borders or rounded cards.
-- One thing at a time: one step, one mark: the game's disc with "!" and the errand beside it; off screen, the same disc at the edge with the game's chevron. Only the current target does that. Nothing is drawn on the floor (the user found it needless).
+- It has to look like the game's own HUD, not like a program on top of it: its signs (`Pics.sign`, from the user's own game, except our violet "!"), its typeface (Montserrat, in `ui/fonts/`), white text with a soft shadow, no boxes, borders or rounded cards.
+- One thing at a time: one step, one mark: the violet disc with "!" and the errand beside it; off screen, the same disc at the edge with the game's chevron. Only the current target does that. Nothing is drawn on the floor (the user found it needless).
 - The middle of the screen is the game. Other names in the world show only when you look at the mark.
 - It shares the computer with the game: `ui/marks.js` draws only when something changed. Measure before adding anything that moves by itself.
 - Everything that can be moved is moved by a plain drag in mouse mode, and one button puts it back.
@@ -105,7 +106,7 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 - Doors: `Locked` was seen true on the Labyrinth's door in N'Erud and false on open ones; a door that asks for an item (`Key`) hasn't been seen yet.
 - `gear`: levels, equipped items, traits and points were read only from the stand-in process. To see in a real game: whether a weapon's `Level` is the +N on the screen, and whether a trait's `Level` already includes the archetype's points (`LevelMods`).
 - What's in an area (`finds`): the names come from the quests; "picked up" relies on the loot's `Destroyed` flag and the quest's state.
-- `ui`: seen live at Whispers' (the answer in the talk, what to buy, scrolling, the game's own card). Not yet: selling, upgrading with Rigs, having things made, traits with points to spend, the prism's stone and choices, equipping.
+- `ui`: seen live at Whispers' (the answer in the talk, what to buy, scrolling, the game's own card). Also the prism's choices. Not yet: selling, upgrading with Rigs, having things made, traits with points to spend, the prism's stone, equipping, the skills in the archetype screen.
 - `menu`: `screens opened` in `RunCompassReader-check.txt` names every screen met; one you play on with belongs in `PLAYING` (`RemnantMemory.cs`).
 - The five storylines and the adventures that weren't in the save used for testing: played only in worlds built from the game's files and the wiki.
 - Some boss tactics that remnant2.wiki.gg doesn't cover come from the Fextralife wiki alone.

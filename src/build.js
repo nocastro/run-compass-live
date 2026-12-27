@@ -105,7 +105,7 @@ function status({ build, live, L, playing = true }) {
       if (gear.prisms) { const s = Object.values(gear.prisms).flatMap((p) => p.seg).find((s) => s[0] === g.row); r.state = s ? "have" : "missing"; if (s) r.level = r.want = s[1]; }
     } else if (g.k === "skill" || g.k === "legendary") {
       r.how = g.k === "skill" ? L.say("{x}, level {n}", { x: L.name(g.arch), n: g.at }) : speak(pt ? g.pt : g.en);
-      const a = traits && traits["Archetype_" + g.arch]; if (g.k === "skill" && traits) r.state = a && a[0] + 1 >= g.at ? "have" : "missing";
+      const a = traits && traits["Archetype_" + g.arch]; if (g.k === "skill" && traits) { r.state = own(g.c) || (a && a[0] >= g.at) ? "have" : "missing"; r.on = !!on && on.has(g.c); r.wear = r.state === "have" && !!on && !r.on && on.has((ALL.find((x) => x.k === "arch" && x.n === g.arch) || {}).c); } // what the game says is unlocked
       if (g.k === "legendary") { r.how = L.say("The prism's bonus at level 51"); if (gear.prisms) r.state = Object.values(gear.prisms).some((p) => p.seg.some((s) => s[0] === g.row)) ? "have" : "missing"; }
     } else if (g.k === "trait") {
       const t = traits && traits[g.c]; r.want = x.want || 0;
@@ -115,7 +115,7 @@ function status({ build, live, L, playing = true }) {
       if (traits && !t) r.how = speak(pt ? g.pt : g.en);
     } else if (g.k === "arch") {
       const a = traits && traits["Archetype_" + g.n]; r.want = 10;
-      if (a) { r.level = Math.min(10, a[0] + 1); /* the game counts from 0 */ r.state = r.level >= 10 ? "have" : "raise"; if (r.state === "raise") r.how = L.say("Goes up as you kill, while it's equipped"); }
+      if (a) { r.level = a[0]; /* the number the game shows */ r.state = r.level >= 10 ? "have" : "raise"; if (r.state === "raise") r.how = L.say("Goes up as you kill, while it's equipped"); }
       else if (have) { r.state = own(g.c) ? "have" : "missing"; r.how = own(g.c) ? L.say("You have the engram: {x}", { x: L.name(g.engram) }) : speak(pt ? g.pt : g.en); }
     } else if (have) {
       r.state = own(g.c) ? "have" : "missing"; if (own(g.c) && on && on.has(g.c)) r.on = true;
@@ -135,14 +135,16 @@ function status({ build, live, L, playing = true }) {
   for (const r of rows) {
     const g = byId.get(r.id), sell = sale(g), craft = ITEMS.crafts.find((c) => c[2] === g.n); if (r.state === "unknown") continue;
     const set = (get, line) => { r.get = get; r.line = line; };
-    if (r.kind === "trait" && r.state === "raise") set(!r.free && gear.points > 0 ? "now" : "have", r.free ? r.how : gear.points > 0 ? L.say("Put points in it now") : L.say("Needs trait points"));
+    if (r.kind === "skill" && r.wear) set("now", L.say("Unlocked: choose it in the {x}", { x: L.say("Archetype tab") }));
+    else if (r.kind === "trait" && r.state === "raise") set(!r.free && gear.points > 0 ? "now" : "have", r.free ? r.how : gear.points > 0 ? L.say("Put points in it now") : L.say("Needs trait points"));
     else if (r.cost) { const short = r.cost.filter((c) => c.have < c.need); set(r.ready ? "now" : "have", r.ready ? L.say("{x} upgrades it now", { x: L.name(r.who) }) : L.say("For +{n} you need {x}", { n: r.level + 1, x: short.map((c) => `${many(c.need - c.have)} ${c.name}`).join(", ") })); }
     else if (r.state !== "missing") set("have", r.on ? L.say("equipped") : r.kind === "arch" ? L.say("Level {n} of 10", { n: r.level }) : r.kind === "trait" ? L.say("Done") : on && ["long", "melee", "hand", "head", "body", "legs", "hands", "relic", "amulet", "ring"].includes(r.kind) ? L.say("In your bag, not equipped") : L.say("You have it"));
     else if (sell) { const short = sell.cost.filter(([n, k]) => own(MAT[n]) < k), list = (xs, left) => xs.map(([n, k]) => `${many(left ? k - own(MAT[n]) : k)} ${L.name(n)}`).join(" + "); set(short.length ? "later" : "now", short.length ? L.say("{x} sells it: you're short of {y}", { x: L.name(sell.who), y: list(short, true) }) : L.say("Buy it now: {x}, {y}", { x: L.name(sell.who), y: list(sell.cost) })); }
     else if (r.make) set("now", L.say("{x} can make it: you have the material", { x: L.name(craft ? craft[3] : "McCabe") }));
     else if (r.here || r.where) set("world", r.here ? L.say("In this area") : L.say("In this world: {x}", { x: r.where }));
-    else if (r.kind === "skill") { const a = traits && traits["Archetype_" + g.arch]; set("later", a ? L.say("At level {n} of {x}, you're at {m}", { n: g.at, x: L.name(g.arch), m: Math.min(10, a[0] + 1) }) : r.how); }
+    else if (r.kind === "skill") { const a = traits && traits["Archetype_" + g.arch]; set("later", a ? L.say("At level {n} of {x}, you're at {m}", { n: g.at, x: L.name(g.arch), m: a[0] }) : r.how); }
     else if (r.kind === "fusion") set("later", deeper(g));
+    else if (r.kind === "fragment" && g.col) set("later", L.say("Random: {x} makes a {y} for {n} {z}", { x: L.name("Dwell"), y: L.name(`${g.col} Relic Fragment`), n: 15, z: L.name("Relic Dust") }));
     else if (craft) set("later", L.say("Missing the material: {x}", { x: L.name(craft[1]) }));
     else set("later", r.how || L.say("Missing"));
   }
@@ -153,7 +155,9 @@ function status({ build, live, L, playing = true }) {
   each((r) => r.make, (r) => step(r, "main", L.say("Have it made: {x}", { x: r.name }), r.how, "town"));
   each((r) => r.where, (r) => step(r, "main", L.say("Get the {x}", { x: r.name }), L.say("In this world: {x}", { x: r.where }) + (r.how ? " · " + r.how : "")));
   each((r) => r.ready, (r) => step(r, "plus", L.say("Upgrade {x} to +{n}", { x: r.name, n: r.level + 1 }), L.say("With {x}, in Ward 13. You have what it takes", { x: L.name(r.who) }), "town"));
-  if (on) each((r) => r.state !== "missing" && ["long", "melee", "hand", "head", "body", "legs", "hands", "relic", "amulet", "ring"].includes(r.kind) && !r.on, (r) => step(r, "go", L.say("Equip {x}", { x: r.name }), L.say("It's in your bag"), "now", { equip: true }));
+  if (on) for (const r of rows) if (r.state !== "missing" && ["long", "melee", "hand", "head", "body", "legs", "hands", "relic", "amulet", "ring"].includes(r.kind) && !r.on) r.wear = true; // also what gets an upgrade first
+  each((r) => r.kind === "skill" && r.wear, (r) => step(r, "main", L.say("Use the skill {x}", { x: r.name }), L.say("In the menu, {x}", { x: L.say("Archetype tab") }), "now", { equip: true }));
+  each((r) => r.wear, (r) => step(r, "go", L.say("Equip {x}", { x: r.name }), L.say("It's in your bag"), "now", { equip: true }));
   each((r) => r.state === "missing" && r.how && !["skill", "fusion", "legendary"].includes(r.kind), (r) => step(r, "go", L.say("Get the {x}", { x: r.name }), r.how));
   const things = rows.filter((r) => r.kind !== "trait" && !["skill", "legendary", "fusion"].includes(r.kind)), tr = rows.filter((r) => r.kind === "trait" && r.want);
   return {

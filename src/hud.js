@@ -31,24 +31,13 @@ function clean(p) {
   return o;
 }
 
-/** Says which program is in front, and where the game's window is when it's that: "name" or "name|x|y|width|height", in pixels. */
-const WATCH = `Add-Type -Namespace RC -Name F -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, int[] r); [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, int[] p);'
-$last = ""; [void][RC.F]::SetThreadDpiAwarenessContext([IntPtr](-4)) # real pixels on every screen, whatever its scaling
-while ($true) {
-  $p = 0; $h = [RC.F]::GetForegroundWindow(); [void][RC.F]::GetWindowThreadProcessId($h, [ref]$p)
-  if ($p -ne $was) { $was = $p; $n = (Get-Process -Id $p -ErrorAction SilentlyContinue).ProcessName }
-  $r = New-Object int[] 4; $o = New-Object int[] 2; $s = "$n"
-  if ($n -like "Remnant2*" -and [RC.F]::GetClientRect($h, $r) -and [RC.F]::ClientToScreen($h, $o)) { $s = "$n|$($o[0])|$($o[1])|$($r[2])|$($r[3])" }
-  if ($s -ne $last) { $last = $s; [Console]::Out.WriteLine($s); [Console]::Out.Flush() }
-  Start-Sleep -Milliseconds 300
-}`;
-/** A line of it. at: the window in Electron's own measure; null when it's too small to be the game (minimized, a splash screen). */
+/** What the reader says of the program in front (Front in RemnantMemory.cs): "name" or "name|x|y|width|height". at: the window in Electron's own measure; null when it's too small to be the game (minimized, a splash screen). */
 function seen(line) {
   const [name, x, y, width, height] = line.trim().split("|");
   return { name, at: +width >= 640 && +height >= 360 ? screen.screenToDipRect(null, { x: +x, y: +y, width: +width, height: +height }) : null };
 }
 
-/** opts: dir (where overlay.json is kept), origin, onDo(what, id), item(id) an item's card, onWindow() its key was pressed, front (false: don't watch which program is in front; tests say it) */
+/** opts: dir (where overlay.json is kept), origin, onDo(what, id), item(id) an item's card, onWindow() its key was pressed */
 function createHud(opts) {
   const file = path.join(opts.dir, "overlay.json");
   let prefs; try { prefs = clean(JSON.parse(fs.readFileSync(file, "utf8"))); } catch { prefs = clean(); }
@@ -136,25 +125,13 @@ function createHud(opts) {
   ipcMain.on("overlay-fight", (e, on) => { if (mine(e, marks) && fight !== !!on) { fight = !!on; state(); } });
   ipcMain.on("overlay-do", (e, what, id) => { if (mine(e, panel) && ["skip", "pin", "restore"].includes(what)) opts.onDo(what, String(id || "")); });
 
-  /** Which program is in front? A small PowerShell loop says so whenever it changes (Windows has no event for it in Node). */
+  /** Which program is in front: the reader says so whenever it changes. */
   function setFront(name, at) {
     if (at && JSON.stringify(at) !== JSON.stringify(game)) { game = at; if (marks) marks.setBounds(at); place(); } // the game's window moved, or is another size
     front = /^Remnant2/i.test(name) || (mouse && /^(electron)$/i.test(name)); // or this app itself: the panel in mouse mode
     if (!front && mouse) setMouse(false); // went to another program: the panel lets go of the mouse
     show();
   }
-  function watchFront() {
-    if (process.platform !== "win32") { front = true; return; }
-    const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(WATCH, "utf16le").toString("base64")], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
-    let rest = "";
-    child.stdout.on("data", (d) => {
-      const lines = (rest + d).split(/\r?\n/); rest = lines.pop();
-      if (lines.length) { const { name, at } = seen(lines.pop()); setFront(name, at); }
-    });
-    child.on("exit", () => { if (!app.isQuitting) setTimeout(watchFront, 3000); });
-    app.on("before-quit", () => { app.isQuitting = true; child.kill(); });
-  }
-
   panel = make("/ui/panel.html", "Run Compass overlay", { width: width(), height: 120, ...spot() });
   panel.webContents.on("did-finish-load", () => { state(); if (model) send(panel, "overlay-model", model); });
   panel.on("moved", () => { if (!mouse || Date.now() - placing < 400) return; const b = panel.getBounds(); prefs.x = b.x; prefs.y = b.y; save(); state(); });
@@ -163,9 +140,8 @@ function createHud(opts) {
   marks.webContents.on("did-finish-load", () => { marksReady = true; state(); if (model) send(marks, "overlay-model", model); send(marks, "screen", { list: clicks, items: other }); });
   marks.on("closed", () => { marks = null; marksReady = false; });
   app.on("will-quit", () => globalShortcut.unregisterAll());
-  if (opts.front !== false) watchFront();
 
   const tell = (m) => { const was = model && model.status; model = m; if (was !== m.status) show(); send(panel, "overlay-model", m); if (marksReady) send(marks, "overlay-model", m); };
-  return { model: tell, /* on: one of the game's screens is open; map: it's its map, where the marks stay */ menu: (on, map = false) => { if (on !== menu || map !== big) { menu = on; big = map; show(); } }, line: (l) => { if (marksReady) send(marks, "nav", l); }, /* what to click in the game's open screen (screen.js); items: it shows items, so it isn't the map */ screen: (list, items = false) => { const j = JSON.stringify([list, items]); if (j === clicksWere) return; clicksWere = j; clicks = list; other = items; if (marksReady) send(marks, "screen", { list, items }); show(); }, close: () => { for (const w of [panel, marks]) if (w) w.close(); }, setFront, setMouse, set, area, get: () => ({ prefs, mouse, front, fight, taken, panel, marks }) };
+  return { model: tell, front: (line) => { const { name, at } = seen(line); setFront(name, at); }, /* on: one of the game's screens is open; map: it's its map, where the marks stay */ menu: (on, map = false) => { if (on !== menu || map !== big) { menu = on; big = map; show(); } }, line: (l) => { if (marksReady) send(marks, "nav", l); }, /* what to click in the game's open screen (screen.js); items: it shows items, so it isn't the map */ screen: (list, items = false) => { const j = JSON.stringify([list, items]); if (j === clicksWere) return; clicksWere = j; clicks = list; other = items; if (marksReady) send(marks, "screen", { list, items }); show(); }, close: () => { for (const w of [panel, marks]) if (w) w.close(); }, setFront, setMouse, set, area, get: () => ({ prefs, mouse, front, fight, taken, panel, marks }) };
 }
-module.exports = { createHud, clean, seen, WATCH, OPTIONS, KEYS };
+module.exports = { createHud, clean, seen, OPTIONS, KEYS };

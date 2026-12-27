@@ -44,6 +44,6 @@ function card(id, { L, live, row }) {
 /** Everything there is, for the Items page: [{ id, cls, k, name, own, where }]. where: the area of this world it's in, when the game rolled it. */
 function list({ L, live, spots }) {
   const have = live && live.have, zones = (live && live.zones) || [], at = (c) => { const z = spots && spots.has(c) && zones.find((x) => x.ID === spots.get(c)); return z ? L.name(z.Label) : ""; };
-  return ALL.filter((g) => !["fusion", "legendary"].includes(g.k)).map((g) => { const own = !have || !g.c ? null : g.k === "skill" || g.k === "arch" ? null : g.c in have || !!((live.gear || {}).traits || {})[g.c]; return { id: `${g.k}:${g.n}`, cls: g.c || "", k: g.k, name: L.name(g.n), own, where: own ? "" : at(g.c) }; }).sort((a, b) => a.name.localeCompare(b.name, L.lang));
+  return ALL.filter((g) => !["fusion", "legendary"].includes(g.k)).map((g) => { const own = !have || !g.c ? null : g.k === "arch" ? null : g.c in have || !!((live.gear || {}).traits || {})[g.c]; return { id: `${g.k}:${g.n}`, cls: g.c || "", k: g.k, name: L.name(g.n), own, where: own ? "" : at(g.c) }; }).sort((a, b) => a.name.localeCompare(b.name, L.lang));
 }
 module.exports = { card, list, rich, KIND };

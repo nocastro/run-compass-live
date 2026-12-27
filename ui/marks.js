@@ -125,7 +125,7 @@ function minimapBox(W, H) {
 // ---------------------------------------------------------------- drawn as the game draws its own
 /* The game's signs (Pics.file), its font, white on a thin dark edge, no boxes. Sizes measured at 1920×1080: a sign's picture is 39 pixels
    across, the words beside it 18, and everything grows with the height of the screen. */
-const GOLD = "#f2c24e", MINT = "#8fe0c8", WHITE = "#f4f4f4", GREY = "#c2c2c2", INK = "rgba(0,0,0,.82)", FACE = "'Montserrat Game', Montserrat, 'Segoe UI', sans-serif";
+const GOLD = "#f2c24e", VIOLET = "#c39bff", WHITE = "#f4f4f4", GREY = "#c2c2c2", INK = "rgba(0,0,0,.82)", FACE = "'Montserrat Game', Montserrat, 'Segoe UI', sans-serif";
 for (const w of [500, 700]) document.fonts.load(`${w} 18px 'Montserrat Game'`, "Aãçé").then(() => changed(), () => {});
 const signs = new Map();
 /** A sign's picture once it's there; asked for the first time, it comes a moment later. false: this PC doesn't have it. */
@@ -142,6 +142,10 @@ function tinted(n, color) {
 }
 /** A sign, `size` across. */
 function sign(n, x, y, size, color = "") {
+  if (n === "attention") { // ours, not the game's: its own "!" are white, orange and gold
+    g.beginPath(); g.arc(x, y, size * 0.45, 0, Math.PI * 2); g.fillStyle = "#8b4dff"; g.fill(); g.lineWidth = size * 0.06; g.strokeStyle = "#fff"; g.stroke(); g.beginPath(); g.arc(x, y, size * 0.5, 0, Math.PI * 2); g.lineWidth = size * 0.05; g.strokeStyle = "rgba(0,0,0,.75)"; g.stroke();
+    g.font = `800 ${size * 0.62}px ${FACE}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff"; return void g.fillText("!", x, y + size * 0.03);
+  }
   const im = tinted(n, color); if (im) return void g.drawImage(im, x - size / 2, y - size / 2, size, size); if (im === null) return;
   g.beginPath(); g.arc(x, y, size * 0.44, 0, Math.PI * 2); g.fillStyle = color || "#fff"; g.fill(); g.lineWidth = size * 0.07; g.strokeStyle = "#000"; g.stroke(); // no picture: a disc of ours
   g.font = `800 ${size * 0.62}px ${FACE}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000"; g.fillText(n === "deny" ? "×" : n === "spot" ? "" : "!", x, y + size * 0.03);
@@ -160,7 +164,7 @@ function text(s, x, y, size, color = WHITE, align = "center", weight = 500) {
 }
 /** What belongs to your build: mint, in a diamond. The game's own "!" are round, and white or orange. */
 function buildMark(x, y, r) {
-  g.save(); g.translate(x, y); g.beginPath(); g.moveTo(0, -r); g.lineTo(r, 0); g.lineTo(0, r); g.lineTo(-r, 0); g.closePath(); g.lineJoin = "miter"; g.strokeStyle = "#000"; g.lineWidth = r * 0.3; g.stroke(); g.fillStyle = MINT; g.fill(); g.restore();
+  g.save(); g.translate(x, y); g.beginPath(); g.moveTo(0, -r); g.lineTo(r, 0); g.lineTo(0, r); g.lineTo(-r, 0); g.closePath(); g.lineJoin = "miter"; g.strokeStyle = "#000"; g.lineWidth = r * 0.3; g.stroke(); g.fillStyle = VIOLET; g.fill(); g.restore();
   g.font = `800 ${r * 1.25}px ${FACE}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000"; g.fillText("!", x, y + r * 0.06);
 }
 function short(str, width, size) { g.font = `500 ${size}px ${FACE}`; if (g.measureText(str).width <= width) return str; let t = str; while (t && g.measureText(t + "…").width > width) t = t.slice(0, -1); return t.trimEnd() + "…"; }
@@ -227,10 +231,10 @@ function drawGoal(main, w, W, H, s, mb, now) {
   if (!mode.prefs.arrow) return;
   if (seen) { g.save(); g.globalAlpha *= 0.55; sign(goalSign(), t.sx, t.sy - up, T * 0.62); g.restore(); } // it's over there, but the way isn't
   const n = toScreen(A.p, W, H), say = lift ? L.say(rise > 0 ? "Take the lift up" : "Take the lift down") : "", say2 = say || far;
-  if (n.x > 150 && !lift && free(n.sx, n.sy, W, H, s, mb)) { sign(goalSign(), n.sx, n.sy, T); pointer(n.sx, n.sy + T * 0.86, Math.PI / 2, T / 2); text(say2, n.sx + T * 0.66, n.sy, 15 * s, WHITE, "left"); return; } // the chevron points down at the way
+  if (n.x > 150 && !lift && free(n.sx, n.sy, W, H, s, mb)) { sign(goalSign(), n.sx, n.sy, T); pointer(n.sx, n.sy + T * 0.86, Math.PI / 2, T / 2, VIOLET); text(say2, n.sx + T * 0.66, n.sy, 15 * s, WHITE, "left"); return; } // the chevron points down at the way
   // out of sight: around the middle, toward it, clear of the panel
-  const ang = lift ? (rise > 0 ? -Math.PI / 2 : Math.PI / 2) : Math.atan2(-n.z, n.y), c = Math.cos(ang), v = Math.sin(ang), rx = W * 0.33, ry = H * 0.31, x = Math.max(W / 2 + c * rx, carded ? 485 * s : 0), y = H / 2 + v * ry;
-  sign(goalSign(), x, y, T); pointer(x + c * T * 1.03, y + v * T * 1.03, ang, T / 2); text(say2, x, y + (v > 0.7 ? -1 : 1) * T * 0.8, 14 * s, WHITE);
+  const ang = lift ? (rise > 0 ? -Math.PI / 2 : Math.PI / 2) : Math.atan2(-n.z, n.y), c = Math.cos(ang), v = Math.sin(ang), rx = W * 0.33, ry = H * 0.31, q = mode.panel, room = T * 1.9, x = Math.min(Math.max(W / 2 + c * rx, carded ? 485 * s : 0, q && q.x < W / 2 ? q.x + (q.width || 0) + room : 0), q && q.x > W / 2 ? q.x - room : W), y = H / 2 + v * ry;
+  sign(goalSign(), x, y, T); pointer(x + c * T * 1.03, y + v * T * 1.03, ang, T / 2, VIOLET); text(say2, x, y + (v > 0.7 ? -1 : 1) * T * 0.8, 14 * s, WHITE);
 }
 
 // ---------------------------------------------------------------- in the world
@@ -258,7 +262,7 @@ function drawMark(t, W, H, s, mb) {
 /** The boss's weak spots still there (the reader's poi.weak: the Labyrinth Sentinel's cubes), when you're at the fight
     (within 80 m): a violet reticle on each, a chevron at the edge for the ones off the screen, a dot on the minimap, and how
     many are left. While they're there, they're all that's marked: the way and the step's mark would only be in the way. */
-const VIOLET = "#cf9bff";
+const WEAK = "#cf9bff";
 function drawWeak(W, H, s, mb, pulse) {
   const pts = (poi && poi.weak || []).filter((p) => Math.hypot(...sub(p, nav.me)) < 8000);
   if (!pts.length) return false;
@@ -269,19 +273,19 @@ function drawWeak(W, H, s, mb, pulse) {
       const r = 13 * s;
       g.save(); g.translate(sc.sx, sc.sy); g.lineWidth = 3 * s;
       g.strokeStyle = INK; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
-      g.strokeStyle = VIOLET; g.lineWidth = 2 * s; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = WEAK; g.lineWidth = 2 * s; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke();
       g.strokeStyle = `rgba(207,155,255,${0.7 - 0.6 * pulse})`; g.beginPath(); g.arc(0, 0, r * (1.4 + 0.6 * pulse), 0, Math.PI * 2); g.stroke();
-      g.strokeStyle = VIOLET; g.lineWidth = 2 * s; g.beginPath();
+      g.strokeStyle = WEAK; g.lineWidth = 2 * s; g.beginPath();
       for (const [a, b] of [[r * 0.4, r * 1.6], [-r * 0.4, -r * 1.6]]) { g.moveTo(a, 0); g.lineTo(b, 0); g.moveTo(0, a); g.lineTo(0, b); }
       g.stroke(); g.restore();
     } else {
       const ang = Math.atan2(-sc.z, sc.y), rx = cx - m, ry = H / 2 - m;
       const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-6), ry / Math.abs(Math.sin(ang) || 1e-6));
-      pointer(cx + Math.cos(ang) * k, cy + Math.sin(ang) * k, ang, 19 * s, VIOLET);
+      pointer(cx + Math.cos(ang) * k, cy + Math.sin(ang) * k, ang, 19 * s, WEAK);
     }
-    const mp = onMinimap(p, s, mb); if (mp && mp.inside) dotAt(mp.x, mp.y, 4 * s, VIOLET);
+    const mp = onMinimap(p, s, mb); if (mp && mp.inside) dotAt(mp.x, mp.y, 4 * s, WEAK);
   }
-  text(words().sayN(pts.length, "{n} weak spot left", "{n} weak spots left"), cx, 120 * s, 19 * s, VIOLET);
+  text(words().sayN(pts.length, "{n} weak spot left", "{n} weak spots left"), cx, 120 * s, 19 * s, WEAK);
   return true;
 }
 
@@ -314,21 +318,23 @@ function draw(now) {
   for (const t of others) drawMark(t, W, H, s, mb);
   if (main) { minimapGoal(at, s, mb); g.globalAlpha = 1 - 0.55 * calmed; drawGoal(main, w, W, H, s, mb, now); g.globalAlpha = 1; }
 }
-/** In the game's other screens: what to click (src/screen.js). Its places are the screen's own pixels. The game's disc on the corner of
-    what to pick and a light edge around it; mint for what's yours but has to wait; crossed out for what not to sell. */
+/** In the game's other screens: what to click (src/screen.js). Its places are the screen's own pixels. Our disc on the corner of
+    what to pick and an edge around it, gold for a skill; thin for what's yours but has to wait; crossed out for what not to sell. */
 function drawClicks(W, H, s, dpr) {
   const L = words(), names = new Map();
   for (const c of clicks.list) {
     const [x, y, w, h] = c.r.map((v) => v / dpr), list = c.in && c.in.map((v) => v / dpr), doIt = c.kind === "do", T = 34 * s;
-    if (c.way) { const cx = list[0] + list[2] / 2, cy = c.way === "up" ? list[1] + 6 * s : list[1] + list[3] - 6 * s; pointer(cx, cy, c.way === "up" ? -Math.PI / 2 : Math.PI / 2, 15 * s); sign("attention", cx, cy + (c.way === "up" ? 27 : -27) * s, 30 * s); }
+    if (c.way) { const cx = list[0] + list[2] / 2, cy = c.way === "up" ? list[1] + 6 * s : list[1] + list[3] - 6 * s; pointer(cx, cy, c.way === "up" ? -Math.PI / 2 : Math.PI / 2, 15 * s, VIOLET); sign("attention", cx, cy + (c.way === "up" ? 27 : -27) * s, 30 * s); }
     else if (c.k === "option") sign("attention", x - 14 * s, y + h / 2, T);
     else if (c.k === "tab") sign("attention", x + w - 8 * s, y + Math.min(h, 60 * s) * 0.32, 24 * s);
     else {
       g.save(); if (list) { g.beginPath(); g.rect(list[0] - T, list[1] - 2, list[2] + 2 * T, list[3] + 4); g.clip(); }
-      if (c.k !== "prism") { g.beginPath(); g.roundRect(x + 2 * s, y + 2 * s, w - 4 * s, h - 4 * s, 9 * s); g.lineWidth = (doIt ? 3 : 2) * s; g.strokeStyle = doIt ? "#fff" : c.kind === "keep" ? "rgba(224,96,80,.8)" : "rgba(143,224,200,.75)"; g.stroke(); }
-      if (doIt) sign("attention", x + 17 * s, y + 17 * s, T); else if (c.kind === "keep") sign("deny", x + 15 * s, y + 15 * s, 26 * s); else buildMark(x + 15 * s, y + 15 * s, 11 * s);
+      if (c.k !== "prism" && c.kind !== "note") { g.beginPath(); g.roundRect(x + 2 * s, y + 2 * s, w - 4 * s, h - 4 * s, 9 * s); if (c.k === "skill" && doIt) { g.shadowColor = "#ffc83d"; g.shadowBlur = 18 * s; } g.lineWidth = (doIt ? 3 : 2) * s; g.strokeStyle = c.k === "skill" && c.kind !== "yours" ? "#ffc83d" : doIt ? "#a874ff" : c.kind === "keep" ? "rgba(224,96,80,.8)" : "rgba(195,155,255,.75)"; g.stroke(); g.shadowBlur = 0; }
+      if (c.kind === "on") { g.restore(); continue; }
+      if (doIt) sign("attention", x + 17 * s, y + 17 * s, T); else if (c.kind === "keep") sign("deny", x + 15 * s, y + 15 * s, 26 * s); else if (c.kind !== "note") buildMark(x + 15 * s, y + 15 * s, 11 * s);
       g.restore();
-      if (c.k === "choice" || c.k === "prism") text(c.say, x + w / 2, y - 16 * s, 18 * s, doIt ? WHITE : MINT); else if (c.k === "trait") text(c.say, x + w - 20 * s, y + 20 * s, 20 * s, WHITE, "center", 700);
+      if (c.why) text(c.why, x + w / 2, y + h + 20 * s, 16 * s, WHITE); if (c.full) text(c.full, x + w / 2, y + h + 44 * s, 14 * s, "#ff9d86");
+      if (c.k === "skill") text(c.say, x + w / 2, y - 15 * s, 15 * s, doIt ? "#ffc83d" : VIOLET); else if (c.k === "choice" || c.k === "prism") text(c.say, x + w / 2, y - 16 * s, 18 * s, VIOLET); else if (c.k === "trait") text(c.say, x + w - 20 * s, y + 20 * s, 20 * s, WHITE, "center", 700);
     }
     if (list && c.name && doIt && !c.n) { const k = list.join(); if (!names.has(k)) names.set(k, { list, xs: [] }); names.get(k).xs.push(c.name); }
   }
@@ -345,15 +351,15 @@ function drawFull(main, others, w, W, H, s) {
   if (w) wayLine(w, at, 3 * s);
   const goal = main && at(main.p), far = main && meters(w ? wayLength(w) : main.d), sg = goalSign();
   if (goal && inside(goal)) { sign(sg, goal[0], goal[1], 36 * s); T.take([goal[0] - 18 * s, goal[1] - 18 * s, goal[0] + 18 * s, goal[1] + 18 * s]); T.put(`${short(goalWords(L)[0], 330 * s, 18 * s)}  ${far}`, goal[0] + 25 * s, goal[1], 18 * s); }
-  else if (goal) { const a = Math.atan2(goal[1] - H / 2, goal[0] - W / 2), c = Math.cos(a), v = Math.sin(a), x = W / 2 + c * W * 0.27, y = H / 2 + v * H * 0.33; sign(sg, x, y, 36 * s); pointer(x + c * 38 * s, y + v * 38 * s, a, 18 * s); } // it's off the picture: that way
+  else if (goal) { const a = Math.atan2(goal[1] - H / 2, goal[0] - W / 2), c = Math.cos(a), v = Math.sin(a), x = W / 2 + c * W * 0.27, y = H / 2 + v * H * 0.33; sign(sg, x, y, 36 * s); pointer(x + c * 38 * s, y + v * 38 * s, a, 18 * s, VIOLET); } // it's off the picture: that way
   const jobs = new Map(((model && model.town) || []).map((e) => [e.who, e.items.filter((i) => i.build)]));
   for (const l of (poi && poi.links) || []) {
     const to = model && model.exits && model.exits[l.name], q = to && at(l.p); if (!q || !inside(q) || (goal && Math.hypot(q[0] - goal[0], q[1] - goal[1]) < 30 * s)) continue; const shut = locked(l.p), ours = model.exitsBuild && model.exitsBuild[l.name];
-    T.put(shut ? `${to} (${L.say("Locked")})` : to, q[0] + 20 * s, q[1], 15 * s, shut ? "#ff8a76" : GREY); if (ours && T.put(short(ours.join(", "), 280 * s, 14 * s), q[0] + 40 * s, q[1] + 20 * s, 14 * s, MINT)) buildMark(q[0] + 28 * s, q[1] + 20 * s, 8 * s);
+    T.put(shut ? `${to} (${L.say("Locked")})` : to, q[0] + 20 * s, q[1], 15 * s, shut ? "#ff8a76" : GREY); if (ours && T.put(short(ours.join(", "), 280 * s, 14 * s), q[0] + 40 * s, q[1] + 20 * s, 14 * s, VIOLET)) buildMark(q[0] + 28 * s, q[1] + 20 * s, 8 * s);
   }
   for (const n of (poi && poi.people) || []) {
     const who = PEOPLE[n.c], q = who && at(n.p); if (!q || !inside(q) || (goal && Math.hypot(q[0] - goal[0], q[1] - goal[1]) < 12 * s)) continue; const xs = jobs.get(who) || [];
-    if (xs.length) { buildMark(q[0], q[1] - 24 * s, 10 * s); T.put(`${L.name(who)}: ${xs[0].text}${xs.length > 1 ? `  +${xs.length - 1}` : ""}`, q[0] + 16 * s, q[1] - 24 * s, 15 * s, MINT); } else T.put(L.name(who), q[0] + 16 * s, q[1], 15 * s, GREY);
+    if (xs.length) { buildMark(q[0], q[1] - 24 * s, 10 * s); T.put(`${L.name(who)}: ${xs[0].text}${xs.length > 1 ? `  +${xs.length - 1}` : ""}`, q[0] + 16 * s, q[1] - 24 * s, 15 * s, VIOLET); } else T.put(L.name(who), q[0] + 16 * s, q[1], 15 * s, GREY);
   }
   for (const t of others) { if (t.who) continue; const q = at(t.p); if (!q || !inside(q)) continue; sign(t.sign, q[0], q[1], (t.chest ? 16 : 24) * s, t.color); if (!t.chest) T.put(t.label, q[0] + 18 * s, q[1], 15 * s, GREY); }
   T.draw(); g.restore();

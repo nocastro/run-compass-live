@@ -3,7 +3,7 @@
 @font-face { font-family: "Montserrat Game"; src: url("fonts/montserrat-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: block; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
 @font-face { font-family: "Montserrat Game"; src: url("fonts/montserrat-latin-ext-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: block; unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+2C60-2C7F, U+A720-A7FF; }
 :root {
-  --ground: 0.86; --gold: #e3c06a; --mint: #8fe0c8; --ink: #f4eee2; --dim: #c4bbaa; --line: rgba(236, 224, 200, 0.16); --field: rgba(236, 224, 200, 0.09);
+  --ground: 0.86; --gold: #e3c06a; --violet: #c39bff; --ink: #f4eee2; --dim: #c4bbaa; --line: rgba(236, 224, 200, 0.16); --field: rgba(236, 224, 200, 0.09);
   --base: 14px; color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; }
@@ -55,8 +55,8 @@ body { background: transparent; }
 #hud .finds .pic { width: 2.2em; height: 2.2em; }
 #hud .door > .ico { width: 1.7em; height: 1.7em; }
 #hud .door::after { background: #c8362c; }
-#hud .build::after { background: var(--mint); }
-#hud .build h2 { display: flex; flex-direction: row-reverse; gap: 0.4em; align-items: center; color: var(--mint); }
+#hud .build::after { background: var(--violet); }
+#hud .build h2 { display: flex; flex-direction: row-reverse; gap: 0.4em; align-items: center; color: var(--violet); }
 #hud .ours { margin: 0 0.4em 0 0; }
 #hud .now .ours, #hud ol .ours { display: flex; justify-content: flex-end; margin: 0.15em 0 0; }
 #hud .hint { display: flex; flex-wrap: wrap; gap: 0.3em 1em; justify-content: flex-end; color: var(--dim); }
@@ -104,7 +104,7 @@ button[aria-expanded="true"], button[aria-checked="true"] { background: var(--go
 
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 /* the mark of what belongs to your build */
-.ours { display: inline-flex; align-items: center; gap: 0.3em; color: var(--mint); font-weight: 600; margin-left: 0.4em; vertical-align: bottom; }
+.ours { display: inline-flex; align-items: center; gap: 0.3em; color: var(--violet); font-weight: 600; margin-left: 0.4em; vertical-align: bottom; }
 /* pictures */
 .pic { display: inline-grid; place-items: center; flex: none; width: 2.7em; height: 2.7em; border: 1px solid #3a3a3a; border-radius: 0.25em; background: linear-gradient(#1f1f1f, #121212); overflow: hidden; color: var(--dim); }
 .pic img { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -123,7 +123,7 @@ button[aria-expanded="true"], button[aria-checked="true"] { background: var(--go
 .card h3 { font-size: 1.3em; font-weight: 500; line-height: 1.2; text-wrap: balance; }
 .card h3 em { font-style: normal; font-weight: 600; }
 .card header p, .card .note { color: #a6a6a6; font-size: 0.93em; }
-.card .own { color: #a5e0a9; } .card .mint { color: var(--mint); }
+.card .own { color: #a5e0a9; } .card .violet { color: var(--violet); }
 .card .does { margin-top: 0.75em; color: #bdbdbd; } .card .does b { color: #fff; font-weight: 700; }
 .card dl { margin-top: 0.75em; display: grid; grid-template-columns: 1fr 1fr; gap: 0.1em 1.4em; }
 .card dl div { display: flex; justify-content: space-between; gap: 0.6em; padding: 0.1em 0; }

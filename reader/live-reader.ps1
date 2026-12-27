@@ -10,6 +10,7 @@ if (-not $mutex.WaitOne(0)) { exit 0 } # already running
 Add-Type -Path (Join-Path $PSScriptRoot "RemnantMemory.cs")
 $game = Get-Process Remnant2-Win64-Shipping -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $game) { exit 0 }
+[Front]::Start("Remnant2", 0) # which program is in front, for the overlay
 
 # where the game keeps its names and objects: found by their shape in its memory. If that fails, UE4SS (when it's there) logs the objects' place
 $log = Join-Path (Split-Path $game.MainModule.FileName) "UE4SS.log"

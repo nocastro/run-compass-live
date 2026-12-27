@@ -56,11 +56,12 @@ function startReader() {
     const lines = (rest + d).split(/\r?\n/); rest = lines.pop();
     for (const l of lines) {
       if (l[0] !== "{") continue;
+      if (l.startsWith('{"t":"front"')) { try { hud.front(JSON.parse(l).s); } catch { /* half a line */ } continue; }
       if (hud) hud.line(l);
       if (l.startsWith('{"t":"nav"')) { last.nav = l; last.navAt = Date.now(); inMenu(l); } else if (l.startsWith('{"t":"ui"')) { try { last.ui = JSON.parse(l); } catch { /* half a line */ } screenMarks(); } else if (l.startsWith('{"t":"poi"')) try { last.poi = JSON.parse(l); } catch { /* half a line */ }
     }
   });
-  reader.on("close", () => { last.ui = null; if (hud) { hud.menu(false); hud.screen([]); } }); // after its last line: closed from a menu, the guide would stay away
+  reader.on("close", () => { last.ui = null; if (hud) { hud.menu(false); hud.screen([]); hud.front(""); } }); // after its last line: closed from a menu, the guide would stay away
   reader.on("error", () => { reader = null; readerFailed = true; });
   reader.on("exit", (code) => { reader = null; if (code) readerFailed = true; }); // it gave up: its log says why. Tried again with the next start of the game
 }
@@ -136,11 +137,12 @@ function tick() {
   const json = JSON.stringify(m);
   if (json !== sent) { sent = json; if (hud) hud.model(m); }
   screenMarks();
-  if (home && !home.isDestroyed() && !home.webContents.isLoading()) {
+  if (!home || home.isDestroyed() || !(TRY || home.isVisible())) return; // nobody is looking: it gets it all when it opens
+  if (!home.webContents.isLoading()) {
     const b = JSON.stringify([L.lang, st]); if (b !== shown) { shown = b; home.webContents.send("build", { lang: L.lang, status: st, live: !!w, read: answer }); }
     const n = L.lang + !!L.known("Vigor"); if (n !== named) { named = n; home.webContents.send("names", Build.names(L)); }
   }
-  if (home && !home.isDestroyed()) home.webContents.send("home", { lang: L.lang, state: readerFailed ? "failed" : running ? (w ? "following" : "open") : "waiting", place: m.place, world: m.world, log: LOG, over, data: fs.existsSync(path.join(ROOT, "data", "map.bin")), prefs: hud ? hud.get().prefs : null, taken: hud ? hud.get().taken : [], model: m });
+  home.webContents.send("home", { lang: L.lang, state: readerFailed ? "failed" : running ? (w ? "following" : "open") : "waiting", place: m.place, world: m.world, log: LOG, over, data: fs.existsSync(path.join(ROOT, "data", "map.bin")), prefs: hud ? hud.get().prefs : null, taken: hud ? hud.get().taken : [], model: m });
 }
 function step(what, id) {
   if (what === "skip" && !skipped.includes(id)) { skipped.push(id); if (pinned === id) pinned = ""; }
@@ -184,7 +186,7 @@ else {
   app.on("before-quit", () => { app.isQuitting = true; if (reader) reader.kill(); });
   app.whenReady().then(async () => {
     protocol.handle("rc", serve);
-    hud = createHud({ dir: app.getPath("userData"), origin: ORIGIN, onDo: step, item: itemCard, onWindow: () => showHome(true), front: !TRY });
+    hud = createHud({ dir: app.getPath("userData"), origin: ORIGIN, onDo: step, item: itemCard, onWindow: () => showHome(true) });
     const ours = (e) => home && !home.isDestroyed() && e.sender === home.webContents;
     ipcMain.handle("item", (e, id) => (ours(e) ? itemCard(String(id)) : null));
     ipcMain.handle("items", (e) => (ours(e) && state ? Item.list({ ...state, spots: state.live && state.live.events ? Build.rolled(state.live) : null }) : []));
@@ -201,7 +203,7 @@ async function tryIt() {
   const bad = [], { panel, marks } = hud.get();
   for (const w of [home, panel, marks]) w.webContents.on("console-message", (e) => { if (e.level === "error") bad.push(e.message); });
   tick(); await Promise.all([panel, marks].map((w) => new Promise((ok) => (w.webContents.isLoading() ? w.webContents.once("did-stop-loading", ok) : ok()))));
-  for (const [w, js] of [[home, "document.body.innerText.length > 40"], [panel, "typeof window.hud"], [marks, "typeof draw"]]) if (!(await w.webContents.executeJavaScript(js))) bad.push(js);
+  for (const [w, js] of [[home, "document.body.innerText.length > 40"], [panel, "typeof window.hud"], [marks, "typeof drawClicks === 'function' && typeof VIOLET === 'string' && typeof drawFull === 'function' && typeof drawArea === 'function'"]]) if (!(await w.webContents.executeJavaScript(js))) bad.push(js);
   // a build pasted in the window comes back to it and is saved
   await home.webContents.executeJavaScript('window.hud.build("read", "Hunter\\nVigor 5")'); await new Promise((ok) => setTimeout(ok, 500));
   if (!(await home.webContents.executeJavaScript("document.querySelectorAll('.group li').length === 2")) || !fs.existsSync(BUILD)) bad.push("the build tab");

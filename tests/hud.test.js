@@ -1,10 +1,10 @@
 "use strict";
 /* The windows on top of the game: node_modules\electron\dist\electron.exe tests\hud.test.js
-   Nothing is seen and nothing takes the focus: every window is see-through. Checks where they go on each screen, and WATCH, for
+   Nothing is seen and nothing takes the focus: every window is see-through. Checks where they go on each screen, and Front, for
    real, against a window of its own that stands in for the game. */
 const assert = require("assert/strict"), fs = require("fs"), os = require("os"), path = require("path");
 const { spawn } = require("child_process"), { pathToFileURL } = require("url"), { app, BrowserWindow, screen } = require("electron");
-const { createHud, clean, seen, WATCH } = require("../src/hud");
+const { createHud, clean, seen } = require("../src/hud");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rc-hud-")), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 app.setPath("userData", dir);
 // Electron rounds up on a scaled screen: up to 4 pixels
@@ -36,18 +36,18 @@ async function run() {
   hud.setFront("explorer", null); assert.deepEqual(shown(), [false, false]);
   console.log("  ok    menus, minimized, a lost panel");
 
-  // WATCH for real: the same script, on a window of ours instead of the one in front
+  // the reader's Front for real: on a window of ours instead of the one in front
   const win = new BrowserWindow({ show: false, focusable: false, skipTaskbar: true, width: 900, height: 600 }); win.setMenu(null); win.setOpacity(0); win.showInactive();
   const h = win.getNativeWindowHandle().readBigInt64LE(), own = path.basename(process.execPath, ".exe");
-  const script = WATCH.replace("[RC.F]::GetForegroundWindow()", `[IntPtr]${h}`).replace("Remnant2*", own); assert(script.includes(String(h)) && script.includes(`"${own}"`));
-  const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { windowsHide: true });
+  const script = `Add-Type -Path '${path.join(__dirname, "../reader/RemnantMemory.cs")}'; [Front]::Start("${own}", ${h}); Start-Sleep 90`;
+  const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { windowsHide: true }), said = () => { try { return JSON.parse(out.trim().split(/\r?\n/).pop()).s; } catch { return ""; } };
   let out = "", err = ""; child.stdout.on("data", (d) => { out += d; }); child.stderr.on("data", (d) => { err += d; });
   try {
     for (const d of screen.getAllDisplays()) {
       win.setBounds({ x: d.bounds.x + 60, y: d.bounds.y + 40, width: 900, height: 600 }); win.setBounds({ x: d.bounds.x + 60, y: d.bounds.y + 40, width: 900, height: 600 });
-      for (let i = 0; i < 40; i++) { await wait(500); try { near(seen(out.trim().split(/\r?\n/).pop()).at, win.getContentBounds(), ""); break; } catch { /* not yet */ } }
-      const line = out.trim().split(/\r?\n/).pop(), { name, at } = seen(line); assert.equal(name, own); assert(at, "no rectangle: " + line + err); near(at, win.getContentBounds(), "the game's window at " + d.scaleFactor * 100 + "%");
-      console.log(`  ok    WATCH says ${line}`);
+      for (let i = 0; i < 40; i++) { await wait(500); try { near(seen(said()).at, win.getContentBounds(), ""); break; } catch { /* not yet */ } }
+      const line = said(), { name, at } = seen(line); assert.equal(name, own); assert(at, "no rectangle: " + line + err); near(at, win.getContentBounds(), "the game's window at " + d.scaleFactor * 100 + "%");
+      console.log(`  ok    Front says ${line}`);
     }
   } finally { child.kill(); }
 }

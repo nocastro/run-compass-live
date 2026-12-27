@@ -45,7 +45,21 @@ function prism({ live, st, L }) {
   }
   const last = rows.find((r) => r.kind === "legendary"), loose = rows.filter((r) => r.kind === "fragment").map((r) => byId.get(r.id)).filter((x) => (at.get(x.row) || 0) < 10); for (const x of loose) say(x, L.say("also in your build"));
   const feed = take.filter((t) => t.cls && (live.have || {})[t.cls]).slice(0, 2).map((t) => t.name);
-  return { cls, name: L.name(g ? g.n : "Prism"), level, ready, roll: !!p.roll, uses: mine ? mine.cls === cls : null, wants: mine && mine.cls !== cls ? mine.name : "", take: take.slice(0, 8), last: last ? last.name : "", feed, on: p.seg.map(([row, n]) => ({ name: L.name((ALL.find((x) => x.row === row) || { n: row }).n), n })) };
+  return { cls, name: L.name(g ? g.n : "Prism"), level, ready, roll: !!p.roll, uses: mine ? mine.cls === cls : null, wants: mine && mine.cls !== cls ? mine.name : "", take: take.slice(0, 8), last: last ? last.name : "", feed, on: p.seg.map(([row, n]) => ({ row, name: L.name((ALL.find((x) => x.row === row) || { n: row }).n), n })) };
+}
+
+/* When none of the three is in the build one has to be taken all the same, and it stays until the prism is cleansed (from level 10 on). What's
+   on the prism already takes no new place of its 5; then what does the same kind of thing as the build's own bonuses, unless a trait of the
+   build gives it already. That order is our judgement, from the build; the rules of the prism are the wiki's. */
+const SORTS = [["melee", /Melee/], ["skill", /^Skill/], ["mod", /^Mod /], ["body", /Health|Armor|Damage Reduction|Shield|Healing/], ["move", /Stamina|Evade|Movement/], ["status", /Status/], ["gun", /^Ranged|Weakspot|^Weapon|Firearm|Reload|Projectile|Critical Damage|Ammo|Heat/]], sortOf = (n) => (SORTS.find(([, re]) => re.test(n)) || [""])[0];
+/** rows: the three on the screen. → { row, why, full } the one to take; row "" when none does anything for the build; full: it takes a place the build needs. null with one of the build's among them. */
+function spare({ rows, pr, st, L }) {
+  if (!pr || !pr.uses || pr.take.some((t) => rows.includes(t.row))) return null;
+  const mine = (st && st.rows) || [], fusions = mine.filter((r) => r.kind === "fusion").map((r) => byId.get(r.id)), parts = [...new Set([...fusions.flatMap((f) => f.of), ...mine.filter((r) => r.kind === "fragment").map((r) => byId.get(r.id).n)])], traits = mine.filter((r) => r.kind === "trait").map((r) => byId.get(r.id).n), on = new Set(pr.on.map((x) => x.row));
+  const wanted = new Set([...fusions.map((f) => f.row), ...parts.map((n) => (ALL.find((x) => x.k === "fragment" && x.n === n) || {}).row)]), others = [...on].filter((r) => !wanted.has(r)).length;
+  const best = rows.map((row) => { const g = ALL.find((x) => x.row === row), kin = g ? parts.filter((n) => sortOf(n) && sortOf(n) === sortOf(g.n)) : []; return { row, had: on.has(row), kin, n: on.has(row) ? 100 : kin.length && g && traits.includes(g.n) ? 0.5 : kin.length }; }).sort((a, b) => b.n - a.n)[0];
+  if (!best || !best.n) return { row: "", why: L.say("None of these helps your build: take any"), full: false };
+  return { row: best.row, why: best.had ? L.say("It's on your prism already: no new place taken") : L.say("Goes with {x}, from your build", { x: L.name(best.kin[0]) }), full: !best.had && fusions.length + others >= 5 };
 }
 
 /** Puts both in the model (after Build.mark): town: the errands; prism; and the steps they make. */
@@ -72,4 +86,4 @@ function beside(poi, me) {
   const near = me ? ((poi && poi.people) || []).map((x) => [Math.hypot(...x.p.map((v, i) => v - me[i])), x.c]).filter((x) => x[0] < 500).sort((a, b) => a[0] - b[0])[0] : null;
   return (near && Object.keys(PEOPLE).find((n) => PEOPLE[n].includes(near[1]))) || "";
 }
-module.exports = { errands, prism, apply, beside, need, PEOPLE };
+module.exports = { spare, errands, prism, apply, beside, need, PEOPLE };

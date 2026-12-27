@@ -1,5 +1,5 @@
 /* The program's own window: the pages on the left, the page, and the card of what you point at. Warm near-black, one thin gold line,
-   the game's own pictures for colour. Mint is the build's mark, here and over the game. Sizes are its own: the panel's scale isn't used here. */
+   the game's own pictures for colour. Violet is the build's mark, here and over the game. Sizes are its own: the panel's scale isn't used here. */
 html { font-size: 14px; }
 .window { --edge: rgba(227, 192, 106, 0.24); background: #0e0d0b; height: 100vh; display: grid; grid: 38px minmax(0, 1fr) / 172px minmax(0, 1fr) 336px; }
 .window [hidden] { display: none !important; }
@@ -22,7 +22,7 @@ main ul, main ol { list-style: none; padding: 0; } main ol li { display: block; 
 main section > p, main .note { color: var(--dim); max-width: 68ch; }
 main .bad { color: #ff9d86; margin-top: 16px; }
 main p.big { color: var(--ink); font-size: 15px; }
-.mint { color: var(--mint); font-style: normal; }
+.violet { color: var(--violet); font-style: normal; }
 .short { color: #ff9d86; }
 #options { grid-column: 2 / -1; padding-top: 24px; } #options .row { max-width: 560px; border: 0; padding: 0; margin-top: 18px; } #options .foot { display: flex; gap: 8px; }
 
@@ -39,7 +39,7 @@ main p.big { color: var(--ink); font-size: 15px; }
 progress { appearance: none; display: block; width: 100%; height: 5px; margin-top: 6px; border: 0; background: rgba(236, 224, 200, 0.14); border-radius: 3px; overflow: hidden; }
 progress::-webkit-progress-bar { background: none; } progress::-webkit-progress-value { background: var(--gold); border-radius: 3px; }
 .points { margin-top: 16px; color: var(--gold); font-weight: 600; } main .note { margin-top: 16px; }
-.done { margin-top: 20px; display: flex; gap: 8px; align-items: center; font-weight: 600; color: var(--mint); }
+.done { margin-top: 20px; display: flex; gap: 8px; align-items: center; font-weight: 600; color: #a5e0a9; }
 
 /* another build: always in sight */
 .swap { margin-top: 18px; max-width: 760px; } .swap label { font-weight: 600; } .swap div { display: flex; gap: 8px; margin-top: 6px; }
@@ -47,7 +47,7 @@ progress::-webkit-progress-bar { background: none; } progress::-webkit-progress-
 /* what can be had now, what's in this world, what's still locked, what's yours */
 #build .tile small { -webkit-line-clamp: 4; } .gold { color: var(--gold) !important; }
 .states { flex-wrap: wrap; margin-top: 24px; } .states b { font-variant-numeric: tabular-nums; margin-left: 3px; }
-.tile.g-now { border-color: rgba(227, 192, 106, 0.55); } .tile.g-now small { color: var(--gold); } .tile.g-world small { color: #9cc7f0; } .tile.g-have small { color: var(--mint); }
+.tile.g-now { border-color: rgba(227, 192, 106, 0.55); } .tile.g-now small { color: var(--gold); } .tile.g-world small { color: #9cc7f0; } .tile.g-have small { color: #a5e0a9; }
 .tile.g-now .pic img, .tile.g-world .pic img { filter: none; }
 
 /* an item: its picture first */
@@ -60,8 +60,8 @@ button.tile:hover, .window button.job:hover { background: rgba(236, 224, 200, 0.
 .tile .nm { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; } .tile small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; }
 .tile em { flex: none; font-style: normal; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--dim); } .tile.raise em { color: var(--gold); }
 .tile.missing .pic img { filter: grayscale(0.85) brightness(0.62); } .tile.missing .nm { color: #d3cbbb; }
-.tile.have .pic, .tile.raise .pic { box-shadow: inset 0 0 0 1px rgba(143, 224, 200, 0.4); }
-.tile.mine { border-color: rgba(143, 224, 200, 0.5); }
+.tile.have .pic, .tile.raise .pic { box-shadow: inset 0 0 0 1px rgba(195, 155, 255, 0.4); }
+.tile.mine { border-color: rgba(195, 155, 255, 0.5); }
 .tiles.cards { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
 .jobs li + li { margin-top: 4px; }
 .window .job { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 7px 12px 7px 7px; text-align: left; background: rgba(236, 224, 200, 0.045); border: 1px solid transparent; border-radius: 6px; }

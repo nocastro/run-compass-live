@@ -22,8 +22,21 @@ assert.deepEqual(go(trait, { st: spend }), [["do", "trait", 300, ""]]); assert.d
   const build = Build.clean({ items: [{ id: "trait:Ammo Reserves", want: 10 }, { id: "trait:Vigor", want: 10 }] }), live = { have: {}, gear: { lv: {}, traits: { Archetype_Gunslinger: [6, 0], Trait_AmmoReserves: [0, 7], Trait_Vigor: [4, 2] }, points: 2 } };
   assert.deepEqual(Build.status({ build, live, L, playing: true }).next.filter((n) => n.put).map((n) => [n.id, n.put]), [["trait:Vigor", 2]]); live.gear.points = 0; assert.equal(Build.status({ build, live, L, playing: true }).next.filter((n) => n.put).length, 0);
 }
+{ // skills: the build's once unlocked, in use, still locked; its tab from another one. Something owned and not worn, also when it can be upgraded
+  const build = Build.clean({ items: ["skill:Sidewinder", "skill:Quick Draw", "skill:Bulletstorm"].map((id) => ({ id })) }), eng = Build.ALL.find((x) => x.k === "arch" && x.n === "Gunslinger").c, live = { have: { Skill_Sidewinder: 1, Skill_Aimable_QuickDraw: 1 }, gear: { lv: {}, on: [eng, "Skill_Aimable_QuickDraw"], traits: { Archetype_Gunslinger: [6, 0] }, points: 0 } }, st = Build.status({ build, live, L, playing: true });
+  const skill = (c, x) => ({ k: "skill", c, r: [x, 320, 125, 125] }), all = [skill("Skill_BulletStorm", 1), skill("Skill_Sidewinder", 2), skill("Skill_Aimable_QuickDraw", 3)];
+  assert.deepEqual(go(all, { st }).map((x) => x.slice(0, 3)), [["yours", "skill", 1], ["do", "skill", 2], ["on", "skill", 3]]); assert.equal(st.rows[2].line, "At level 10 of Gunslinger, you're at 6");
+  assert.deepEqual(go([{ k: "tab", c: "ArchetypeTab", r: [5, 0, 9, 9] }], { st }).map((x) => x.slice(0, 3)), [["do", "tab", 5]]);
+}
 // the prism: of three, the first of what the build wants; the stone before that; its tab from another one
 const pm = { town: [], prism: { ready: 1, take: [{ row: "A" }, { row: "B" }] } }, box = (c, x) => ({ k: "choice", c, r: [x, 300, 300, 400] });
 assert.deepEqual(go([box("Z", 1), box("B", 2), box("A", 3)], { m: pm }), [["do", "choice", 3, ""], ["yours", "choice", 2, ""]]);
 assert.deepEqual(go([{ k: "prism", c: "", r: [9, 9, 99, 99] }], { m: pm }), [["do", "prism", 9, ""]]); assert.deepEqual(go([{ k: "tab", c: "FragmentsTab", r: [5, 0, 9, 9] }], { m: pm }), [["do", "tab", 5, ""]]);
+{ // none of the three is in the build: seen live on 27/12/2026
+  const row = (n) => Build.ALL.find((x) => x.k === "fragment" && x.n === n).row, build = Build.clean({ items: ["prism:Prism of Voracity", "fusion:Tank", "fusion:Meta", "fusion:Sniper", "fusion:Longevity", "trait:Ammo Reserves"].map((id) => ({ id })) });
+  const see = (names, seg) => { const live = { have: { PrismOfVoracity: 1 }, gear: { lv: {}, on: [], traits: {}, points: 0, prisms: { PrismOfVoracity: { roll: 1, xp: 0, seg } } } }, st = Build.status({ build, live, L, playing: true }), prism = require("../src/town").prism({ live, st, L }); return marks({ ui: { at: names.map((n, i) => box(row(n), i)) }, m: { town: [], prism }, st, L }).map((x) => [x.kind, x.r[0], x.why, !!x.full]); };
+  assert.deepEqual(see(["Skill Cooldown", "Ammo Reserves", "Status Damage"], [["IdealRange", 1]]), [["do", 0, "Goes with Skill Duration, from your build", false]]);
+  assert.deepEqual(see(["Skill Cooldown", "Status Damage", "Use Speed"], [["IdealRange", 1], [row("Status Damage"), 1]]), [["do", 1, "It's on your prism already: no new place taken", false]]); // it's there already
+  assert.equal(see(["Skill Cooldown", "Status Damage", "Use Speed"], [["IdealRange", 1], [row("Melee Damage"), 1]])[0][3], true); assert.equal(see(["Status Damage", "Use Speed", "Melee Damage"], [])[0][0], "note");
+}
 console.log("OK: what to click in the game's screens");
