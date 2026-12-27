@@ -1,11 +1,10 @@
 "use strict";
 /* What's waiting for you in Ward 13 and on your prism. In a world: that it's worth going back, for what and with whom. In town: a
    step per person, with where they are. Only what you can pay for right now becomes a step. Pure, like guide.js. */
-const { cost, ALL } = require("./build");
+const { cost, sale, ALL, MAT } = require("./build");
 const byClass = new Map(ALL.filter((g) => g.k !== "arch" && g.c).map((g) => [g.c, g])), byId = new Map(ALL.map((g) => [`${g.k}:${g.n}`, g]));
 /** Who's who, by the class the game gives them. */
 const PEOPLE = { McCabe: ["Ava", "Ava_AfterIntro"], Rigs: ["Rigs"], Wallace: ["Wallace"], Whispers: ["Whispers"], Cass: ["Cass"], Mudtooth: ["MudTooth"], "Dr. Norah": ["DoctorNorah"], Brabus: ["Brabus"], Reggie: ["Reggie"], Dwell: ["Dwell", "Dwell_Ward", "Dwell_Ward13"] };
-const MAT = { Iron: "Material_Iron", "Forged Iron": "Material_ForgedIron", "Galvanized Iron": "Material_GalvanizedIron", "Hardened Iron": "Material_HardenedIron", "Lumenite Crystal": "Material_LumeniteCrystal", "Corrupted Lumenite Crystal": "Material_LumeniteCorrupted", Simulacrum: "Material_Simulacrum", Scrap: "Material_Scraps", "Relic Dust": "Material_RelicDust" };
 const WEAPONS = { long: 1, hand: 1, melee: 1 }, n0 = (s) => Number(String(s).replace(/\D/g, ""));
 
 /** [{ who, items: [{ id, cls, do: upgrade | make | buy, text, cost: [{ name, cls, need, have }], build }] }], yours first. */
@@ -17,8 +16,8 @@ function errands({ live, st, L, crafts = [] }) {
   const rows = (st && st.rows) || [];
   for (const r of rows) if (r.state === "raise" && r.cost) { const g = byId.get(r.id); put(r.who, { id: r.id, cls: g.c, do: "upgrade", name: `${r.name} +${r.level + 1}`, text: L.say("Upgrade {x} to +{n}", { x: r.name, n: r.level + 1 }), cost: price(cost(g, r.level)), build: true }); }
   for (const r of rows) if (r.state === "missing") {
-    const g = byId.get(r.id), m = /^Purchased from \{?([\w. ]+?)\}? in \{Ward 13\} for ([\d,.]+) \{(Scrap|Relic Dust)\}\.?$/.exec(g.en || ""); // with a condition after the price: not said, it may not be on sale yet
-    if (m && PEOPLE[m[1]]) put(m[1], { id: r.id, cls: g.c, do: "buy", name: r.name, text: L.say("Buy {x}", { x: r.name }), cost: price([[m[3], n0(m[2])]]), build: true });
+    const g = byId.get(r.id), m = sale(g);
+    if (m && PEOPLE[m.who]) put(m.who, { id: r.id, cls: g.c, do: "buy", name: r.name, text: L.say("Buy {x}", { x: r.name }), cost: price(m.cost), build: true });
   }
   for (const c of crafts) {
     const g = byClass.get(c.cls[0]), m = g && /Costs? ([\d,]+) \{Lumenite Crystal\}(?: and |, )([\d,]+) \{Scrap\}/.exec(g.en || ""); if (!g || c.lack) continue;

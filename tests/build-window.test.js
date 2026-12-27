@@ -22,6 +22,8 @@ app.whenReady().then(async () => {
   await click('[data-id="trait:Vigor"][data-v="6"]'); assert.equal(build.items[1].want, 6); assert.equal(await js("document.querySelector('[data-id=\"trait:Vigor\"][data-v=\"7\"]') !== null"), true);
   await click('#build .group [data-item="arch:Hunter"]'); await click('[data-do="remove"][data-id="arch:Hunter"]'); assert.deepEqual(names(), ["trait:Vigor", "long:Pulse Rifle"]); await click('[data-do="back"]'); assert.equal(names().length, 3);
   await js("document.getElementById('name').value = 'Nightfall'; document.getElementById('add').requestSubmit()"); await wait(250); assert(names().includes("long:Nightfall"));
+  // another build, from the line that is always there: a paste is enough
+  await js("(() => { const d = new DataTransfer(); d.setData('text/plain', 'https://example.com/builds/2'); document.getElementById('link').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); })()"); await wait(250); assert.match(await text(), /didn't let the program read/); await click('[data-do="cancel"]'); assert(names().includes("long:Nightfall"));
   // the game goes on while a new build is being written: it isn't taken away
   await click('[data-do="paste"]'); await js("document.getElementById('text').value = 'Gunsl'"); send(false); await wait(200); assert.equal(await js("document.getElementById('text').value"), "Gunsl"); await click('[data-do="cancel"]'); assert.match(await text(), /Pulse Rifle/);
   // everything there is: the search, the kinds, the card

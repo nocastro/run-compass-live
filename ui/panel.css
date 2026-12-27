@@ -49,6 +49,7 @@ body { background: transparent; }
 #hud .finds .have { opacity: 0.55; }
 #hud .finds .chest { color: var(--dim); }
 #hud .prism, #hud .door { display: flex; flex-direction: row-reverse; gap: 0.75em; }
+#hud > .now.prism::after { background: var(--edge); } #hud .now.prism > .pic { width: 3em; height: 3em; margin: 0; background: none; border: 0; } #hud .now .do .lead { color: var(--dim); display: block; }
 #hud .prism > div, #hud .door > div { flex: 1; min-width: 0; }
 #hud .take { color: var(--dim); text-wrap: balance; } #hud .take li + li { margin-top: 0.1em; }
 #hud .finds .pic { width: 2.2em; height: 2.2em; }

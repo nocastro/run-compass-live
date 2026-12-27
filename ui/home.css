@@ -41,6 +41,15 @@ progress::-webkit-progress-bar { background: none; } progress::-webkit-progress-
 .points { margin-top: 16px; color: var(--gold); font-weight: 600; } main .note { margin-top: 16px; }
 .done { margin-top: 20px; display: flex; gap: 8px; align-items: center; font-weight: 600; color: var(--mint); }
 
+/* another build: always in sight */
+.swap { margin-top: 18px; max-width: 760px; } .swap label { font-weight: 600; } .swap div { display: flex; gap: 8px; margin-top: 6px; }
+.swap input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: rgba(14, 13, 11, 0.82); border: 1px solid var(--edge); border-radius: 6px; padding: 8px 12px; } .swap input::placeholder { color: #a79f90; } .swap input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; } .swap button { padding: 7px 14px; }
+/* what can be had now, what's in this world, what's still locked, what's yours */
+#build .tile small { -webkit-line-clamp: 4; } .gold { color: var(--gold) !important; }
+.states { flex-wrap: wrap; margin-top: 24px; } .states b { font-variant-numeric: tabular-nums; margin-left: 3px; }
+.tile.g-now { border-color: rgba(227, 192, 106, 0.55); } .tile.g-now small { color: var(--gold); } .tile.g-world small { color: #9cc7f0; } .tile.g-have small { color: var(--mint); }
+.tile.g-now .pic img, .tile.g-world .pic img { filter: none; }
+
 /* an item: its picture first */
 .window .pic { width: 46px; height: 46px; border-radius: 5px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; }

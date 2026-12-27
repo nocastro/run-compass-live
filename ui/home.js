@@ -4,7 +4,7 @@
    Whatever has a picture has a card (src/item.js): pointing shows it on the right, a click keeps it there. */
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const $ = (id) => document.getElementById(id), $build = $("build"), $detail = $("detail");
-let lang = navigator.language.startsWith("pt") ? "pt" : "en", home = null, data = null, pasting = false, opening = false, failed = "", all = false, waiting = "";
+let lang = navigator.language.startsWith("pt") ? "pt" : "en", home = null, data = null, pasting = false, opening = false, failed = "", all = false, show = "", waiting = "";
 const say = (en, vars) => Words.words(lang).say(en, vars), sayN = (...a) => Words.words(lang).sayN(...a);
 /** Written again only when it changed; what's being typed, the focus and the scroll stay. */
 const was = new Map();
@@ -81,13 +81,17 @@ function drawBuild() {
   const st = data && data.status; let s;
   if (!st || pasting) return put($build, pasteHtml(st));
   const part = (n, of, text) => `<div class="part" role="group" aria-label="${esc(text)}"><span><b>${n}</b>/${of} ${esc(text)}</span>${bar(n, of)}</div>`;
-  s = `<header class="hero a5"><p>${esc(st.name && st.title ? st.title : say("Your build"))}</p><h1>${esc(st.name || st.title || say("Your build"))}</h1><button data-do="paste">${esc(say("Change build"))}</button>
-    ${st.read ? `<div class="parts">${part(st.got, st.of, say("items"))}${st.toSpend && st.spent !== null ? part(st.spent, st.toSpend, say("trait points")) : ""}</div>` : ""}</header>`;
+  s = `<header class="hero a5"><p>${esc(st.name && st.title ? st.title : say("Your build"))}</p><h1>${esc(st.name || st.title || say("Your build"))}</h1>
+    ${st.read ? `<div class="parts">${part(st.got, st.of, say("items"))}${st.toSpend && st.spent !== null ? part(st.spent, st.toSpend, say("trait points")) : ""}</div>` : ""}
+    <form class="swap" id="swap"><label for="link">${esc(say("Change build"))}</label><div><input id="link" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(say("Paste another build's link here"))}" /><button class="main">${esc(say("Change"))}</button><button type="button" data-do="paste">${esc(say("Paste a list"))}</button></div></form></header>`;
   s += st.read ? `${st.points ? `<p class="points">${esc(sayN(st.points, "{n} trait point to spend", "{n} trait points to spend"))}</p>` : ""}${data.live ? "" : `<p class="note">${esc(say("As it was when you last played. It updates by itself with the game open."))}</p>`}` : `<p class="note">${esc(say("Open the game with your character to see what you have."))}</p>`;
-  if (st.next.length) { const xs = all ? st.next : st.next.slice(0, 5); s += `<section class="next"><h2>${esc(say("What to do first"))}</h2><ol class="jobs">${xs.map((n) => { const r = st.rows.find((x) => x.id === n.id) || {}; return `<li><button class="job" data-item="${esc(n.id)}">${Pics.html(r.cls || "")}<span>${esc(n.text)}${n.sub ? `<small>${esc(n.sub)}</small>` : ""}</span></button></li>`; }).join("")}</ol>${st.next.length > 5 ? `<button data-do="all" aria-expanded="${all}">${esc(all ? say("Show less") : say("Show all {n}", { n: st.next.length }))}</button>` : ""}</section>`; }
-  else if (st.read) s += `<p class="done">${icon("check")}${esc(say("Your build is complete"))}</p>`;
-  const prism = home && home.model && home.model.prism; if (prism) s += prismHtml(prism);
-  for (const [name, kinds] of GROUPS) { const rows = st.rows.filter((r) => kinds.includes(r.kind)); if (rows.length) s += `<section class="group"><h2>${esc(say(name))}</h2><ul class="tiles${name === "Traits" ? " cards" : ""}">${rows.map((r) => `<li>${tile(r.cls || "", r.id, r.name, { state: r.state, tag: goalOf(r), sub: r.state === "missing" ? (r.here ? say("In this area") : r.where || say("Missing")) : r.on ? say("equipped") : KIND[r.kind] ? say(KIND[r.kind]) : "" })}</li>`).join("")}</ul></section>`; }
+  const LISTS = [["", "All"], ["now", "You can get it now"], ["world", "In this world"], ["later", "Still locked"], ["have", "You have it"]], count = (v) => st.rows.filter((r) => !v || r.get === v).length;
+  if (st.read) s += `<div class="seg states" role="radiogroup" aria-label="${esc(say("Show"))}">${LISTS.map(([v, t]) => `<button role="radio" class="g-${v || "all"}" aria-checked="${show === v}" data-do="show" data-id="${v || "all"}">${esc(say(t))} <b>${count(v)}</b></button>`).join("")}</div>`;
+  if (st.read && show && !count(show)) s += `<p class="note">${esc(say("Nothing here right now."))}</p>`;
+  if (st.next.length && !show) { const rank = (n) => { const g = (st.rows.find((x) => x.id === n.id) || {}).get; return n.now ? 0 : g === "now" ? 1 : g === "world" ? 2 : 3; }, sorted = [...st.next].sort((a, b) => rank(a) - rank(b)), xs = all ? sorted : sorted.slice(0, 5); s += `<section class="next"><h2>${esc(say("What to do first"))}</h2><ol class="jobs">${xs.map((n) => { const r = st.rows.find((x) => x.id === n.id) || {}; return `<li><button class="job" data-item="${esc(n.id)}">${Pics.html(r.cls || "")}<span>${esc(n.text)}${r.get === "now" || n.sub ? `<small${r.get === "now" ? ' class="gold"' : ""}>${esc(r.get === "now" ? r.line : n.sub)}</small>` : ""}</span></button></li>`; }).join("")}</ol>${st.next.length > 5 ? `<button data-do="all" aria-expanded="${all}">${esc(all ? say("Show less") : say("Show all {n}", { n: st.next.length }))}</button>` : ""}</section>`; }
+  else if (st.read && !st.next.length) s += `<p class="done">${icon("check")}${esc(say("Your build is complete"))}</p>`;
+  for (const [name, kinds] of GROUPS) { const rows = st.rows.filter((r) => kinds.includes(r.kind) && (!st.read || !show || r.get === show)); if (rows.length) s += `<section class="group"><h2>${esc(say(name))}</h2><ul class="tiles${name === "Traits" ? " cards" : ""}">${rows.map((r) => `<li>${tile(r.cls || "", r.id, r.name, { state: `${r.state} g-${r.get || ""}`, tag: goalOf(r), sub: r.line || (KIND[r.kind] ? say(KIND[r.kind]) : "") })}</li>`).join("")}</ul></section>`; }
+  const prism = home && home.model && home.model.prism; if (prism && !show) s += prismHtml(prism);
   if (st.unknown.length) s += `<section><h2>${esc(say("Not recognized"))}</h2><p>${esc(st.unknown.join(", "))}</p><button data-do="forget">${esc(say("Dismiss"))}</button></section>`;
   s += `<form class="add" id="add"><label for="name">${esc(say("Add an item, trait or archetype"))}</label><div><input id="name" list="names" autocomplete="off" /><button>${esc(say("Add"))}</button></div></form>`;
   if (st.off) s += `<button class="backb" data-do="back">${esc(say("Bring back {n} taken out", { n: st.off }))}</button>`;
@@ -97,7 +101,7 @@ function drawBuild() {
 function editHtml(r) {
   const step = r.kind === "trait" || (r.level !== null && r.kind !== "arch" && r.kind !== "fusion" && r.want), top = r.kind === "trait" ? 10 : r.top || 20;
   const b = (by, name, ico) => `<button class="icon" data-do="want" data-id="${esc(r.id)}" data-by="${by}" data-v="${(r.want || 0) + by}" ${by < 0 ? (r.want > 1 ? "" : "disabled") : (r.want || 0) < top ? "" : "disabled"} aria-label="${esc(say(name))}" title="${esc(say(name))}">${icon(ico)}</button>`;
-  return `<div class="mineedit"><p>${esc(say(STATE[r.state]))}${goalOf(r) ? `: <b>${esc(goalOf(r))}</b>` : ""}</p>${r.cost ? `<p>${esc(say("{x}, Ward 13, for +{n}", { x: r.who, n: r.level + 1 }))}: ${r.cost.map((c) => `<span class="${c.have >= c.need ? "" : "short"}">${esc(c.name)} ${c.have < c.need ? `${c.have}/` : ""}${c.need}</span>`).join(", ")}</p>` : ""}
+  return `<div class="mineedit"><p>${esc(r.line || say(STATE[r.state]))}${goalOf(r) ? `: <b>${esc(goalOf(r))}</b>` : ""}</p>${r.cost ? `<p>${esc(say("{x}, Ward 13, for +{n}", { x: r.who, n: r.level + 1 }))}: ${r.cost.map((c) => `<span class="${c.have >= c.need ? "" : "short"}">${esc(c.name)} ${c.have < c.need ? `${c.have}/` : ""}${c.need}</span>`).join(", ")}</p>` : ""}
     <div>${step ? `${b(-1, "Lower goal", "minus")}<span>${esc(say("Goal: {n}", { n: r.want || 0 }))}</span>${b(1, "Raise goal", "plus")}` : ""}<button data-do="remove" data-id="${esc(r.id)}">${esc(say("Take out"))}</button></div></div>`;
 }
 
@@ -156,14 +160,16 @@ document.addEventListener("click", (e) => {
   else if (d.do === "own") { own = d.id === "all" ? "" : d.id; drawItems(); }
   else if (d.do === "paste") { pasting = true; failed = ""; drawBuild(); $build.scrollTop = 0; $("text").focus(); }
   else if (d.do === "cancel") { if (opening) window.hud.build("stop"); pasting = opening = false; failed = ""; drawBuild(); }
+  else if (d.do === "show") { show = d.id === "all" ? "" : d.id; drawBuild(); showDetail(); }
   else if (d.do === "all") { all = !all; drawBuild(); }
   else if (["skip", "pin", "restore"].includes(d.do)) window.hud.homeDo(d.do, d.id);
   else if (d.do === "want") window.hud.build("want", d.id, Number(d.v));
   else { if (d.do === "remove") kept = over = ""; window.hud.build(d.do, d.id); }
 });
-$build.addEventListener("submit", (e) => { e.preventDefault(); const i = $("name"); if (i.value.trim()) window.hud.build("add", i.value); i.value = ""; });
+$build.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.id === "swap") { const v = $("link").value; if (!v.trim()) return $("link").focus(); $("link").value = ""; return read(v); } const i = $("name"); if (i.value.trim()) window.hud.build("add", i.value); i.value = ""; });
 /** Pasted: read at once. Sites often show an item as a picture: its name is in the picture's text. */
 $build.addEventListener("paste", (e) => {
+  if (e.target.id === "link") { const v = e.clipboardData.getData("text/plain"); if (/^\s*https?:\/\/\S+\s*$/.test(v) || /\n/.test(v)) { e.preventDefault(); $("link").value = ""; read(v); } return; }
   if (e.target.id !== "text") return; const plain = e.clipboardData.getData("text/plain"), html = e.clipboardData.getData("text/html"); if (!plain && !html) return;
   const alts = html ? [...new DOMParser().parseFromString(html, "text/html").querySelectorAll("img[alt], [aria-label], [title]")].map((x) => x.getAttribute("alt") || x.getAttribute("aria-label") || x.getAttribute("title")) : [];
   if (plain.length < 40 && !alts.length && !/[\n,;]/.test(plain) && !/^\s*https?:/.test(plain)) return; // a name or two: you're still typing
@@ -177,7 +183,7 @@ window.hud.onHome((h) => {
   $("going").textContent = h.over ? say("Esc: back to the game") : { waiting: say("Waiting for Remnant 2"), open: say("The game is open, waiting for a world"), following: say("Following your game"), failed: say("The reader couldn't find the game's data. See {x}", { x: "RunCompassReader.log" }) }[h.state]; $("going").className = h.state;
   draw(); if (!items.length || page === "items") loadItems(); if (!over) showDetail();
 });
-window.hud.onBuild((x) => { if (x.opening) { opening = true; failed = ""; pasting = pasting || !(data && data.status); } else if (x.failed) { opening = false; failed = x.failed; pasting = pasting || !(data && data.status); } else { if (x.read) { pasting = opening = false; failed = ""; } lang = x.lang; data = x; } drawTabs(); drawBuild(); showDetail(); });
+window.hud.onBuild((x) => { if (x.opening) { opening = pasting = true; failed = ""; } else if (x.failed) { opening = false; pasting = true; failed = x.failed; } else { if (x.read) { pasting = opening = false; failed = ""; } lang = x.lang; data = x; } drawTabs(); drawBuild(); showDetail(); });
 window.hud.onNames((xs) => { $("names").replaceChildren(...xs.map((n) => { const o = document.createElement("option"); o.value = n; return o; })); });
 let start = ""; try { start = localStorage.tab; } catch { /* first time */ } draw(); open(PAGES.some(([t]) => t === start) ? start : "guide");
 Pics.ready.then(() => { was.clear(); draw(); showDetail(); });

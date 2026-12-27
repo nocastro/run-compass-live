@@ -29,6 +29,10 @@ const st = B.status({ build, live, L: en }), row = (n) => st.rows.find((r) => r.
 assert.equal(row("Vigor").level, 8); assert.equal(row("Hunter").state, "raise"); assert.equal(row("Gunslinger").state, "have"); assert.equal(row("Footwork").state, "missing"); assert.equal(row("Nightfall").state, "missing"); assert(row("Nightfall").how);
 assert.deepEqual([row("Pulse Rifle").level, row("Pulse Rifle").want, row("Pulse Rifle").ready, row("Pulse Rifle").on], [2, 20, false, true]); assert.equal(row("Pulse Rifle").cost[0].need, 8);
 assert.equal(row("Burden of the Divine").here, true); assert.equal(row("Ring Of Ordnance").where, "Crypt");
+{ // each says whether it can be had now, and what is in the way
+  const live = (scrap) => ({ have: { Material_Scraps: scrap }, gear: { lv: {}, on: [], traits: {}, points: 0 } }), get = (scrap) => B.status({ build: B.clean({ items: [{ id: "head:Bruiser Helmet" }] }), live: live(scrap), L: W.words("en"), playing: true }).rows[0];
+  assert.deepEqual([get(425).get, get(425).line], ["now", "Buy it now: Whispers, 425 Scrap"]); assert.deepEqual([get(400).get, get(400).line], ["later", "Whispers sells it: you're short of 25 Scrap"]);
+}
 assert.deepEqual(st.next.slice(0, 5).map((n) => n.text), ["Get the Burden of the Divine", "Put 2 points in Vigor", "Put 3 points in Endurance", "Have it made: Witchfire", "Get the Ring Of Ordnance"]);
 assert.equal(new Set(st.next.map((n) => n.id)).size, st.next.length);
 assert.equal(B.status({ build, live: { ...live, have: { ...live.have, Material_Iron: 8 }, gear: { ...live.gear, lv: { [c("Pulse Rifle")]: 2 } } }, L: en }).rows.find((r) => r.name === "Pulse Rifle").ready, true);

@@ -37,8 +37,8 @@ function errand(now, L) { const xs = now.do || [], who = /^t:(?!stone)(.+)/.exec
 function prismHtml(p, say, sayN, full) {
   const what = p.roll ? say("Three choices are waiting") : sayN(p.ready, "{n} level ready", "{n} levels ready"), by = new Map(); for (const t of p.take) by.set(t.why, [...(by.get(t.why) || []), t.name]);
   if (!full && p.uses === true) { // in play it's an errand: what to do, where, and what's worth taking. On the prism's own screen the choice itself is marked
-    const best = p.take.slice(0, 2).map((t) => t.name);
-    return `<section class="row prism" data-keep="3"><div><h2>${esc(say("Upgrade your prism"))}</h2><p>${esc(say("In the menu, {x}", { x: say("Fragments tab") }))}</p>${best.length ? `<p>${esc(say("Take"))} <b>${best.map(esc).join(`</b> ${esc(say("or"))} <b>`)}</b></p>` : ""}</div></section>`;
+    const best = p.take.slice(0, 2);
+    return `<section class="now prism" data-keep="3">${Pics.html(p.cls, p.cls)}<div><h1>${esc(say("Upgrade your prism"))}</h1><p>${esc(say("In the menu, {x}", { x: say("Fragments tab") }))}</p></div>${best.length ? `<ul class="do">${best.length > 1 ? `<li class="lead">${esc(say("Pick one of these"))}</li>` : ""}${best.map((t) => `<li>${Pics.html(t.cls || p.cls, t.id)}<span>${esc(t.name)}</span></li>`).join("")}</ul>` : ""}</section>`;
   }
   const groups = [...by].slice(0, full ? 9 : 2).map(([why, xs]) => `<li><b>${esc(xs.join(", "))}</b>${why ? ` ${esc(why)}` : ""}</li>`).join("");
   return `<section class="row prism" data-keep="3">${full ? Pics.html(p.cls, p.cls) : ""}<div><h2>${esc(full || p.uses !== true ? `${p.name}: ${what}` : p.roll ? `${what}:` : say("For your build, take:"))}</h2>${p.uses === true ? `${full ? `<p>${esc(say("Your build uses it. When it offers one of these, take it:"))}</p>` : ""}<ul class="take">${groups}</ul>` : `<p>${esc(p.uses === false ? say("Your build uses another one: {x}", { x: p.wants }) : say("Menu, {x}: feed it and choose a bonus", { x: say("Fragments tab") }))}</p>`}
@@ -66,19 +66,20 @@ function draw() {
     if (model.goal) s += `<section class="row goal" data-keep="6" aria-label="${esc(say("The game's objective"))}"><h2>${esc(model.goal.name)}</h2><p>${esc(model.goal.text)}</p></section>`;
     if (model.door) s += doorHtml(model.door, say);
     if (model.boss) s += bossHtml(model.boss, full, say);
-    if (model.prize) s += prizeHtml(model.prize, say);
+    if (model.prize && (!model.build || model.prize.get.some((g) => g.build))) s += prizeHtml(model.prize, say);
     const away = model.status === "game" && now.id !== "town" && model.steps.find((x) => x.id === "town"); // worth a trip back
     if (away) s += `<section class="row back" data-keep="4"><h2>${esc(away.text)}</h2>${full || mouse ? doHtml(away.do) : `<p>${esc(away.sub)}</p>`}${mouse ? `<button data-do="pin" data-id="town">${esc(say("Show me the way"))}</button>` : ""}</section>`;
     if (full || mouse) { const rest = model.steps.slice(1, 8).filter((x) => x.id !== "town"); if (rest.length) s += `<section class="row"><ol>${rest.map((x) => stepRow(x, mouse, say("Do this one now"), say)).join("")}</ol></section>`; }
     if (mouse && model.skipped) s += `<div class="row"><button data-do="restore">${esc(say("Bring back {n} skipped", { n: model.skipped }))}</button></div>`;
-    const finds = [...new Map(model.finds.map((f) => [f.kind + f.name, f])).values()], fresh = finds.filter((f) => !f.have).sort((a, b) => !!b.build - !!a.build);
+    const finds = [...new Map(model.finds.filter((f) => !model.build || f.build || f.kind === "key").map((f) => [f.kind + f.name, f])).values()], // with a build, only what's in it: the rest is in the program's window
+      fresh = finds.filter((f) => !f.have).sort((a, b) => !!b.build - !!a.build);
     if ((full || mouse ? finds : fresh).length || model.chests) s += `<section class="row finds" data-keep="${fresh.some((f) => f.build) ? 2 : 7}" aria-label="${esc(say("In this area"))}">${(full || mouse ? finds : fresh.slice(0, 4)).map((f) => `<span class="${f.kind}${f.have ? " have" : ""}${f.build ? " mine" : ""}">${(f.cls || [])[0] && Pics.src(f.cls[0]) ? Pics.html(f.cls[0], f.cls[0]) : f.build ? icon("build") : sign(f.kind)}<span>${esc(f.name)}${f.have ? `<small>${esc(say("You have it"))}</small>` : f.how && (full || mouse || f.build) ? `<small>${esc(f.how)}</small>` : ""}</span></span>`).join("")}${model.chests ? `<span class="chest">${sign("chest")}<span>${esc(L.sayN(model.chests, "{n} chest", "{n} chests"))}</span></span>` : ""}</section>`;
   } else {
     const text = model.status === "closed" ? "Waiting for Remnant 2" : "Loading";
     s += `<section class="now">${sign("explore")}<div><h1>${esc(say(text))}</h1></div></section>`;
   }
   if (model.prism && (full || mouse) && !(mouse && options)) s += prismHtml(model.prism, say, L.sayN, true);
-  const make = model.status === "town" && !(mouse && options) ? (model.crafts || []).filter((c) => !(now && now.do && now.do.some((x) => c.cls.includes(x.cls)))) : []; // what your materials can become
+  const make = model.status === "town" && !(mouse && options) ? (model.crafts || []).filter((c) => (!model.build || c.build) && !(now && now.do && now.do.some((x) => c.cls.includes(x.cls)))) : []; // what your materials can become
   if (make.length) s += `<section class="row prize" data-keep="9"><h2>${esc(say("What your materials can become"))}</h2><ul class="do">${(full || mouse ? make : make.slice(0, 3)).map((c) => `<li>${Pics.html(c.cls[0], c.cls[0])}<span>${esc(c.name)}${ours(c, say)}<small>${esc(`${L.name(c.who)} · ${c.from}`)}${c.lack ? ` · ${esc(L.sayN(c.lack, "{n} Lumenite Crystal short", "{n} Lumenite Crystals short"))}` : ""}</small></span></li>`).join("")}</ul>${!full && !mouse && make.length > 3 ? `<small>${esc(say("and {n} more", { n: make.length - 3 }))}</small>` : ""}</section>`;
   // what to do for your build right here: points to spend, what's in this area, what town can do
   const bn = (model.build && model.build.next) || [], some = full || mouse ? bn : bn.slice(0, model.status === "town" ? 2 : 1);

@@ -64,7 +64,9 @@ function parse(text, L) {
 }
 
 // ---- upgrades: what each level costs (remnant2.wiki.gg: Rigs, Dwell)
-const IRON = ["Iron", "Forged Iron", "Galvanized Iron", "Hardened Iron"], MAT = { Iron: "Material_Iron", "Forged Iron": "Material_ForgedIron", "Galvanized Iron": "Material_GalvanizedIron", "Hardened Iron": "Material_HardenedIron", "Lumenite Crystal": "Material_LumeniteCrystal", "Corrupted Lumenite Crystal": "Material_LumeniteCorrupted", Simulacrum: "Material_Simulacrum", Scrap: "Material_Scraps" };
+const IRON = ["Iron", "Forged Iron", "Galvanized Iron", "Hardened Iron"], MAT = { Iron: "Material_Iron", "Forged Iron": "Material_ForgedIron", "Galvanized Iron": "Material_GalvanizedIron", "Hardened Iron": "Material_HardenedIron", "Lumenite Crystal": "Material_LumeniteCrystal", "Corrupted Lumenite Crystal": "Material_LumeniteCorrupted", Simulacrum: "Material_Simulacrum", Scrap: "Material_Scraps", "Relic Dust": "Material_RelicDust" };
+/** Who sells it in Ward 13, and for how much; null when nobody does, or only after something else: with a condition after the price it may not be on sale yet. */
+const sale = (g) => { const m = /^Purchased from \{?([\w. ]+?)\}? in \{Ward 13\} for ([\d,.]+) \{(Scrap|Relic Dust)\}(?: and ([\d,.]+) \{(Scrap|Relic Dust)\})?\.?$/.exec(g.en || ""), n = (x) => Number(x.replace(/\D/g, "")); return m && { who: m[1], cost: [[m[3], n(m[2])], ...(m[5] ? [[m[5], n(m[4])]] : [])] }; };
 const SPECIAL = [[0, 5, 2], [0, 10, 2], [0, 15, 2], [1, 15, 2], [1, 20, 3], [2, 15, 3], [2, 20, 3], [3, 15, 4], [3, 20, 4]], MUTATOR = [[1, 250], [1, 300], [2, 300], [2, 400], [2, 400], [3, 500], [3, 500], [3, 600], [3, 750], [5, 1000]];
 /** What the next level takes: [[material, how many]]. */
 function cost(g, level) {
@@ -128,6 +130,22 @@ function status({ build, live, L, playing = true }) {
     }
     rows.push(r);
   }
+  // each in one line: can it be had now, from whom and for how much, or what's in the way. get: have | now | world (it's in this one) | later
+  const deeper = (g) => (gear.prisms ? g.of.map((n) => { const row = (ALL.find((x) => x.k === "fragment" && x.n === n) || {}).row, s = Object.values(gear.prisms).flatMap((p) => p.seg).find((s) => s[0] === row); return `${L.name(n)} ${Math.min(5, s ? s[1] : 0)}/5`; }).join(" · ") : L.say("Missing"));
+  for (const r of rows) {
+    const g = byId.get(r.id), sell = sale(g), craft = ITEMS.crafts.find((c) => c[2] === g.n); if (r.state === "unknown") continue;
+    const set = (get, line) => { r.get = get; r.line = line; };
+    if (r.kind === "trait" && r.state === "raise") set(!r.free && gear.points > 0 ? "now" : "have", r.free ? r.how : gear.points > 0 ? L.say("Put points in it now") : L.say("Needs trait points"));
+    else if (r.cost) { const short = r.cost.filter((c) => c.have < c.need); set(r.ready ? "now" : "have", r.ready ? L.say("{x} upgrades it now", { x: L.name(r.who) }) : L.say("For +{n} you need {x}", { n: r.level + 1, x: short.map((c) => `${many(c.need - c.have)} ${c.name}`).join(", ") })); }
+    else if (r.state !== "missing") set("have", r.on ? L.say("equipped") : r.kind === "arch" ? L.say("Level {n} of 10", { n: r.level }) : r.kind === "trait" ? L.say("Done") : on && ["long", "melee", "hand", "head", "body", "legs", "hands", "relic", "amulet", "ring"].includes(r.kind) ? L.say("In your bag, not equipped") : L.say("You have it"));
+    else if (sell) { const short = sell.cost.filter(([n, k]) => own(MAT[n]) < k), list = (xs, left) => xs.map(([n, k]) => `${many(left ? k - own(MAT[n]) : k)} ${L.name(n)}`).join(" + "); set(short.length ? "later" : "now", short.length ? L.say("{x} sells it: you're short of {y}", { x: L.name(sell.who), y: list(short, true) }) : L.say("Buy it now: {x}, {y}", { x: L.name(sell.who), y: list(sell.cost) })); }
+    else if (r.make) set("now", L.say("{x} can make it: you have the material", { x: L.name(craft ? craft[3] : "McCabe") }));
+    else if (r.here || r.where) set("world", r.here ? L.say("In this area") : L.say("In this world: {x}", { x: r.where }));
+    else if (r.kind === "skill") { const a = traits && traits["Archetype_" + g.arch]; set("later", a ? L.say("At level {n} of {x}, you're at {m}", { n: g.at, x: L.name(g.arch), m: Math.min(10, a[0] + 1) }) : r.how); }
+    else if (r.kind === "fusion") set("later", deeper(g));
+    else if (craft) set("later", L.say("Missing the material: {x}", { x: L.name(craft[1]) }));
+    else set("later", r.how || L.say("Missing"));
+  }
   const step = (r, kind, text, sub, when, more) => next.push({ id: r.id, kind, text, sub: sub || "", ...(when ? { [when]: true } : {}), ...more }), said = new Set();
   const each = (f, go) => { for (const r of rows) if (!said.has(r.id) && f(r)) { said.add(r.id); go(r); } };
   each((r) => r.here, (r) => step(r, "main", L.say("Get the {x}", { x: r.name }), L.say("It's in this area") + (r.how ? " · " + r.how : ""), "now"));
@@ -182,4 +200,4 @@ function change(b, what, id, value, L) {
 }
 /** Every name that can be added, in your language. */
 const names = (L) => [...new Set(ALL.map((g) => L.name(g.n)))].sort((a, b) => a.localeCompare(b, L.lang));
-module.exports = { parse, status, mark, clean, change, names, cost, rolled, ORDER, ALL };
+module.exports = { parse, status, mark, clean, change, names, cost, rolled, sale, ORDER, ALL, MAT };
