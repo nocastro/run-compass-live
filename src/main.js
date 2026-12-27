@@ -8,6 +8,7 @@ const os = require("os");
 const path = require("path");
 const { pathToFileURL } = require("url");
 const Guide = require("./guide");
+const Build = require("./build");
 const { words } = require("../ui/words");
 const { createHud } = require("./hud");
 
@@ -75,6 +76,16 @@ function carriedIn(w, seed) {
   if (all.length > was.length) { had[seed] = all; try { fs.writeFileSync(HAD, JSON.stringify(had)); } catch { /* not important */ } }
   return all;
 }
+const BUILD = path.join(app.getPath("userData"), "build.json"); let build = null; try { build = Build.clean(JSON.parse(fs.readFileSync(BUILD, "utf8"))); } catch { /* none yet */ }
+/** What the Build tab asks for. A text with nothing known in it leaves the build as it was, and says so. */
+function onBuild(what, id, value) {
+  const t = texts(), L = words(language(), t && t.texts); let b;
+  if (what === "read") { const r = Build.parse(String(id || ""), L); b = Build.clean({ ...r, off: [] }); if (!b) return home.webContents.send("build", { failed: /^\s*https?:\/\/\S+\s*$/.test(id) ? "link" : "empty" }); }
+  else b = Build.change(build, what, String(id || ""), value, L);
+  build = b; try { fs.writeFileSync(BUILD, JSON.stringify(build)); } catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} build: ${err.message}\n`); }
+  shown = ""; answer = what === "read"; tick(); answer = false;
+}
+let shown = "", named = "", answer = false;
 let sent = "", skipped = [], pinned = "", current = "", world = "";
 const language = () => { const t = texts(); return /^pt/i.test((t && t.culture) || app.getLocale()) ? "pt" : "en"; };
 function tick() {
@@ -89,9 +100,16 @@ function tick() {
   let m;
   try { m = Guide.model({ live: w, poi, me, L, enemies: enemies(), skipped, pinned, current, had: w ? carriedIn(w, key) : [], status: !running ? "closed" : w ? "game" : "loading" }); }
   catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} guide: ${err.stack}\n`); return; }
+  let st = null;
+  try { st = Build.status({ build, live: w || (running ? null : live()), L, playing: !!w }); m = Build.mark(m, st, w); } // with the game closed: how it was when you last played
+  catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} build: ${err.stack}\n`); }
   current = m.nav ? m.nav.id : "";
   const json = JSON.stringify(m);
   if (json !== sent) { sent = json; if (hud) hud.model(m); }
+  if (home && !home.isDestroyed() && !home.webContents.isLoading()) {
+    const b = JSON.stringify([L.lang, st]); if (b !== shown) { shown = b; home.webContents.send("build", { lang: L.lang, status: st, live: !!w, read: answer }); }
+    const n = L.lang + !!L.known("Vigor"); if (n !== named) { named = n; home.webContents.send("names", Build.names(L)); }
+  }
   if (home && !home.isDestroyed()) home.webContents.send("home", { lang: L.lang, state: readerFailed ? "failed" : running ? (w ? "following" : "open") : "waiting", place: m.place, world: m.world, log: LOG, data: fs.existsSync(path.join(ROOT, "data", "map.bin")), keys: hud ? hud.get().prefs.keys : {} });
 }
 function step(what, id) {
@@ -102,12 +120,12 @@ function step(what, id) {
 }
 
 function openHome() {
-  home = new BrowserWindow({ width: 460, height: 470, resizable: false, maximizable: false, title: "Run Compass Live", backgroundColor: "#12110f", autoHideMenuBar: true, show: false, webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true } });
+  home = new BrowserWindow({ width: 620, height: 760, minWidth: 460, minHeight: 470, title: "Run Compass Live", backgroundColor: "#12110f", autoHideMenuBar: true, show: false, webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true } });
   home.setMenu(null);
   home.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   home.webContents.on("will-navigate", (e) => e.preventDefault());
   home.once("ready-to-show", () => { if (!TRY) home.show(); });
-  home.webContents.on("did-finish-load", tick);
+  home.webContents.on("did-finish-load", () => { shown = named = ""; tick(); });
   home.on("closed", () => { home = null; if (hud) hud.close(); app.quit(); });
   return home.loadURL(ORIGIN + "/ui/home.html");
 }
@@ -119,6 +137,7 @@ else {
   app.whenReady().then(async () => {
     protocol.handle("rc", serve);
     hud = createHud({ dir: app.getPath("userData"), origin: ORIGIN, onDo: step, front: !TRY });
+    ipcMain.on("build", (e, what, id, value) => { if (home && e.sender === home.webContents && ["read", "want", "remove", "back", "forget", "add"].includes(what)) onBuild(what, id, value); });
     await openHome();
     if (TRY) return tryIt();
     lookForGame(); setInterval(lookForGame, 5000); setInterval(tick, 1000);
@@ -129,5 +148,8 @@ async function tryIt() {
   for (const w of [home, panel, marks]) w.webContents.on("console-message", (e) => { if (e.level === "error") bad.push(e.message); });
   tick(); await Promise.all([panel, marks].map((w) => new Promise((ok) => (w.webContents.isLoading() ? w.webContents.once("did-stop-loading", ok) : ok()))));
   for (const [w, js] of [[home, "document.body.innerText.length > 40"], [panel, "typeof window.hud"], [marks, "typeof draw"]]) if (!(await w.webContents.executeJavaScript(js))) bad.push(js);
+  // a build pasted in the window comes back to it and is saved
+  await home.webContents.executeJavaScript('window.hud.build("read", "Hunter\\nVigor 5")'); await new Promise((ok) => setTimeout(ok, 500));
+  if (!(await home.webContents.executeJavaScript("document.querySelectorAll('.group li').length === 2")) || !fs.existsSync(BUILD)) bad.push("the build tab");
   console.log(bad.length ? "FAIL " + bad.join("; ") : "OK: every window loads"); app.exit(bad.length ? 1 : 0);
 }

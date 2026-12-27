@@ -205,7 +205,8 @@ public class LiveReader {
   int Z_ID = 0x2D0, Z_PARENT = 0x2E8, Z_QUEST = 0x2EC, Z_NAMEID = 0x2F0, Z_LABEL = 0x2F8, Z_LINKS = 0x468, Z_PLAYERS = 0x4C0;
   int L_SIZE = 144, L_NAMEID = 0xC, L_CATEGORY = 0x1C, L_LABEL = 0x28, L_TYPE = 0x70, L_USED = 0x75, L_DEST = 0x7C;
   int Q_ID = 0x330, Q_SEED = 0x338, Q_STATE = 0x33C, Q_DIFF = 0x444, Q_ZONE = 0x454, Q_RESPZONE = 0x4F0, Q_RESPLINK = 0x4F4;
-  int INV_ITEMS = 0x1D8, I_SIZE = 40, I_BP = 0x8, I_HIDDEN = 0x12, I_INST = 0x18, INST_QTY = 0x2C;
+  int INV_ITEMS = 0x1D8, I_SIZE = 40, I_BP = 0x8, I_HIDDEN = 0x12, I_INST = 0x18, I_SLOT = 0x14, INST_QTY = 0x2C, INST_LEVEL = 0x28;
+  int T_LIST = 0x170, T_POINTS = 0xD4, T_SIZE = 0x50, T_BP = 0x38, T_LEVEL = 0x28, T_MODS = 0x8, TM_SIZE = 2, TM_LEVEL = 1;
   static bool Ptr(long v) { return v > 0x10000 && v < 0x7FFFFFFFFFFF; }
   int Q_GOALS = 0x350, G_LABEL = 0xA0, G_TEXT = 0xB8, G_HIDDEN = 0xD4, G_STATE = 0xD6;
   int SUB_QUESTID = 0x358, E_SPAWNS = 0x3F8, S_SIZE = 168, S_TYPE = 0x0, S_BP_PKG = 0x10, S_BP_ASSET = 0x18, S_DESTROYED = 0x90;
@@ -226,7 +227,8 @@ public class LiveReader {
     "Z_ID ZoneActor.ID", "Z_PARENT ZoneActor.ParentZoneID", "Z_QUEST ZoneActor.QuestID", "Z_NAMEID ZoneActor.NameID", "Z_LABEL ZoneActor.Label", "Z_LINKS ZoneActor.ZoneLinks", "Z_PLAYERS ZoneActor.Players",
     "L_SIZE ZoneLinkInfo", "L_NAMEID ZoneLinkInfo.NameID", "L_CATEGORY ZoneLinkInfo.Category", "L_LABEL ZoneLinkInfo.Label", "L_TYPE ZoneLinkInfo.Type", "L_USED ZoneLinkInfo.Used", "L_DEST ZoneLinkInfo.DestinationZone",
     "Q_ID RemnantQuest.ID", "Q_SEED RemnantQuest.Seed", "Q_STATE RemnantQuest.QuestState", "Q_DIFF RemnantQuest.Difficulty", "Q_ZONE RemnantQuest.ZoneID", "Q_RESPZONE RemnantQuest.RespawnZoneID", "Q_RESPLINK RemnantQuest.RespawnLinkNameID",
-    "INV_ITEMS InventoryComponent.Items", "I_SIZE InventoryItem", "I_BP InventoryItem.ItemBP", "I_HIDDEN InventoryItem.Hidden", "I_INST InventoryItem.InstanceData", "INST_QTY ItemInstanceData.Quantity",
+    "INV_ITEMS InventoryComponent.Items", "I_SIZE InventoryItem", "I_BP InventoryItem.ItemBP", "I_HIDDEN InventoryItem.Hidden", "I_INST InventoryItem.InstanceData", "INST_QTY ItemInstanceData.Quantity", "I_SLOT InventoryItem.EquipmentSlotIndex", "INST_LEVEL ItemInstanceData.Level",
+    "T_LIST TraitsComponent.Traits", "T_POINTS TraitsComponent.TraitPoints", "T_SIZE TraitInfo", "T_BP TraitInfo.TraitBP", "T_LEVEL TraitInfo.Level", "T_MODS TraitInfo.LevelMods", "TM_SIZE TraitModLevel", "TM_LEVEL TraitModLevel.Level",
     "Q_GOALS Quest.QuestObjectives", "G_LABEL QuestObjective.Label", "G_TEXT QuestObjective.Description", "G_HIDDEN QuestObjective.Hidden", "G_STATE QuestObjective.State",
     "SUB_QUESTID RemnantQuestSubQuest.QuestID", "E_SPAWNS RemnantQuestEntity.Spawns", "S_SIZE RemnantQuestEntityInfo", "S_DESTROYED RemnantQuestEntityInfo.Destroyed",
     "A_ROOT Actor.RootComponent", "GI_PLAYERS GameInstance.LocalPlayers", "LP_PC Player.PlayerController", "PC_PAWN PlayerController.AcknowledgedPawn", "PC_CAMERA PlayerController.PlayerCameraManager", "PC_HUD PlayerController.MyHUD", "HUD_STACK UIHud.UIActorStack", "CAM_CACHE PlayerCameraManager.CameraCachePrivate",
@@ -575,6 +577,32 @@ public class LiveReader {
   static string E(string[] t, int v) { return v >= 0 && v < t.Length ? t[v] : ""; }
 
   int CH_INVENTORY = 0x9F0; int hadCount = 0; readonly Dictionary<long, string> itemNames = new Dictionary<long, string>();
+  string gear = null;
+  string ItemName(long bp) { string name; if (!itemNames.TryGetValue(bp, out name)) { name = m.ObjName(bp); if (name.EndsWith("_C")) name = name.Substring(0, name.Length - 2); itemNames[bp] = name; } return name; }
+  /** How far your things are: "lv" the level of each item that has one, "on" what's equipped, "traits" the points in each trait and the level
+      of each archetype (the game keeps both in one list; what the archetype itself gives is in LevelMods), "points" the ones left to spend. */
+  string Gear(long me, byte[] bag, int n) {
+    var lv = new SortedDictionary<string, int>(StringComparer.Ordinal); var on = new SortedSet<string>(StringComparer.Ordinal); int worn = 0, was;
+    for (int i = 0; i < n; i++) {
+      long bp = BitConverter.ToInt64(bag, i * I_SIZE + I_BP), inst = BitConverter.ToInt64(bag, i * I_SIZE + I_INST); if (!Ptr(bp)) continue; string name = ItemName(bp);
+      int level = Ptr(inst) ? m.B(inst + INST_LEVEL) : 0; if (level > 0 && level <= 31 && (!lv.TryGetValue(name, out was) || was < level)) lv[name] = level;
+      if (BitConverter.ToInt32(bag, i * I_SIZE + I_SLOT) >= 0) { worn++; on.Add(name); }
+    }
+    var sb = new StringBuilder("{\"lv\":{"); foreach (var k in lv) sb.Append(sb.Length > 7 ? "," : "").Append(J(k.Key)).Append(':').Append(k.Value); sb.Append('}');
+    if (worn > 0 && worn < 64) { sb.Append(",\"on\":["); bool first = true; foreach (var k in on) { sb.Append(first ? "" : ",").Append(J(k)); first = false; } sb.Append(']'); } // all of them "equipped": the field isn't what it was
+    int at = Field(m.Q(me + 0x10), "Traits")[0]; long t = at < 0 ? 0 : m.Q(me + at), list = Ptr(t) ? m.Q(t + T_LIST) : 0; int c = Ptr(list) ? m.I(t + T_LIST + 8) : 0;
+    if (c > 0 && c < 256) {
+      var tr = new SortedDictionary<string, int[]>(StringComparer.Ordinal);
+      for (int i = 0; i < c; i++) {
+        long e = list + (long)i * T_SIZE, bp = m.Q(e + T_BP); if (!Ptr(bp)) continue; string name = ItemName(bp); int level = m.I(e + T_LEVEL), more = 0; if (level < 0 || level > 100) continue;
+        long mods = m.Q(e + T_MODS); int k = Ptr(mods) ? m.I(e + T_MODS + 8) : 0; for (int j = 0; j < k && j < 8; j++) more += m.B(mods + (long)j * TM_SIZE + TM_LEVEL);
+        if (name.StartsWith("Trait_") || name.StartsWith("Archetype_")) tr[name] = new[] { level, more > 20 ? 0 : more };
+      }
+      int points = m.I(t + T_POINTS); sb.Append(",\"traits\":{"); bool first = true; foreach (var k in tr) { sb.Append(first ? "" : ",").Append(J(k.Key)).Append(":[").Append(k.Value[0]).Append(',').Append(k.Value[1]).Append(']'); first = false; }
+      sb.Append('}'); if (points >= 0 && points <= 200) sb.Append(",\"points\":").Append(points);
+    }
+    return sb.Append('}').ToString();
+  }
   /** What your character owns: {"class":quantity}. null when it can't be read now (between areas). */
   string Have() {
     long me = Me(), inv = Ptr(me) ? m.Q(me + CH_INVENTORY) : 0, list = Ptr(inv) ? m.Q(inv + INV_ITEMS) : 0; int n = Ptr(list) ? m.I(inv + INV_ITEMS + 8) : 0;
@@ -582,12 +610,11 @@ public class LiveReader {
     var b = m.Read(list, n * I_SIZE); if (b == null) return null;
     var have = new SortedDictionary<string, int>(StringComparer.Ordinal);
     for (int i = 0; i < n; i++) {
-      long bp = BitConverter.ToInt64(b, i * I_SIZE + I_BP), inst = BitConverter.ToInt64(b, i * I_SIZE + I_INST); string name; if (!Ptr(bp)) continue;
-      if (!itemNames.TryGetValue(bp, out name)) { name = m.ObjName(bp); if (name.EndsWith("_C")) name = name.Substring(0, name.Length - 2); itemNames[bp] = name; }
+      long bp = BitConverter.ToInt64(b, i * I_SIZE + I_BP), inst = BitConverter.ToInt64(b, i * I_SIZE + I_INST); if (!Ptr(bp)) continue; string name = ItemName(bp);
       int q = name.StartsWith("Material_") && Ptr(inst) ? m.I(inst + INST_QTY) : 1, was; if (q < 1) continue; // all used up
       have[name] = have.TryGetValue(name, out was) ? was + q : q;
     }
-    hadCount = have.Count; var sb = new StringBuilder("{");
+    gear = Gear(me, b, n); hadCount = have.Count; var sb = new StringBuilder("{");
     foreach (var k in have) sb.Append(sb.Length > 1 ? "," : "").Append(J(k.Key)).Append(':').Append(k.Value);
     return sb.Append('}').ToString();
   }
@@ -673,7 +700,7 @@ public class LiveReader {
       sb.Append("}}");
     }
     sb.Append("],\"been\":[").Append(string.Join(",", been)).Append("]");
-    string have = Have(); if (have != null) sb.Append(",\"have\":").Append(have);
+    string have = Have(); if (have != null) sb.Append(",\"have\":").Append(have).Append(",\"gear\":").Append(gear);
     sb.Append(",\"here\":").Append(here == null ? "null" : here == "town" ? "\"town\"" : here).Append("}");
     return sb.ToString();
   }

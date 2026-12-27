@@ -1,0 +1,74 @@
+/* The program's own window: two tabs. Same ground, ink and gold as the panel; mint is the build's mark, here and over the game. */
+html { font-size: 14px; }
+.window { background: #12110f; height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+nav { display: flex; gap: 22px; padding: 14px 30px 0; border-bottom: 1px solid var(--line); }
+nav button { background: none; border-radius: 0; padding: 6px 0 10px; color: var(--dim); font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+nav button:hover { background: none; color: var(--ink); }
+nav button[aria-selected="true"] { color: var(--ink); border-color: var(--gold); }
+nav small { margin-left: 7px; color: var(--dim); font-weight: 400; font-variant-numeric: tabular-nums; }
+.window .home { height: auto; overflow: auto; }
+
+.buildtab { overflow: hidden auto; padding: 24px 30px 36px; scrollbar-color: rgba(236, 224, 200, 0.25) transparent; }
+.buildtab h1 { font-size: 22px; font-weight: 650; line-height: 1.25; text-wrap: balance; }
+.buildtab h2 { font-size: 15px; font-weight: 650; }
+.buildtab ul, .buildtab ol { list-style: none; padding: 0; }
+.buildtab small { display: block; font-size: 13px; color: var(--dim); }
+button.main { background: var(--gold); color: #1b160c; font-weight: 600; }
+button.main:hover { background: #efd07f; }
+
+.paste p { color: var(--dim); margin-top: 8px; max-width: 62ch; }
+.paste p.bad { color: #ff9d86; }
+textarea, .add input { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+textarea { width: 100%; height: 220px; margin-top: 18px; resize: vertical; display: block; }
+textarea::placeholder { color: #a79f90; }
+textarea:focus-visible, .add input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.acts { display: flex; gap: 8px; margin-top: 12px; }
+.acts button { padding: 7px 14px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0; color: var(--ink); font-size: inherit; }
+.top button { flex: none; }
+.parts { display: flex; gap: 24px; margin-top: 14px; }
+.part { flex: 1; color: var(--dim); font-variant-numeric: tabular-nums; }
+.part b { color: var(--ink); font-weight: 650; }
+progress { appearance: none; display: block; width: 100%; height: 4px; margin-top: 6px; border: 0; background: var(--field); border-radius: 2px; overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--field); }
+progress::-webkit-progress-value { background: var(--gold); border-radius: 2px; }
+.points { margin-top: 12px; color: var(--gold); font-weight: 600; }
+.note { margin-top: 12px; color: var(--dim); }
+.done { margin-top: 20px; display: flex; gap: 8px; align-items: center; font-weight: 600; color: var(--mint); }
+
+.next { margin-top: 24px; padding: 14px 16px; background: rgba(236, 224, 200, 0.055); border-radius: 8px; }
+.next li { display: flex; gap: 10px; padding: 7px 0; }
+.next li > .ico { color: var(--gold); margin-top: 1px; }
+.next .main > .ico { color: var(--mint); }
+.next li:first-child span { font-weight: 600; }
+.next li:first-child small { font-weight: 400; }
+.next button { margin-top: 8px; }
+
+.group { margin-top: 26px; }
+.group h2 { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.group > p { margin: 8px 0; color: var(--dim); }
+.group li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; gap: 0 10px; padding: 7px 0; align-items: start; }
+.group li b { font-weight: 600; }
+.group li i { font-style: normal; font-size: 13px; color: var(--dim); margin-left: 8px; }
+.group .st { color: var(--dim); padding-top: 1px; }
+.group .have .st { color: var(--mint); }
+.group .raise .st { color: var(--gold); }
+.group .missing .st { color: var(--mint); }
+.group .have > div b { font-weight: 400; }
+.group small { line-height: 1.45; margin-top: 2px; max-width: 64ch; }
+.group small b.here { color: var(--mint); }
+.group .short { color: #ff9d86; }
+.group .goal { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.group .have .goal { color: var(--dim); }
+/* changing a row: quiet until the pointer or the focus is on it, but always there */
+.edit { justify-self: end; display: flex; gap: 2px; opacity: 0.35; }
+.group li:hover .edit, .group li:focus-within .edit { opacity: 1; }
+.edit .icon { background: none; padding: 2px; }
+.edit .icon:hover { background: var(--field); }
+
+.add { margin-top: 30px; }
+.add label { color: var(--dim); }
+.add div { display: flex; gap: 8px; margin-top: 6px; }
+.add input { flex: 1; min-width: 0; padding: 7px 10px; }
+.back { margin-top: 14px; }

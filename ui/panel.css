@@ -1,6 +1,6 @@
 /* The panel on top of the game, and the small window. Dark ground so it reads over any scene, gold only for what matters now. */
 :root {
-  --ground: 0.86; --gold: #e3c06a; --ink: #f4eee2; --dim: #c4bbaa; --line: rgba(236, 224, 200, 0.16); --field: rgba(236, 224, 200, 0.09);
+  --ground: 0.86; --gold: #e3c06a; --mint: #8fe0c8; --ink: #f4eee2; --dim: #c4bbaa; --line: rgba(236, 224, 200, 0.16); --field: rgba(236, 224, 200, 0.09);
   --base: 14px; color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; }
@@ -90,3 +90,12 @@ ol button { width: 100%; text-align: left; display: flex; gap: 0.6em; background
 .door small { display: block; font-size: 0.93em; }
 .goal h2 { font-size: 1em; font-weight: 650; }
 .goal p { color: var(--dim); }
+/* the mark of what belongs to your build */
+.ours { display: inline-flex; align-items: center; gap: 0.3em; color: var(--mint); font-weight: 600; margin-left: 0.4em; vertical-align: bottom; }
+.now .ours, ol .ours { display: flex; margin: 0.15em 0 0; }
+.finds .mine > .ico, .build h2 { color: var(--mint); }
+.finds .mine { color: var(--ink); font-weight: 600; }
+.build h2 { font-size: 1em; font-weight: 650; display: flex; gap: 0.4em; align-items: center; }
+.build ul { list-style: none; padding: 0; }
+.build li { margin-top: 0.25em; }
+.build small { display: block; font-size: 0.93em; color: var(--dim); }

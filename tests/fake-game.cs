@@ -61,7 +61,7 @@ static class Fake {
       links.Add(new[] { id, c, or, sps });
     }
     foreach (var x in links) { long b = byAddr[x[0]], v; if (byAddr.TryGetValue(x[1], out v)) Q(b + 0x10, v); if (byAddr.TryGetValue(x[2], out v)) Q(b + 0x20, v); if (x[3] != null && byAddr.TryGetValue(x[3], out v)) Q(b + 0x40, v); }
-    foreach (var s in new[] { "HitLocationInfo 7C", "ZoneLinkInfo 90", "InventoryItem 28", "RemnantQuestEntityInfo A8" }) { long b = byPath[s.Split(' ')[0]]; I(b + 0x58, int.Parse(s.Split(' ')[1], NumberStyles.HexNumber)); I(b + 0x5C, 8); }
+    foreach (var s in new[] { "HitLocationInfo 7C", "ZoneLinkInfo 90", "InventoryItem 28", "TraitInfo 50", "TraitModLevel 2", "RemnantQuestEntityInfo A8" }) { long b = byPath[s.Split(' ')[0]]; I(b + 0x58, int.Parse(s.Split(' ')[1], NumberStyles.HexNumber)); I(b + 0x5C, 8); }
 
     // the scene
     Func<string, long> one = c => ofClass[c][ofClass[c].Count - 1]; // never a class's Default__
@@ -95,7 +95,12 @@ static class Fake {
     if (late > 0) { Thread.Sleep(late * 1000); show(objs.Count, blocks.Count); }
     // what you own: a material (3 of it), another all used up, a weapon
     long bag = New(3 * 0x28), inv = ofClass["RemnantPlayerInventoryComponent"].Find(x => RQ(x + 0x20) == me); string[] own = { "Material_HexWreath_C", "Material_SoulSliver_C", "Weapon_Nightfall_C" };
-    for (int i = 0; i < 3; i++) { long bp; if (!byPath.TryGetValue(own[i], out bp)) bp = Obj("BlueprintGeneratedClass", byPath["BlueprintGeneratedClass"], own[i], 0, 0x80); long inst = New(0x80); I(inst + P("ItemInstanceData.Quantity"), i == 0 ? 3 : 0); Q(bag + i * 0x28 + P("InventoryItem.ItemBP"), bp); Q(bag + i * 0x28 + P("InventoryItem.InstanceData"), inst); }
+    for (int i = 0; i < 3; i++) { long bp; if (!byPath.TryGetValue(own[i], out bp)) bp = Obj("BlueprintGeneratedClass", byPath["BlueprintGeneratedClass"], own[i], 0, 0x80); long inst = New(0x80); I(inst + P("ItemInstanceData.Quantity"), i == 0 ? 3 : 0); Q(bag + i * 0x28 + P("InventoryItem.ItemBP"), bp); Q(bag + i * 0x28 + P("InventoryItem.InstanceData"), inst);
+      I(bag + i * 0x28 + P("InventoryItem.EquipmentSlotIndex"), i == 2 ? 1 : -1); if (i == 2) B(inst + P("ItemInstanceData.Level"), 7); } // the weapon: +7, in your hands
+    // your traits: 5 points in one and 3 more from the archetype, the archetype's own level, 4 points left
+    long tc = byPath["RemnantTraitsComponent"], tr = Obj("RemnantTraitsComponent", tc, "Traits", me, 0x1000), tl = New(2 * 0x50), up = New(16); string[] know = { "Trait_Vigor_C", "Archetype_Hunter_C" };
+    for (int i = 0; i < 2; i++) { long bp; if (!byPath.TryGetValue(know[i], out bp)) bp = Obj("BlueprintGeneratedClass", byPath["BlueprintGeneratedClass"], know[i], 0, 0x80); Q(tl + i * 0x50 + P("TraitInfo.TraitBP"), bp); I(tl + i * 0x50 + P("TraitInfo.Level"), i == 0 ? 5 : 9); }
+    B(up + P("TraitModLevel.Level"), 3); Q(tl + P("TraitInfo.LevelMods"), up); I(tl + P("TraitInfo.LevelMods") + 8, 1); Q(tr + P("TraitsComponent.Traits"), tl); I(tr + P("TraitsComponent.Traits") + 8, 2); I(tr + P("TraitsComponent.TraitPoints"), 4); Q(me + P("Character_Master_Player_Base_C.Traits"), tr);
     Q(me + P("CharacterGunfire.CachedInventory"), inv); Q(inv + P("InventoryComponent.Items"), bag); I(inv + P("InventoryComponent.Items") + 8, 3);
     // the game's list of open screens, in turns: none, the menu, the item wheel (you play on with it)
     long hud = one("TPSHud_C"), open = New(8), menu = one("Dialog_InGameMenu_C"), stack = hud + P("UIHud.UIActorStack"); Q(pc + P("PlayerController.MyHUD"), hud); Q(stack, open);

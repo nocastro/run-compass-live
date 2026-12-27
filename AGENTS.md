@@ -23,6 +23,7 @@ src/main.js ── once a second ──→ src/guide.js: the steps, from the wor
 src/hud.js: the two windows on top of the game, keys, settings (overlay.json)
    ├→ ui/panel.*   the step now, options
    └→ ui/marks.*   arrow, trail, marks; ui/map.js: map, radar, enemy card
+ui/home.*       the program's own window: how it's going, and the Build tab (src/build.js, src/gear.json; saved in build.json)
 ui/nav-mesh.js  ways over the floors (pure)     ui/bestiary.js  enemies (pure)     ui/words.js  English and Portuguese
 ```
 
@@ -50,6 +51,12 @@ The way over the floors joins the stops of each lift (`Elevator*` marks). With n
 
 `have` in the world file is what the character owns (`{class: quantity}`); it hides rewards and finds you already have and lists in Ward 13 what your materials can become. Some wiki pages give the material's class for the mod it makes: the test refuses that. Portuguese texts use the game's own names (`RunCompassText.json`), also inside sentences.
 
+`gear` in the world file is how far the character is: `lv` (level by class), `on` (equipped), `traits` (`[points, extra from the archetype]`, and `Archetype_X` with its level), `points` (left to spend).
+
+`src/build.js` (pure) is the Build tab: `parse` finds every item name of `src/gear.json` in a pasted text (English or the game's language; one word only counts alone on its line or after a label), `status` compares it with `have` and `gear` and orders the next steps, `mark` puts the build's "!" on finds, rewards, crafts, steps and ways out. Where an item is in this world comes from the events the game rolled (`rolled`). `src/gear.json` has each item's class, kind and where it comes from in both languages, with the game's names between braces; some wiki pages give the material's class for what it makes: the test refuses that. Upgrade costs are from the wiki (Rigs, Dwell).
+
+The build's "!" is mint and in a diamond; the game's own "!" (main path) is orange and round. Don't mix them.
+
 What the guide takes from the world: a dungeon is the area whose quest has its ID, and the quest's `ZoneID` is where its entrance is. One with a door on to somewhere else is part of the story. The exceptions, from the wiki, are the constants at the top of `src/guide.js`.
 
 ## Design rules
@@ -74,8 +81,9 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 
 ## Tests
 
-- `npm test`: floors, ways, enemy cards, guide, words, settings.
+- `npm test`: floors, ways, enemy cards, guide, words, settings, builds.
 - `electron.exe . --try`: every window loads.
+- `electron.exe tests\build-window.test.js`: the Build tab used as a person would: paste, change, remove, add.
 - `electron.exe tests\hud.test.js`: the windows follow the game's on every screen, and hide in its menus.
 - With the game and the app closed: `powershell -ExecutionPolicy Bypass -File tests\live-reader.test.ps1 -Dump <UE4SS_ObjectDump.txt>` (about 4 minutes) runs the real reader against a stand-in process laid out from the dump. The dump is game data: never commit it.
 
@@ -83,6 +91,8 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 
 - Everything the overlay draws, over the real game: map, radar, card, arrow, trail; and whether F6, F7 and F8 clash with a key the user bound.
 - Doors: `Locked` was seen true on the Labyrinth's door in N'Erud and false on open ones; a door that asks for an item (`Key`) hasn't been seen yet.
+- `gear`: levels, equipped items, traits and points were read only from the stand-in process. To see in a real game: whether a weapon's `Level` is the +N on the screen, and whether a trait's `Level` already includes the archetype's points (`LevelMods`).
+- A build copied from a real build site: tested only with texts written for it.
 - What's in an area (`finds`): the names come from the quests; "picked up" relies on the loot's `Destroyed` flag and the quest's state.
 - `menu`: `screens opened` in `RunCompassReader-check.txt` names every screen met; one you play on with belongs in `PLAYING` (`RemnantMemory.cs`).
 - The five storylines and the adventures that weren't in the save used for testing: played only in worlds built from the game's files and the wiki.

@@ -4,6 +4,9 @@ const on = (ch) => (cb) => ipcRenderer.on(ch, (e, x) => cb(x));
 
 contextBridge.exposeInMainWorld("hud", {
   onHome: on("home"), // how it's going: state, place, keys
+  onBuild: on("build"), // the build next to what you have (build.js), or null
+  onNames: on("names"), // every item's name, to add one by hand
+  build: (what, id, value) => ipcRenderer.send("build", what, id, value), // read, want, remove, back, forget, add
   onModel: on("overlay-model"), // what to do (guide.js)
   onMode: on("overlay-mode"), // { mouse, fight, prefs, taken }
   onNav: on("nav"), // the memory reader's lines

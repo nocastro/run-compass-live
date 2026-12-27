@@ -60,14 +60,14 @@ const owns = (have, n) => !!have && ITEMS.classes[n] in have;
 /** What beating a boss gives, and how: which way you win decides it, once a run. Only what you don't own yet; null when that's nothing. */
 function prize(row, L, have, boss) {
   const p = ITEMS.bosses[row]; if (!p) return null;
-  const get = p.get.filter(([names]) => !names.every((n) => owns(have, n))).map(([names, en, pt]) => ({ name: names.filter((n) => !owns(have, n)).map(L.name).join(", "), how: (L.lang === "pt" ? pt : en) || "" }));
+  const get = p.get.filter(([names]) => !names.every((n) => owns(have, n))).map(([names, en, pt]) => ({ cls: names.map((n) => ITEMS.classes[n]), name: names.filter((n) => !owns(have, n)).map(L.name).join(", "), how: (L.lang === "pt" ? pt : en) || "" }));
   return get.length ? { row, boss, choice: !!p.or, get } : null;
 }
 /** What the people of Ward 13 can make for you with the materials you carry, what you can pay for first. */
 function crafts(L, have) {
   const crystals = (have || {}).Material_LumeniteCrystal || 0;
   return ITEMS.crafts.filter(([mat, , result]) => have && mat in have && !owns(have, result))
-    .map(([, from, result, who]) => ({ name: L.name(result), from: L.name(from), who, lack: Math.max(0, (/^Weapon_/.test(ITEMS.classes[result]) ? 7 : 5) - crystals) })).sort((a, b) => a.lack - b.lack);
+    .map(([, from, result, who]) => ({ cls: [ITEMS.classes[result]], name: L.name(result), from: L.name(from), who, lack: Math.max(0, (/^Weapon_/.test(ITEMS.classes[result]) ? 7 : 5) - crystals) })).sort((a, b) => a.lack - b.lack);
 }
 /** The rings, amulets, books and side rooms the game put in this area and that are still there: [{ id, kind, name }]. Where exactly, it doesn't say. */
 function finds(events, zones, here, L, have = null) {
@@ -77,15 +77,15 @@ function finds(events, zones, here, L, have = null) {
     if (p.ZoneID !== here.ID || complete(e) || dungeons.has(p.ID)) continue;
     const loot = ((e.components || {}).Loot || {}).Spawns || [];
     if (loot.length && loot.every((s) => s.Destroyed)) continue; // picked up
-    let m, kind = "", name = "", how = "", mine = false;
-    if ((m = /^Quest_Event_(Ring|Amulet)_(.+)$/.exec(cls))) { kind = m[1].toLowerCase(); const real = spellings(m[2]).map(L.known).find(Boolean); name = real || (/^\d+$/.test(m[2]) ? L.say(m[1]) : spellings(m[2])[0]); mine = !!have && `${m[1]}_${m[2]}` in have; }
+    let m, kind = "", name = "", how = "", mine = false, classes = [];
+    if ((m = /^Quest_Event_(Ring|Amulet)_(.+)$/.exec(cls))) { kind = m[1].toLowerCase(); classes = [`${m[1]}_${m[2]}`]; const real = spellings(m[2]).map(L.known).find(Boolean); name = real || (/^\d+$/.test(m[2]) ? L.say(m[1]) : spellings(m[2])[0]); mine = !!have && `${m[1]}_${m[2]}` in have; }
     else if (/^Quest_Event_Trait_?[Bb]ook/.test(cls)) { kind = "book"; name = L.name("Tome of Knowledge"); }
     else if (/^Quest_Event_.*Simulacrum/.test(cls)) { kind = "simulacrum"; name = L.name("Simulacrum"); }
     else if (/^Quest_Event_Bloodmoon/.test(cls)) { kind = "place"; name = L.say("Blood Moon altar"); }
-    else if (PLACES[cls]) { const x = PLACES[cls], left = x.items.filter((n) => !owns(have, n)), got = (left.length ? left : x.items).map(L.name).join(", "); mine = !left.length; kind = "place"; name = x.name ? L.name(x.name) + ": " + got : got; how = x.how[L.lang === "pt" ? 1 : 0]; }
+    else if (PLACES[cls]) { const x = PLACES[cls], left = x.items.filter((n) => !owns(have, n)), got = (left.length ? left : x.items).map(L.name).join(", "); mine = !left.length; kind = "place"; classes = x.items.map((n) => ITEMS.classes[n]); name = x.name ? L.name(x.name) + ": " + got : got; how = x.how[L.lang === "pt" ? 1 : 0]; }
     else if (/^Quest_Injectable_/.test(cls)) { kind = "place"; name = L.say("Side room with a reward"); }
     else if (/^Quest_OverworldPOI_/.test(cls)) { kind = "place"; name = L.say("Special encounter"); }
-    if (kind) out.push({ id: "f:" + p.ID, kind, name, how, have: mine });
+    if (kind) out.push({ id: "f:" + p.ID, kind, name, how, have: mine, cls: classes });
   }
   const order = ["ring", "amulet", "simulacrum", "book", "place"];
   return out.sort((a, b) => a.have - b.have || order.indexOf(a.kind) - order.indexOf(b.kind));
@@ -246,7 +246,7 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
   } : null;
   return {
     ...base0, status: "game", place: name(here), world: worldOf(wq),
-    steps: left.map(({ id, kind, text, sub, main }) => ({ id, kind, text, sub: sub || "", ...(main ? { main } : {}) })), skipped: steps.length - left.length,
+    steps: left.map(({ id, kind, text, sub, main, ends }) => ({ id, kind, text, sub: sub || "", ...(main ? { main } : {}), ...(ends ? { ends } : {}) })), skipped: steps.length - left.length,
     finds: finds(events, zones, here, L, live.have), chests: ((P && P.acts) || []).filter((a) => a.open === false).length, boss, door, exits, goal: goal ? { name: goal[0] || "", text: goal[1] } : null, prize: won ? prize(won, L, live.have, bossName(won)) : null,
     nav: now ? { id: now.id, at: now.at || null, text: now.text, next: now.next, ends: now.ends, hops: now.hops } : null,
   };

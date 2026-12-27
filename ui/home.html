@@ -5,11 +5,16 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
   <title>Run Compass Live</title>
   <link rel="stylesheet" href="panel.css" />
+  <link rel="stylesheet" href="home.css" />
 </head>
-<body>
-  <!-- The small window: is it working, and which keys. Everything else happens on top of the game. -->
-  <main class="home" id="home"></main>
+<body class="window">
+  <!-- The program's own window: is it working and which keys, and your build. The guide itself is on top of the game. -->
+  <nav role="tablist"><button role="tab" id="tab-guide" aria-controls="guide" aria-selected="true"></button><button role="tab" id="tab-build" aria-controls="build" aria-selected="false" tabindex="-1"></button></nav>
+  <main class="home" id="guide" role="tabpanel" aria-labelledby="tab-guide"></main>
+  <main class="buildtab" id="build" role="tabpanel" aria-labelledby="tab-build" hidden></main>
+  <datalist id="names"></datalist>
   <script src="words.js"></script>
+  <script src="icons.js"></script>
   <script src="home.js"></script>
 </body>
 </html>

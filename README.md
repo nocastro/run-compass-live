@@ -25,6 +25,17 @@ Ele só lê a memória do jogo. Não escreve nela e não coloca nada na pasta do
 
 Depois de uma atualização do jogo, rode `install.bat` de novo.
 
+## Sua build
+
+Na janela do programa, aba **Build**: abra a página da build, aperte `Ctrl+A` e `Ctrl+C` lá e `Ctrl+V` aqui. Também vale uma lista do Discord ou escrita por você, em português ou inglês. Só o link não basta.
+
+- O que você já tem, o que falta e o que ainda precisa subir de nível, com a sua bolsa e os seus pontos.
+- O que fazer primeiro: pontos para gastar, itens que estão neste mundo e em que área, o que mandar fabricar e melhorar, com quem e com quais materiais.
+- De onde vem cada item que falta.
+- Com o jogo aberto, um **!** verde em losango marca o que é da build: no painel, nas recompensas, nos passos e nas saídas do mapa.
+
+As metas podem ser mudadas, e itens tirados ou adicionados à mão. A build fica salva.
+
 ## Se o jogo fechar sozinho
 
 Rode `install.bat --check` e veja a parte "Inside the game" e os crashes listados. Nada é enviado.
