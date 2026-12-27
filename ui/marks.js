@@ -340,8 +340,9 @@ function draw(now) {
   if (nav.menu && !mode.mouse) { if (onMap() && !clicks.items) drawFull(main, others, w, W, H, s); drawClicks(W, H, s, dpr); return; }
   if (area.view && !mode.mouse) return drawArea(main, others, w, enemies, W, H, s, mb);
   if (P.radar) drawRadar(enemies, s, mb);
-  const facing = areaFacing(enemies, W, H, now), weak = drawWeak(W, H, s, mb, pulse);
+  const facing = areaFacing(enemies, W, H), weak = drawWeak(W, H, s, mb, pulse);
   carded = !!facing && (P.card === "all" || (P.card === "strong" && facing.card.rank !== "plain")); if (carded) drawCard(facing, s, H); // the step's mark stays clear of it
+  if (P.card !== "off" && !weak) drawSpots(enemies, W, H, s, mb);
   drawGot(s, now); if (weak) { changed(); return; } // the pulse on a weak spot moves by itself
   if (w) drawMinimapWay(w, s, mb);
   for (const t of others) drawMark(t, W, H, s, mb);

@@ -44,4 +44,7 @@ assert.deepStrictEqual([c.rank, c.weak, c.resist, c.immune], ["plain", ["Corrosi
 assert.strictEqual(B.card(data, ["Y_C"], "pt").rank, "aberration");
 assert.strictEqual(B.card(data, ["Unknown_C"], "pt"), null);
 for (const [k, e] of Object.entries(B.entries)) assert(e.length === 5 && (!e[2] || B.SPOT[e[2]]), "bestiary: " + k);
+// who's who from one reading to the next, and how fast it goes
+let f = B.follow([], [{ c: ["X_C"], p: [0, 0, 0] }, { c: ["X_C"], p: [1000, 0, 0] }], 0.2); const ids = f.map((m) => m.id); assert.notStrictEqual(...ids);
+f = B.follow(f, [{ c: ["X_C"], p: [1100, 0, 0] }, { c: ["X_C"], p: [20, 0, 0] }, { c: ["Y_C"], p: [20, 0, 0] }], 0.2); assert.deepStrictEqual(f.slice(0, 2).map((m) => m.id), [ids[1], ids[0]]); assert(!ids.includes(f[2].id)); assert.deepStrictEqual(f[0].v, [500, 0, 0]);
 console.log("OK: floors, ways and enemy cards");

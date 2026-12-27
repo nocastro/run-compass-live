@@ -191,6 +191,16 @@
   function rowOf(data, classes) { for (const c of classes) if (data.classes[c]) return data.classes[c]; return null; }
   /** Is it against you? The players', the townspeople's and neutral ones aren't. Nor is what only counts as a character: loose tendrils, planted staves, health bars. */
   const hostile = (mon) => (mon.f ? /^Faction_Enemy/.test(mon.f) : true) && !/NPC|Companion|Summon|Critter|Drone_Player|Perk_|_Tendril|PlantedStaff|Health_Displayer|Penitent_Variant_Wall|_Caged_/i.test(mon.c[0] || "");
+  /** The same ones as a moment ago (dt seconds): the reader's list has no names in it. Each gets its id and how fast it goes (v). */
+  let last = 0;
+  function follow(was, list, dt) {
+    const free = new Set(was);
+    return list.map((m) => {
+      let q = null, bd = 400; for (const x of free) { const d = x.c[0] === m.c[0] ? Math.hypot(...m.p.map((v, i) => v - x.p[i])) : Infinity; if (d < bd) { bd = d; q = x; } }
+      if (!q) return { ...m, id: ++last, v: [0, 0, 0] };
+      free.delete(q); return { ...m, id: q.id, v: dt > 0.05 && dt < 1 ? m.p.map((v, i) => (v - q.p[i]) / dt) : [0, 0, 0] };
+    });
+  }
   /** boss, aberration, elite or plain. */
   function rank(key, r) {
     if (/Aberration/.test(key)) return "aberration";
@@ -208,10 +218,10 @@
     const e = E[key] || E[LOOKS[key]] || E[base] || E[LOOKS[base]], raw = base.replace(/_/g, " ");
     const res = Object.entries(r.res).filter(([k]) => ELEMENT[k]), say = (xs) => xs.map(([k, v]) => `${ELEMENT[k][L]}${Math.abs(v) >= 100 ? "" : ` ${v > 0 ? "−" : "+"}${Math.abs(v)}%`}`);
     return {
-      key, rank: kind, name: (kind === "aberration" && ABERRATION[base] ? ABERRATION[base][L] : e ? e[L] : raw) + (kind === "aberration" ? (L ? " (Aberração)" : " (Aberration)") : ""), spot: e && e[2] ? SPOT[e[2]][L] : "", tip: e ? e[3 + L] : "",
+      key, rank: kind, name: (kind === "aberration" && ABERRATION[base] ? ABERRATION[base][L] : e ? e[L] : raw) + (kind === "aberration" ? (L ? " (Aberração)" : " (Aberration)") : ""), spot: e && e[2] ? SPOT[e[2]][L] : "", bare: !!e && e[2] === "none", tip: e ? e[3 + L] : "",
       weak: say(res.filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1])), resist: say(res.filter(([, v]) => v > 0 && v < 100).sort((a, b) => b[1] - a[1])), immune: say(res.filter(([, v]) => v >= 100)),
     };
   }
-  const api = { card, cardOf, rowOf, rank, hostile, entries: E, LOOKS, SPOT };
+  const api = { follow, card, cardOf, rowOf, rank, hostile, entries: E, LOOKS, SPOT };
   if (typeof module !== "undefined") module.exports = api; else root.Bestiary = api;
 })(typeof self !== "undefined" ? self : this);

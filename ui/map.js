@@ -4,7 +4,7 @@
    - the map of the whole area (its key, F7: around you, the whole area, off);
    - the enemies near you on the game's minimap, and a card on the one you face (bestiary.js).
    Needs data/ (reader/game-data.mjs). Without it only this is missing. */
-const area = { index: null, bin: null, enemies: null, pieces: "", zone: 0, grid: null, trailN: 0, flows: new Map(), mon: null, monAt: 0, view: 0, img: null, imgZ: NaN, imgAt: 0, face: null, faceAt: 0, stops: new Map(), lifts: [], flights: "", flying: false, foot: null, footAt: 0 };
+const area = { index: null, bin: null, enemies: null, pieces: "", zone: 0, grid: null, trailN: 0, flows: new Map(), mon: null, monAt: 0, view: 0, img: null, imgZ: NaN, imgAt: 0, face: null, stops: new Map(), lifts: [], flights: "", flying: false, foot: null, footAt: 0 };
 (async () => {
   try {
     const get = async (f) => { const r = await fetch("/data/" + f); if (!r.ok) throw new Error(f + ": " + r.status); return r; };
@@ -16,7 +16,7 @@ const areaFloor = (n) => { const [o, v, t] = area.index[n]; return { verts: new 
 
 /** A line from the reader that's for here. */
 function areaLine(m) {
-  if (m.t === "mon") { area.mon = m.list; area.monAt = performance.now(); }
+  if (m.t === "mon") { const now = performance.now(); area.mon = Bestiary.follow(area.mon || [], m.list, (now - area.monAt) / 1000); area.monAt = now; }
   else if (m.t === "map") { const s = JSON.stringify(m.pieces); if (s === area.pieces && m.zone === area.zone) return; if (m.zone !== area.zone) { area.stops.clear(); area.lifts = []; area.flights = ""; area.flying = false; area.foot = null; } area.pieces = s; area.zone = m.zone; areaBuild(); }
 }
 /** The lifts' stops: marks that stay put (a lift on its way has one too, that moves). */
@@ -69,7 +69,8 @@ function areaCard(mon) {
 /** The enemies near you now, with their card. */
 function areaEnemies() {
   if (!area.mon || !area.enemies || performance.now() - area.monAt > 1500) return [];
-  return area.mon.filter(Bestiary.hostile).map((m) => ({ ...m, card: areaCard(m), d: Math.hypot(...sub(m.p, nav.me)) })).filter((m) => m.card);
+  const t = Math.min(0.25, (performance.now() - area.monAt) / 1000); // where it is by now: the reader says it 5 times a second
+  return area.mon.filter(Bestiary.hostile).map((m) => { const p = m.p.map((v, i) => v + m.v[i] * t); return { ...m, p, card: areaCard(m), d: Math.hypot(...sub(p, nav.me)) }; }).filter((m) => m.card);
 }
 function dotAt(x, y, r, color, ring) {
   g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = color; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK; g.stroke();
@@ -82,17 +83,23 @@ function drawRadar(list, s, mb) {
     if (x > mb.left + 8 * s && x < mb.right - 8 * s && y > mb.top + 32 * s && y < mb.bottom - 8 * s) dotAt(x, y, r * s, color, m.on);
   }
 }
-/** The one you face: nearest to the middle of the screen (within 7°, 60 m), else the strongest that's after you within 35 m. Kept for 2 s. */
-function areaFacing(list, W, H, now) {
-  const order = ["plain", "elite", "aberration", "boss"]; let best = null, score = Infinity;
-  for (const m of list) {
-    if (m.d > 6000) continue;
-    const sc = toScreen(m.p, W, H), off = sc.x > 0 ? Math.atan2(Math.hypot(sc.y, sc.z), sc.x) / D : 180;
-    const v = off < 7 ? off : m.on && m.d < 3500 ? 100 - 10 * order.indexOf(m.card.rank) + m.d / 1000 : Infinity;
-    if (v < score) { score = v; best = m; }
+/** The one the card is about: who you aim at (within 7°, 60 m), and it stays on that one until you aim at another, or it dies or is left behind.
+    Before you aim at anybody: a strong one that's after you. */
+function areaFacing(list, W, H) {
+  const order = ["plain", "elite", "aberration", "boss"], near = list.filter((m) => m.d < 6000 && m.hp > 0); let best = null, score = 7;
+  for (const m of near) { const sc = toScreen(m.p, W, H), off = sc.x > 0 ? Math.atan2(Math.hypot(sc.y, sc.z), sc.x) / D : 180; if (off < score) { score = off; best = m; } }
+  best = best || near.find((m) => area.face && m.id === area.face.id) || near.filter((m) => m.on && m.d < 3500 && m.card.rank !== "plain").sort((a, b) => order.indexOf(b.card.rank) - order.indexOf(a.card.rank) || a.d - b.d)[0];
+  return (area.face = best || null);
+}
+/** Over each enemy near you, where to hit it. */
+function drawSpots(list, W, H, s, mb) {
+  const { say } = words(), T = labels();
+  for (const m of [...list].sort((a, b) => a.d - b.d)) {
+    if (m.d > 4000 || m.hp <= 0 || !m.card.spot) continue;
+    const t = toScreen([m.p[0], m.p[1], m.p[2] + 150], W, H); if (t.x < 60 || !free(t.sx, t.sy, W, H, s, mb)) continue;
+    T.put(m.card.bare ? say("No weak spot") : `${say("Weak spot")}: ${m.card.spot}`, t.sx, t.sy, 14 * s, m.card.bare ? GREY : "#dcbcff", "center");
   }
-  if (best) { area.face = best; area.faceAt = now; } else if (now - area.faceAt > 2000) area.face = null;
-  return area.face;
+  T.draw();
 }
 function wrap(str, width) {
   const out = []; let line = "";
