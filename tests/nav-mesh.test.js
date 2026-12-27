@@ -44,6 +44,11 @@ assert.deepStrictEqual([c.rank, c.weak, c.resist, c.immune], ["plain", ["Corrosi
 assert.strictEqual(B.card(data, ["Y_C"], "pt").rank, "aberration");
 assert.strictEqual(B.card(data, ["Unknown_C"], "pt"), null);
 for (const [k, e] of Object.entries(B.entries)) assert(e.length === 5 && (!e[2] || B.SPOT[e[2]]), "bestiary: " + k);
+// a jump over a gap too wide: its points in the air still join both sides; without it, the way goes to the edge
+{ const sq = (x) => ({ verts: new Float32Array([x, 0, 0, x + 1000, 0, 0, x + 1000, 1000, 0, x, 1000, 0]), tris: new Uint16Array([0, 1, 2, 0, 2, 3]) }), two = [sq(0), sq(3000)], a = [900, 500, 95], air1 = [1600, 500, 400], air2 = [2400, 500, 400], b = [3100, 500, 95], me = [100, 500, 95], p = [3900, 500, 95];
+  const N0 = N.build(two); assert.strictEqual(N.way(N0, N.flow(N0, p), me), null); const e = N.toward(N0, me, p); assert(e[0] > 900 && e[0] < 1000 && Math.abs(e[1] - 500) < 60);
+  const N1 = N.build(two, [[air1, a], [air2, air1], [b, air2]]); assert(N.way(N1, N.flow(N1, p), me));
+  const N2 = N.build(two, [[air1, a], [b, air2]]); assert.strictEqual(N.way(N2, N.flow(N2, p), me), null); }
 // who's who from one reading to the next, and how fast it goes
 let f = B.follow([], [{ c: ["X_C"], p: [0, 0, 0] }, { c: ["X_C"], p: [1000, 0, 0] }], 0.2); const ids = f.map((m) => m.id); assert.notStrictEqual(...ids);
 f = B.follow(f, [{ c: ["X_C"], p: [1100, 0, 0] }, { c: ["X_C"], p: [20, 0, 0] }, { c: ["Y_C"], p: [20, 0, 0] }], 0.2); assert.deepStrictEqual(f.slice(0, 2).map((m) => m.id), [ids[1], ids[0]]); assert(!ids.includes(f[2].id)); assert.deepStrictEqual(f[0].v, [500, 0, 0]);

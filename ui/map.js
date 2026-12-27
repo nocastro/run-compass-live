@@ -49,7 +49,13 @@ function floorWay(p) {
   if (!area.grid) return null;
   const k = p.map((v) => Math.round(v / 50)).join(",");
   if (!area.flows.has(k)) { if (area.flows.size > 5) area.flows.delete(area.flows.keys().next().value); area.flows.set(k, NavMesh.flow(area.grid, p)); }
-  const f = area.flows.get(k), r = f && NavMesh.way(area.grid, f, nav.me, area.flying); if (!r) return null;
+  const f = area.flows.get(k); let r = f && NavMesh.way(area.grid, f, nav.me, area.flying);
+  if (!r && !area.flying) { // no way there is known: as near as the floor goes, and from there straight at it
+    const edge = area.edge && area.edge.k === k && area.edge.grid === area.grid ? area.edge : null; r = edge && NavMesh.way(area.grid, edge.flow, nav.me);
+    if (!r) { const q = NavMesh.toward(area.grid, nav.me, p), flow = q && NavMesh.flow(area.grid, q); if (!flow) return null; area.edge = { k, grid: area.grid, flow }; r = NavMesh.way(area.grid, flow, nav.me); }
+    if (r) r.unsure = true;
+  }
+  if (!r) return null;
   const w = [nav.me]; // a point every 3 m at most: only the next stretch is drawn on the floor
   for (const q of [...r.pts.slice(1).map((q) => [q[0], q[1], q[2] + 95]), p]) {
     const from = w[w.length - 1], n = Math.ceil(Math.hypot(...sub(q, from)) / 300);

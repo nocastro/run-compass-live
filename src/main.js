@@ -114,7 +114,7 @@ function screenMarks() {
   const tip = last.ui && last.ui.tip; if (tip) list = list.filter((x) => x.r[0] + 24 < tip[0] || x.r[0] > tip[0] + tip[2] || x.r[1] + 24 < tip[1] || x.r[1] > tip[1] + tip[3]); // under the game's own card
   hud.screen(list, !!(last.ui && last.ui.at.some((x) => x.k !== "tab")));
 }
-let sent = "", skipped = [], pinned = "", current = "", world = "";
+let rested = "", sent = "", skipped = [], pinned = "", current = "", world = "";
 const language = () => { const t = texts(); return /^pt/i.test((t && t.culture) || app.getLocale()) ? "pt" : "en"; };
 let hadBefore = null, got = [];
 function tick() {
@@ -126,9 +126,9 @@ function tick() {
   let me = null; try { me = JSON.parse(last.nav).me; } catch { /* none yet */ }
   const poi = last.poi && { ...last.poi, links: [...(last.poi.links || [])] };
   if (poi) { for (const l of poi.links) ways.set(`${poi.zone} ${l.name}`, { zone: poi.zone, l }); for (const { zone, l } of ways.values()) if (zone === poi.zone && !poi.links.some((x) => x.name === l.name)) poi.links.push(l); }
-  if (poi && me) for (const l of poi.links) if (l.type === 1 && Math.hypot(l.p[0] - me[0], l.p[1] - me[1]) < 1000 && Math.abs(l.p[2] - me[2]) < 400) passed.set(`${key} ${l.name}`, l.name);
+  if (poi && me) for (const l of poi.links) if (l.type === 1 && Math.hypot(l.p[0] - me[0], l.p[1] - me[1]) < 1000 && Math.abs(l.p[2] - me[2]) < 400) { passed.set(`${key} ${l.name}`, l.name); rested = l.name; }
   let m;
-  try { m = Guide.model({ live: w, poi, me, L, passed: [...passed].filter(([k]) => k.startsWith(key + " ")).map(([, n]) => n), enemies: enemies(), skipped, pinned, current, had: w ? carriedIn(w, key) : [], status: !running ? "closed" : w ? "game" : "loading" }); }
+  try { m = Guide.model({ live: w, poi, me, L, rested, passed: [...passed].filter(([k]) => k.startsWith(key + " ")).map(([, n]) => n), enemies: enemies(), skipped, pinned, current, had: w ? carriedIn(w, key) : [], status: !running ? "closed" : w ? "game" : "loading" }); }
   catch (err) { fs.appendFileSync(LOG, `${new Date().toISOString()} guide: ${err.stack}\n`); return; }
   let st = null;
   try { st = Build.status({ build, live: w || (running ? null : live()), L, playing: !!w }); m = Build.mark(m, st, w); } // with the game closed: how it was when you last played

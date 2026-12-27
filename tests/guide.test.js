@@ -90,8 +90,9 @@ const P = require("../src/places.json"); for (const [k, x] of Object.entries(P))
 
 // what a dungeon still has: by name, the end reward first, not what was taken or is owned
 { const it = (c, gone = false) => ({ Spawns: [{ Destroyed: gone, SpawnEntry: { Type: "ESpawnType::Item", ActorBP: "/Game/x/" + c } }] }), q = { components: { ExpReward1: it("Ring_SiphonFilter"), ExpReward2: it("Amulet_BrazenAlloy", true), Door: { Spawns: [{ SpawnEntry: { Type: "ESpawnType::Actor" } }] }, EndReward: it("Ring_BurdenOfTheExcavator") } }, rack = [{ c: "Interactive_DLC3_ArmorRack_NerudWarriorArmor", p: [1, 2, 3] }];
-  const r = G.rewards(q, rack, en, {}); assert.deepEqual(r.map((x) => x.cls), ["Ring_BurdenOfTheExcavator", "Ring_SiphonFilter", "Armor_Body_NerudWarrior"]); assert.deepEqual(r[2].at, [1, 2, 3]); assert(r.every((x) => x.how && !/[{}]/.test(x.how)));
-  assert.deepEqual(G.rewards(q, rack, en, { Ring_SiphonFilter: 1, Armor_Body_NerudWarrior: 1 }).map((x) => x.cls), ["Ring_BurdenOfTheExcavator"]); }
+  const here = { acts: rack, loot: [{ c: "Ring_SiphonFilter", p: [4, 5, 6] }] }, r = G.rewards([q], here, en, {}); assert.deepEqual(r.map((x) => x.cls), ["Ring_BurdenOfTheExcavator", "Ring_SiphonFilter", "Armor_Body_NerudWarrior"]); assert.deepEqual(r.map((x) => x.at), [null, [4, 5, 6], [1, 2, 3]]); assert(r.every((x) => x.how && !/[{}]/.test(x.how)));
+  const cp = { ...here, links: [{ name: "113_Quest_Checkpoint_Final", p: [7, 8, 9] }] }, siphon = (rested) => G.rewards([q], cp, en, {}, rested)[1].at; assert.deepEqual([siphon(""), siphon("113_Quest_Checkpoint_Final")], [[7, 8, 9], [4, 5, 6]]);
+  assert.deepEqual(G.rewards([q], here, en, { Ring_SiphonFilter: 1, Armor_Body_NerudWarrior: 1 }).map((x) => x.cls), ["Ring_BurdenOfTheExcavator"]); }
 
 // every word the pages and the guide say has its Portuguese, with the same places to fill in
 const fs = require("fs"), path = require("path"), all = ["src/guide.js", "src/build.js", "ui/panel.js", "ui/marks.js", "ui/map.js", "ui/home.js"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8")).join("\n");

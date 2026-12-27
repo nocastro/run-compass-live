@@ -107,14 +107,16 @@ function route(zones, here, ends, enter = () => true) {
   return null;
 }
 
-/** What a dungeon's own quest still has for you: what the game placed there, nobody took and you don't own, its end reward first; and an armor on its rack.
-    [{ id, kind, name, how, cls, at }]: where a ring is, the game doesn't say; a rack is one of the things in the area. */
-function rewards(quest, acts, L, have) {
-  const spawned = Object.entries(quest.components || {}).flatMap(([part, c]) => (c.Spawns || []).filter((s) => !s.Destroyed && /Item$/.test((s.SpawnEntry || {}).Type || "")).map((s) => ({ cls: base(String(s.SpawnEntry.ActorBP || "").split("/").pop()), end: /^EndReward/.test(part) })));
-  const racks = acts.map((a) => ({ cls: `Armor_Body_${(/ArmorRack_(\w+)Armor$/.exec(a.c) || [])[1]}`, at: a.p }));
+/** What a dungeon still has for you: what its quests (its own first) placed there, nobody took and you don't own; and an armor on its rack.
+    [{ id, name, how, cls, at }]: at is where it lies, null when the reader doesn't see it there (a reward that comes later);
+    or the checkpoint its only way in starts from (via), until that's the last one you came by (rested). */
+function rewards(quests, P, L, have, rested) {
+  const spawned = quests.flatMap((q) => Object.entries(q.components || {}).flatMap(([part, c]) => (c.Spawns || []).filter((s) => !s.Destroyed && /Item$/.test((s.SpawnEntry || {}).Type || "")).map((s) => ({ cls: base(String(s.SpawnEntry.ActorBP || "").split("/").pop()), end: /^EndReward/.test(part) })))).map((x) => ({ ...x, at: ((P.loot || []).find((i) => i.c === x.cls) || {}).p }));
+  const racks = (P.acts || []).map((a) => ({ cls: `Armor_Body_${(/ArmorRack_(\w+)Armor$/.exec(a.c) || [])[1]}`, at: a.p }));
   return [...spawned.sort((a, b) => b.end - a.end), ...racks].flatMap(({ cls, at }) => {
+    if (cls === "Material_TomeOfKnowledge") return [{ id: "e:" + cls, name: L.name("Tome of Knowledge"), how: "", cls, at: at || null }];
     const g = GEAR.find((x) => x.c === cls); if (!g || (have && cls in have)) return [];
-    return [{ id: "e:" + cls, kind: g.k, name: L.name(g.n), how: (g[L.lang === "pt" ? "pt" : "en"] || "").replace(/\{([^}]+)\}/g, (all, n) => L.name(n)), cls, at: at || null }];
+    return [{ id: "e:" + cls, name: L.name(g.n), how: (g[L.lang === "pt" ? "pt" : "en"] || "").replace(/\{([^}]+)\}/g, (all, n) => L.name(n)), cls, at: (g.via && rested !== g.via && ((P.links || []).find((l) => l.name === g.via) || {}).p) || at || null }];
   });
 }
 /** The next checkpoint of a dungeon, which is the way through it: where to go while nothing else says so. Their names tell the order (Start, Mid, Final);
@@ -127,7 +129,7 @@ function checkpoint(links, passed, me) {
 /** Everything the overlay shows.
     live: the reader's live.json (or null). poi: its last "poi" line. me: where you are. L: words (ui/words.js). enemies: data/enemies.json (or null).
     skipped: ids of the steps you skipped; pinned: the id of the one you want first; current: the id of the one shown now, kept while it's about as near as another; status: closed, loading or game. */
-function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current = "", had = [], passed = [], status = "game" }) {
+function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current = "", had = [], rested = "", passed = [], status = "game" }) {
   const zones = (live && live.zones) || [], events = ((live && live.events) || []).map((e) => { // Tal'Ratha's quest hangs from no area: it's the first one and the last one of its story
     if (!isBoss(e) || !e.props || e.props.ZoneID != null) return e;
     const l = zones.filter((z) => z.QuestID === e.props.ID).flatMap((z) => z.ZoneLinks || []).filter((x) => zones.some((z) => z.NameID === x.DestinationZone && z.QuestID !== e.props.ID && z.NameID !== "103_Zone_Labyrinth")), way = l.find((x) => /Boss/.test(x.NameID)) || l[0];
@@ -166,6 +168,8 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
 
   const carried = ((((live.meta || {}).components || {}).RemnantPlayerInventory || {}).Items || []).map((i) => String(i.ItemBP || ""));
   const inDungeon = own && !isStory(own) && own.props.ZoneID != null;
+  const prizes = inDungeon && P ? rewards([own, ...events.filter((e) => e !== own && (e.props || {}).ZoneID === here.ID && !zones.some((z) => z.QuestID === e.props.ID))], P, L, live.have, rested) : [];
+  const get = (r) => ({ id: r.id, kind: "explore", text: L.say("Get the {x}", { x: r.name }), sub: r.how, at: r.at });
   if (inDungeon && !complete(own)) {
     const cls = base(own.cls), row = BOSS[cls], fight = /^Quest_(Boss|Miniboss)_|TowerBoss/.test(cls), doors = new Set((here.ZoneLinks || []).filter((l) => /Link$/.test(l.Type)).map((l) => l.NameID)), way = P && nearest((P.links || []).filter((l) => /Boss/i.test(l.name) && !doors.has(l.name))); // a door named after the boss isn't where it is
     const mark = P && nearest((P.icons || []).filter((i) => i.k === "Objective"));
@@ -175,9 +179,12 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
     }
     const next = P && !mark && !way && checkpoint(P.links || [], [...passed, ((live.meta || {}).props || {}).RespawnLinkNameID], me);
     const over = P && !fight && !mark && !way && !next && (P.links || []).some((l) => l.type === 1); // past the last one: what's still here, by name, and then out
-    if (over) for (const r of rewards(own, P.acts || [], L, live.have)) add({ id: r.id, kind: "explore", text: L.say("Get the {x}", { x: r.name }), sub: r.how, at: r.at });
+    if (over) prizes.filter((r) => !r.at).forEach((r) => add(get(r)));
     else add({ id: "q:" + here.QuestID, kind: fight ? "boss" : "explore", row, text: fight ? (row ? L.say("Defeat {x}", { x: bossName(row) }) : L.say("Defeat the boss of {x}", { x: name(here) })) : L.say("Explore {x}", { x: name(here) }), sub: next ? L.say("To the next checkpoint") : "", at: ((mark || way || next) || {}).p || null });
   }
+  // what lies in it comes on the way: the nearest first, before a checkpoint or a fight that's farther
+  const far = (s) => (s.at && me ? away(s.at, me) * (s.id === current ? 0.6 : 1) : Infinity), lying = prizes.filter((r) => r.at).map(get);
+  if (lying.length) steps.splice(0, steps.length, ...[...lying, ...steps].sort((a, b) => { const x = far(a), y = far(b); return x === y ? 0 : x - y; }));
   if (inDungeon) { // the way back to where its entrance is, once it's done
     const out = zones.find((z) => z.ID === own.props.ZoneID);
     // done, and what comes next is on the other side: go on through it, not back

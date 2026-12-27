@@ -216,7 +216,7 @@ public class LiveReader {
   static readonly string[] SPAWN = { "ESpawnType::All", "ESpawnType::Actor", "ESpawnType::Item", "ESpawnType::Character" };
 
   class Q { public long A, Cls; public string Name, Pkg; public bool Chest; }
-  List<Q> zones = new List<Q>(), quests = new List<Q>(), subs = new List<Q>(), parts = new List<Q>(); List<long> invs = new List<long>(); List<Q> icons = new List<Q>(), acts = new List<Q>(), pawns = new List<Q>(), cubes = new List<Q>(), flights = new List<Q>(); long gameInstance, minimap, manager; List<long> pieces = new List<long>(); int objects; int hereZone = -1; bool inTown; List<Q> people = new List<Q>();
+  List<Q> zones = new List<Q>(), quests = new List<Q>(), subs = new List<Q>(), parts = new List<Q>(); List<long> invs = new List<long>(); List<Q> icons = new List<Q>(), acts = new List<Q>(), pawns = new List<Q>(), cubes = new List<Q>(), flights = new List<Q>(), loot = new List<Q>(); long gameInstance, minimap, manager; List<long> pieces = new List<long>(); int objects; int hereZone = -1; bool inTown; List<Q> people = new List<Q>();
   Dictionary<long, List<string>> chains = new Dictionary<long, List<string>>();
   public DateTime Scanned = DateTime.MinValue;
   string world = ""; // the world you're in (its seed): trails are kept per world
@@ -257,7 +257,7 @@ public class LiveReader {
 
   /** Looks through every object for areas, quests and their parts. About a second. */
   public void Scan() {
-    var z = new List<Q>(); var q = new List<Q>(); var s = new List<Q>(); var p = new List<Q>(); var inv = new List<long>(); var ic = new List<Q>(); var ac = new List<Q>(); var pw = new List<Q>(); var cu = new List<Q>(); var fl = new List<Q>(); long gi = 0, mgr = 0, cm = 0; var pc = new List<long>(); var pe = new List<Q>(); var own = new Dictionary<string, long>();
+    var z = new List<Q>(); var q = new List<Q>(); var s = new List<Q>(); var p = new List<Q>(); var inv = new List<long>(); var ic = new List<Q>(); var ac = new List<Q>(); var pw = new List<Q>(); var cu = new List<Q>(); var fl = new List<Q>(); var lo = new List<Q>(); long gi = 0, mgr = 0, cm = 0; var pc = new List<long>(); var pe = new List<Q>(); var own = new Dictionary<string, long>();
     int total = 0;
     chains.Clear(); fields.Clear(); itemNames.Clear(); // an area's classes go with it, and another can take their place in memory
     foreach (var o in m.Objects(guo)) {
@@ -269,6 +269,7 @@ public class LiveReader {
       else if (c.StartsWith("MiniMap_Icon_")) { string pk = m.Package(o.Addr); if (pk.StartsWith("/Game/Zone_")) ic.Add(new Q { A = o.Addr, Cls = o.Class, Name = c.Substring(13, c.Length - 15), Pkg = pk }); }
       else if ((c == GLIDER || c == CURRENT) && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) { string pk = m.Package(o.Addr); if (pk.StartsWith("/Game/Zone_")) fl.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = pk }); }
       else if ((ch.Contains("BP_TriggerActor_C") || ch.Contains("LootContainer")) && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) { string pk = m.Package(o.Addr); if (pk.StartsWith("/Game/Zone_")) ac.Add(new Q { A = o.Addr, Cls = o.Class, Name = c.EndsWith("_C") ? c.Substring(0, c.Length - 2) : c, Pkg = pk, Chest = ch.Contains("Interactive_LootContainer_Base_C") }); }
+      else if (ch.Contains("Item") && ch.Contains("Actor") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) { string pk = m.Package(o.Addr); if (pk.StartsWith("/Game/Zone_")) lo.Add(new Q { A = o.Addr, Cls = o.Class, Name = c.EndsWith("_C") ? c.Substring(0, c.Length - 2) : c, Pkg = pk }); } // what lies in an area to be taken
       else if (ch.Contains("Character_Lab_Boss_C") && !c.Contains("Dummy") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) cu.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = "" }); // the Labyrinth Sentinel's cubes
       else if (ch.Contains("PlayerGunfire") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) pw.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = "" }); // you and the others in your game
       else if (c.StartsWith("Character_NPC_") && ch.Contains("CharacterGunfire") && !m.Name(o.NameIndex, o.NameNumber).StartsWith("Default__")) pe.Add(new Q { A = o.Addr, Cls = o.Class, Name = c.Substring(14, c.Length - (c.EndsWith("_C") ? 16 : 14)), Pkg = "" }); // who lives in Ward 13
@@ -283,7 +284,7 @@ public class LiveReader {
         q.Add(new Q { A = o.Addr, Cls = o.Class, Name = c, Pkg = m.Package(o.Addr) });
       }
     }
-    zones = z; quests = q; subs = s; parts = p; invs = inv; icons = ic; acts = ac; pawns = pw; cubes = cu; flights = fl; gameInstance = gi; minimap = mgr; manager = cm; pieces = pc; people = pe; objects = total; if (!resolved) Resolve(own); Scanned = DateTime.Now;
+    zones = z; quests = q; subs = s; parts = p; invs = inv; icons = ic; acts = ac; pawns = pw; cubes = cu; flights = fl; loot = lo; gameInstance = gi; minimap = mgr; manager = cm; pieces = pc; people = pe; objects = total; if (!resolved) Resolve(own); Scanned = DateTime.Now;
   }
   /** Still the same objects? (an area unloaded and memory reused: look again) */
   public bool Fresh() {
@@ -524,6 +525,12 @@ public class LiveReader {
       Lock(a, sb);
       int[] main = Field(a.Cls, "IsObjective"); if (main[0] >= 0 && (m.B(a.A + main[0]) & main[1]) != 0) sb.Append(",\"main\":true"); // the game's own "!": the main path goes through here
       sb.Append(",\"p\":[").Append(F(p[0])).Append(',').Append(F(p[1])).Append(',').Append(F(p[2])).Append("]}"); first = false;
+    }
+    sb.Append("],\"loot\":["); first = true; // the items lying in it, and where
+    if (hereZone > 0) foreach (var i in loot) {
+      if (!i.Pkg.StartsWith(pre) || m.Q(i.A + 0x10) != i.Cls) continue;
+      var p = At(i.A); if (p == null) continue;
+      sb.Append(first ? "" : ",").Append("{\"c\":").Append(J(i.Name)).Append(",\"p\":[").Append(F(p[0])).Append(',').Append(F(p[1])).Append(',').Append(F(p[2])).Append("]}"); first = false;
     }
     sb.Append("],\"weak\":["); first = true; // the boss's weak spots still there (the Labyrinth Sentinel's cubes)
     foreach (var w in WeakSpots()) { sb.Append(first ? "" : ",").Append('[').Append(F(w[0])).Append(',').Append(F(w[1])).Append(',').Append(F(w[2])).Append(']'); first = false; }

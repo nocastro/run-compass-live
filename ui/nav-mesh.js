@@ -27,7 +27,7 @@
     return { verts: out, tris: floor.tris };
   }
 
-  /** The grid. floors: [{ verts, tris }] in the world. links: [[a, b]] pairs of points known to connect (where somebody walked).
+  /** The grid. floors: [{ verts, tris }] in the world. links: [[a, b]] pairs of points known to connect (where somebody walked: from b to a, in the order it was walked, the same point being the same array), and how far from them the floor may be.
       flights: { gliders: [[x, y, z]], air: [[x, y, z of the middle, radius, half the height]] }. */
   function build(floors, links = [], flights = {}) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -61,9 +61,11 @@
     const G = { W, H, cx0, cy0, n: m, start, z: zs.slice(0, m), cell: cellOf.slice(0, m), extra: new Map() };
     // where a flight starts from, after the floor's nodes: z the height it starts at, low where a current begins
     G.fly = [...(flights.gliders || []).map((p) => ({ x: p[0], y: p[1], z: p[2] + TAKEOFF, foot: p[2] })), ...(flights.air || []).map((p) => ({ x: p[0], y: p[1], z: p[2] + p[4] + OVER, low: p[2] - p[4], r: p[3] }))];
-    for (const [p, q] of links) {
-      const a = near(G, p, 150, 200), b = near(G, q, 150, 200); if (a < 0 || b < 0 || a === b) continue;
-      const d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    const air = new Map(); // a point with no floor under it (a jump, the roof of a train), by itself: the floor it was left from, and how far back
+    for (const [p, q, r = 150] of links) {
+      const a = near(G, p, r, 200), on = near(G, q, r, 200), left = on < 0 ? air.get(q) : null, b = left ? left[0] : on, d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) + (left ? left[1] : 0);
+      if (a < 0 && b >= 0) air.set(p, [b, d]);
+      if (a < 0 || b < 0 || a === b) continue;
       for (const [i, j] of [[a, b], [b, a]]) { if (!G.extra.has(i)) G.extra.set(i, []); G.extra.get(i).push(j, d); }
     }
     return G;
@@ -72,7 +74,7 @@
   function lifts(stops) {
     const by = new Map(), out = [];
     for (const p of stops) { const k = [...by.keys()].find((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 100); if (k) by.get(k).push(p[2]); else by.set(p, [p[2]]); }
-    for (const [p, zs] of by) zs.sort((a, b) => a - b).filter((z, i) => !i || z - zs[i - 1] > 100).forEach((z, i, all) => { if (i) out.push([[p[0], p[1], all[i - 1] + 95], [p[0], p[1], z + 95]]); });
+    for (const [p, zs] of by) zs.sort((a, b) => a - b).filter((z, i) => !i || z - zs[i - 1] > 100).forEach((z, i, all) => { if (i) out.push([[p[0], p[1], all[i - 1] + 95], [p[0], p[1], z + 95], 400]); }); // the shaft itself has no floor
     return out;
   }
   const point = (G, i) => i >= G.n ? [G.fly[i - G.n].x, G.fly[i - G.n].y, G.fly[i - G.n].z] : [((G.cell[i] % G.W) + G.cx0 + 0.5) * CELL, (Math.floor(G.cell[i] / G.W) + G.cy0 + 0.5) * CELL, G.z[i]];
@@ -108,8 +110,8 @@
   }
   const ENTER = 100; // this much over where a current begins
   /** From everywhere to p: next[i] is the step after i, kind[i] how it's made (0 floor, 1 drop, 2 gap, 3 walked by somebody, 4 flown).
-      Worked out from p back. Nodes from G.n on are G.fly's. */
-  function flow(G, p) {
+      Worked out from p back. Nodes from G.n on are G.fly's. out: the other way around, from p to everywhere on foot. */
+  function flow(G, p, out) {
     const goal = near(G, p, 800, 400); if (goal < 0) return null;
     const { W, H, start, z, cell, n } = G, N = G.n + G.fly.length, dist = new Float32Array(N).fill(Infinity), next = new Int32Array(N).fill(-1), kind = new Uint8Array(N), done = new Uint8Array(N);
     let hd = new Float32Array(1 << 14), hi = new Int32Array(1 << 14), len = 0;
@@ -130,7 +132,7 @@
         const f = G.fly[v - n]; if (f.low !== undefined) { flown(v, f.x, f.y, f.low + ENTER); continue; }
         const at = near(G, [f.x, f.y, f.foot + 95], 300, 150); if (at >= 0) relax(at, v, FLY_COST, 4); continue;
       }
-      if (G.fly.length && landing(G, v)) { const p = point(G, v); flown(v, p[0], p[1], p[2] + 50); }
+      if (!out && G.fly.length && landing(G, v)) { const p = point(G, v); flown(v, p[0], p[1], p[2] + 50); }
       const x = cell[v] % W, y = (cell[v] / W) | 0; let open = 0;
       for (const [dx, dy] of DIRS) if (level(G, cell[v] + dy * W + dx, z[v]) >= 0) open++;
       const edge = open < 8 ? 1.6 : 1; // a little off the walls
@@ -138,7 +140,8 @@
         const c = cell[v] + dy * W + dx, long = dx && dy ? 1.4142 : 1, u = level(G, c, z[v]);
         if (u >= 0) { if (!done[u] && (long === 1 || (level(G, cell[v] + dx, z[v]) >= 0 && level(G, cell[v] + dy * W, z[v]) >= 0))) relax(u, v, CELL * long * edge, 0); continue; }
         // from a ledge above down to here
-        for (let i = start[c]; i < start[c + 1]; i++) { const up = z[i] - z[v]; if (up > STEP && up <= DROP && !done[i] && level(G, cell[v], z[i]) < 0) relax(i, v, CELL * long + DROP_COST, 1); }
+        if (out) { for (let i = start[c]; i < start[c + 1]; i++) { const down = z[v] - z[i]; if (down > STEP && down <= DROP && !done[i]) relax(i, v, CELL * long + DROP_COST, 1); } }
+        else for (let i = start[c]; i < start[c + 1]; i++) { const up = z[i] - z[v]; if (up > STEP && up <= DROP && !done[i] && level(G, cell[v], z[i]) < 0) relax(i, v, CELL * long + DROP_COST, 1); }
         // over a gap
         for (let k = 2; k <= 3; k++) {
           const gx = x + dx * k, gy = y + dy * k; if (gx < 0 || gy < 0 || gx >= W || gy >= H) break;
@@ -148,6 +151,12 @@
       const ex = G.extra.get(v); if (ex) for (let i = 0; i < ex.length; i += 2) if (!done[ex[i]]) relax(ex[i], v, ex[i + 1], 3);
     }
     return { goal, dist, next, kind };
+  }
+  /** No way to p is known: the place you can get to from me that's nearest to it, as a point like me. Or null. */
+  function toward(G, me, p) {
+    const F = flow(G, me, true); if (!F) return null; let best = -1, bd = Infinity;
+    for (let v = 0; v < G.n; v++) if (F.dist[v] < Infinity) { const q = point(G, v), d = Math.hypot(q[0] - p[0], q[1] - p[1], 2 * (q[2] + 95 - p[2])) + F.dist[v] / 1000; if (d < bd) { bd = d; best = v; } }
+    if (best < 0) return null; const q = point(G, best); return [q[0], q[1], q[2] + 95];
   }
   /** Can you walk straight from a to b over the floor? */
   function straight(G, a, b) {
@@ -195,6 +204,6 @@
     let length = 0; for (let k = 1; k < pts.length; k++) length += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1], pts[k][2] - pts[k - 1][2]);
     return { pts, length, unsure, fly: fly || null };
   }
-  const api = { place, build, lifts, near, point, flow, way, CELL };
+  const api = { place, build, lifts, near, point, flow, toward, way, CELL };
   if (typeof module !== "undefined") module.exports = api; else root.NavMesh = api;
 })(typeof self !== "undefined" ? self : this);
