@@ -356,13 +356,16 @@ public class LiveReader {
     if (c == "Widget_InventoryTab_C" || c == "Widget_TabButton_C" || c == "Widget_InventoryCategoryTab_C") return "\"k\":\"tab\",\"c\":" + J(m.ObjName(w));
     return null;
   }
+  /** The adventures to choose from: each is a tall card with its title, known by the title's English source, whatever the language. */
+  static readonly string[] ROLLS = { "Losomn", "Yaesha", "N'Erud", "The Awakened King", "The Forgotten Kingdom", "The Dark Horizon" }; long card;
   /** Down a screen's widgets, only the ones that are showing. clip: the list it scrolls in. */
   void Walk(long w, int deep, double[] clip, long list = 0, int i = 0, int of = 0) {
     if (!Ptr(w) || deep > 60 || ++steps > 12000) return;
     int v = m.B(w + W_VISIBLE); if (v == 1 || v == 2) return; // collapsed, hidden
     var ch = Chain(m.Q(w + 0x10)); if (ch.Count == 0) return;
     string means = Means(w, ch[0]); if (means != null) { shown.Add(new Shown { W = w, Json = means, Clip = clip, List = list, I = i, Of = of }); if (ch[0] != "Widget_RelicFragmentsScreen_PrismStone_C") return; }
-    if (ch.Contains("UserWidget")) { long t = m.Q(w + W_TREE); if (Ptr(t)) Walk(m.Q(t + WT_ROOT), deep + 1, clip); }
+    if (screen == "Dialog_WorldMenu_C" && card != 0 && ch.Contains("TextBlock")) { int a = At(w, "Text"); string world = a < 0 ? "" : m.FText(w + a)[0]; int k = Array.FindIndex(ROLLS, x => x.Equals(world, StringComparison.OrdinalIgnoreCase)); if (k >= 0) shown.Add(new Shown { W = card, Json = "\"k\":\"world\",\"c\":" + J(ROLLS[k]), Clip = clip }); return; }
+    if (ch.Contains("UserWidget")) { long t = m.Q(w + W_TREE), outer = card; if (screen == "Dialog_WorldMenu_C") { var r = Rect(w); if (r != null && r[3] > 1.4 * r[2] && r[2] > 100) card = w; } if (Ptr(t)) Walk(m.Q(t + WT_ROOT), deep + 1, clip); card = outer; }
     if (!ch.Contains("PanelWidget")) return;
     if (ch[0] == "ScrollBox") clip = Rect(w) ?? clip;
     long slots = m.Q(w + PW_SLOTS); int n = Ptr(slots) ? m.I(w + PW_SLOTS + 8) : 0, only = ch.Contains("WidgetSwitcher") ? m.I(w + SW_ACTIVE) : -1; if (n > 2000) return;

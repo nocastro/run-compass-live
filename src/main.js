@@ -43,7 +43,7 @@ const last = { nav: "", poi: null, ui: null, navAt: 0 };
 // playing, so a screen the game would always keep open can't keep the guide away
 let played = false;
 const MAP = /"mm":\[(?:[^,\]]+,){8}(\d+),(\d+)\]/; // its map screen is filmed as wide as the screen; the minimap, square
-function inMenu(line) { const open = line.includes('"menu":1'); if (!open) played = true; const m = open && MAP.exec(line); if (hud) hud.menu(open && played, !!m && +m[1] > 1.2 * +m[2]); }
+function inMenu(line) { const open = line.includes('"menu":1'); if (!open) played = true; const m = open && MAP.exec(line); if (hud) hud.menu(open && (played || /^Dialog_/.test((last.ui && last.ui.s) || "")), !!m && +m[1] > 1.2 * +m[2]); }
 
 // ---- the reader
 function startReader() {

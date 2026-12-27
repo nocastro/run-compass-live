@@ -161,11 +161,20 @@ function status({ build, live, L, playing = true }) {
   each((r) => r.state === "missing" && r.how && !["skill", "fusion", "legendary"].includes(r.kind), (r) => step(r, "go", L.say("Get the {x}", { x: r.name }), r.how));
   const things = rows.filter((r) => r.kind !== "trait" && !["skill", "legendary", "fusion"].includes(r.kind)), tr = rows.filter((r) => r.kind === "trait" && r.want);
   return {
-    read: !!have, rows, next, off: build.items.filter((x) => off.has(x.id)).length, unknown: build.unknown || [], points: gear.points ?? null,
+    read: !!have, rows, next, roll: have ? roll(rows, L) : null, off: build.items.filter((x) => off.has(x.id)).length, unknown: build.unknown || [], points: gear.points ?? null,
     name: build.name || "", title: rows.filter((r) => r.kind === "arch").map((r) => r.name).join(" + "), got: things.filter((r) => r.state === "have" || r.state === "raise").length, of: things.length,
     spent: traits ? tr.reduce((n, r) => n + Math.min(r.level, r.want), 0) : null, toSpend: tr.reduce((n, r) => n + r.want, 0),
     classes: rows.filter((r) => r.state === "missing").map((r) => byId.get(r.id).c).filter(Boolean),
   };
+}
+/** Which adventure to start for what's still missing. The three worlds, the best first, then the DLCs' own stories (the only ones the game lets
+    you pick): { name, key, items: [{ id, cls, name, sure }] }. sure: any story of that world can have it; else only the ones in `only`. From the
+    wiki's place for each item (`world`, `story` in gear.json); a roll never promises everything. */
+const DLC = { "The Awakened King": "Losomn", "The Forgotten Kingdom": "Yaesha", "The Dark Horizon": "N'Erud" };
+function roll(rows, L) {
+  const left = rows.filter((r) => r.state === "missing" && r.get !== "now").map((r) => ({ r, g: byId.get(r.id) })).filter((x) => x.g.world);
+  const card = (key, items, story) => ({ key, name: L.name(key), story, items: items.map(({ r, g }) => ({ id: r.id, cls: r.cls, name: r.name, sure: story || !g.story, only: g.story && !story ? g.story.map(L.name) : [] })) }), most = (a, b) => b.items.length - a.items.length;
+  return [...["Losomn", "Yaesha", "N'Erud"].map((w) => card(w, left.filter((x) => x.g.world.includes(w)), false)).sort(most), ...Object.keys(DLC).map((s) => card(s, left.filter((x) => (x.g.story || []).includes(s)), true)).filter((c) => c.items.length).sort(most)];
 }
 /** The build's "!" on what the guide shows: finds, rewards, what town makes, and the steps and ways out that lead to an area with something of it.
     Adds to the model: build (true, or the names there) on each, exitsBuild { way out: names }, and build: the few next steps for the panel. */

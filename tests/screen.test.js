@@ -39,4 +39,10 @@ assert.deepEqual(go([{ k: "prism", c: "", r: [9, 9, 99, 99] }], { m: pm }), [["d
   assert.deepEqual(see(["Skill Cooldown", "Status Damage", "Use Speed"], [["IdealRange", 1], [row("Status Damage"), 1]]), [["do", 1, "It's on your prism already: no new place taken", false]]); // it's there already
   assert.equal(see(["Skill Cooldown", "Status Damage", "Use Speed"], [["IdealRange", 1], [row("Melee Damage"), 1]])[0][3], true); assert.equal(see(["Status Damage", "Use Speed", "Melee Damage"], [])[0][0], "note");
 }
+{ // which adventure: the world with most of what's missing; a DLC's own story only with what's in it; nothing you own
+  const build = Build.clean({ items: ["long:Nightfall", "relic:Tranquil Heart", "mod:Bore", "ring:Seal of the Empress", "ring:Leaking Gemstone"].map((id) => ({ id })) }), live = { have: { [Build.ALL.find((x) => x.n === "Leaking Gemstone").c]: 1 }, gear: { lv: {}, on: [], traits: {}, points: 0 } }, st = Build.status({ build, live, L, playing: true });
+  assert.deepEqual(st.roll.map((w) => [w.name, w.items.map((i) => [i.name, i.only])]), [["Losomn", [["Nightfall", ["The Asylum"]], ["Tranquil Heart", []]]], ["Yaesha", [["Seal of the Empress", ["The Empress"]]]], ["N'Erud", [["Bore", []]]]]);
+  const card = (c, x) => ({ k: "world", c, r: [x, 90, 390, 770] }), seen = marks({ ui: { at: [card("N'Erud", 1), card("Losomn", 2), card("The Awakened King", 3)] }, m: { town: [] }, st, L });
+  assert.deepEqual(seen.map((x) => [x.kind, x.r[0], x.list]), [["yours", 1, ["1 item of your build can be here", "Bore"]], ["do", 2, ["2 items of your build can be here", "Nightfall", "Tranquil Heart"]]]);
+}
 console.log("OK: what to click in the game's screens");

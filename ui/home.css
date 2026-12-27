@@ -50,6 +50,10 @@ progress::-webkit-progress-bar { background: none; } progress::-webkit-progress-
 .tile.g-now { border-color: rgba(227, 192, 106, 0.55); } .tile.g-now small { color: var(--gold); } .tile.g-world small { color: #9cc7f0; } .tile.g-have small { color: #a5e0a9; }
 .tile.g-now .pic img, .tile.g-world .pic img { filter: none; }
 
+/* the adventures: what each world can have for the build */
+.dim { color: var(--dim); } .roll { margin-top: 12px; padding: 12px 14px 14px; border-left: 3px solid var(--line); background: rgba(236, 224, 200, 0.03); } .roll.best { border-color: var(--violet); background: rgba(195, 155, 255, 0.07); }
+.roll h3 { margin: 0 0 9px; font-size: 16px; } .roll h3 small { display: inline; margin-left: 8px; font-weight: 500; color: var(--dim); } .roll.best h3 small { color: var(--violet); }
+
 /* an item: its picture first */
 .window .pic { width: 46px; height: 46px; border-radius: 5px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; }

@@ -1,7 +1,7 @@
 "use strict";
 /* The game's own screens (the reader's ui lines): which of what they show the guide means. In a talk, the answer to pick; at a trader,
    what to buy, upgrade or have made; the traits to put points in; the prism's choice; what to equip. Pure, like guide.js.
-   ui: { s, at: [{ k: item | skill | recipe | trait | choice | prism | option | tab, c: class, do, r: [x, y, w, h], in: the list it scrolls in }] }, in the
+   ui: { s, at: [{ k: item | skill | world | recipe | trait | choice | prism | option | tab, c: class, do, r: [x, y, w, h], in: the list it scrolls in }] }, in the
    screen's pixels. */
 const EQUIP = 0, BUY = 1, SELL = 2, UPGRADE = 3; // the game's EInventoryAction: what a click on an item does there
 const ANSWER = { buy: "Merchant", upgrade: "Upgrade", make: "Craft" }, TAB = { buy: "BuyTab", upgrade: "UpgradeTab", make: "CraftTab" };
@@ -31,6 +31,9 @@ function marks({ ui, m, st, who = "", L }) {
   if (choices.length) { const best = take.map((t) => choices.find((x) => x.c === t.row)).filter(Boolean); best.forEach((x, i) => put(x, i ? "yours" : "do", L.say(i ? "Also good for your build" : "Choose this one")));
     if (!best.length) { const t = spare({ rows: choices.map((x) => x.c), pr: m.prism, st, L }), x = t && (t.row ? choices.find((x) => x.c === t.row) : choices[choices.length >> 1]); if (x) { put(x, t.row ? "do" : "note", t.row ? L.say("Not in your build, but the best of these") : t.why); Object.assign(out.at(-1), { why: t.row ? t.why : "", full: t.full ? L.say("It takes a place your build needs: from level 10 on, the prism can be cleansed") : "" }); } } } // take is in the order that matters
   else if (m.prism) for (const x of of("prism")) put(x, "do", L.say("Click to choose an upgrade"));
+  // the adventure's worlds: what of the build each can have, the best first
+  const worlds = ((st && st.roll) || []).filter((w) => w.items.length), same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  of("world").forEach((x) => { const w = worlds.find((w) => same(w.name, x.c) || same(w.key, x.c)); if (w) { put(x, w === worlds[0] ? "do" : "yours", w === worlds[0] ? L.say("Best for your build") : ""); out.at(-1).list = [L.say(w.items.length === 1 ? "1 item of your build can be here" : "{n} items of your build can be here", { n: w.items.length }), ...w.items.slice(0, 6).map((i) => i.name), ...(w.items.length > 6 ? [L.say("and {n} more", { n: w.items.length - 6 })] : [])]; } });
   // where to click to get there, when it isn't on the screen yet
   const options = of("option"), wants = [...new Set(jobs.filter((j) => j.build).map((j) => j.do))];
   if (who && options.length) { const x = wants.map((w) => options.find((o) => o.c === ANSWER[w])).find(Boolean) || (wants.length ? options.find((o) => Object.values(ANSWER).includes(o.c)) : null); if (x) { const j = jobs.find((j) => j.build && ANSWER[j.do] === x.c) || jobs.find((j) => j.build); put(x, "do", j ? j.text : ""); } }

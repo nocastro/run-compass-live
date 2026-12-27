@@ -333,8 +333,9 @@ function drawClicks(W, H, s, dpr) {
       if (c.kind === "on") { g.restore(); continue; }
       if (doIt) sign("attention", x + 17 * s, y + 17 * s, T); else if (c.kind === "keep") sign("deny", x + 15 * s, y + 15 * s, 26 * s); else if (c.kind !== "note") buildMark(x + 15 * s, y + 15 * s, 11 * s);
       g.restore();
+      if (c.list) c.list.forEach((l, i) => text(short(l, w - 30 * s, 16 * s), x + w / 2, y + h * 0.17 + i * 25 * s, (i ? 16 : 15) * s, i ? WHITE : VIOLET));
       if (c.why) text(c.why, x + w / 2, y + h + 20 * s, 16 * s, WHITE); if (c.full) text(c.full, x + w / 2, y + h + 44 * s, 14 * s, "#ff9d86");
-      if (c.k === "skill") text(c.say, x + w / 2, y - 15 * s, 15 * s, doIt ? "#ffc83d" : VIOLET); else if (c.k === "choice" || c.k === "prism") text(c.say, x + w / 2, y - 16 * s, 18 * s, VIOLET); else if (c.k === "trait") text(c.say, x + w - 20 * s, y + 20 * s, 20 * s, WHITE, "center", 700);
+      if (c.k === "skill") text(c.say, x + w / 2, y - 15 * s, 15 * s, doIt ? "#ffc83d" : VIOLET); else if (c.k === "choice" || c.k === "prism" || c.k === "world") text(c.say, x + w / 2, y - 16 * s, 18 * s, VIOLET); else if (c.k === "trait") text(c.say, x + w - 20 * s, y + 20 * s, 20 * s, WHITE, "center", 700);
     }
     if (list && c.name && doIt && !c.n) { const k = list.join(); if (!names.has(k)) names.set(k, { list, xs: [] }); names.get(k).xs.push(c.name); }
   }
