@@ -13,8 +13,9 @@ const words = () => { const L = Words.words((model && model.lang) || "en"); retu
 let news = 0, drawn = -1, newsAt = 0, navWas = "";
 const changed = () => { news++; newsAt = performance.now(); };
 window.hud.onNav((line) => {
-  if (line.startsWith('{"t":"nav"')) { if (line !== navWas) { navWas = line; changed(); } } else changed();
   let m; try { m = JSON.parse(line); } catch { return; }
+  // in one of the game's screens only its map follows the camera: the rest says itself when it changes
+  if (m.t !== "nav") changed(); else if (line !== navWas) { navWas = line; if (!(m.menu && nav && nav.menu && !mode.mouse && !onMap())) changed(); }
   if (m.t === "nav") { nav = m; navAt = performance.now(); } else if (m.t === "poi") { poi = m; areaLifts(); } else if (m.t === "trail") trail = trailGraph(m); else areaLine(m);
 });
 let clicks = { list: [], items: false }; window.hud.onScreen((x) => { clicks = x; changed(); });
