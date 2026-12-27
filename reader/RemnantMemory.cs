@@ -394,8 +394,24 @@ public class LiveReader {
     foreach (var x in shown) { int a = At(x.W, "Hovered"); if (a < 0 || m.B(x.W + a) == 0) continue; long t = m.Q(x.W + W_TIP); var r = Ptr(t) ? Rect(t) : null; if (r != null) sb.Append(",\"tip\":[").Append(F(r[0])).Append(',').Append(F(r[1])).Append(',').Append(F(r[2])).Append(',').Append(F(r[3])).Append(']'); break; }
     string s = sb.Append("}").ToString(); if (s == uiWas) return null; uiWas = s; return s;
   }
-  /** Many times a second: you, the game's camera, and the camera that films the minimap. null when there's no player. */
+  volatile bool menu = false;
+  /** One look at the player: whether a screen of the game's is open, and the line of Nav. */
   public string Frame() {
+    long lp = Ptr(gameInstance) ? m.Q(m.Q(gameInstance + GI_PLAYERS)) : 0, pc = Ptr(lp) ? m.Q(lp + LP_PC) : 0; if (!Ptr(pc)) return null;
+    menu = InMenu(pc); return Nav();
+  }
+  [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
+  /** The camera's line on standard output, in a thread of its own: reading the world takes the other one long enough to see the marks stop.
+      At most every `ms`, when something moved; four times a second when nothing does, so it's known the game is there. */
+  public void Stream(int ms) {
+    var t = new System.Threading.Thread(() => {
+      timeBeginPeriod(1); string last = null; var since = Stopwatch.StartNew(); // or a short sleep takes 16 ms
+      while (true) { try { string s = Nav(); if (s != null && (s != last || since.ElapsedMilliseconds > 250)) { last = s; since.Restart(); Console.Out.WriteLine(s); Console.Out.Flush(); } } catch (System.IO.IOException) { return; } catch (Exception) { /* memory moved under us: the next one */ } System.Threading.Thread.Sleep(ms); }
+    });
+    t.IsBackground = true; t.Priority = System.Threading.ThreadPriority.AboveNormal; t.Start();
+  }
+  /** You, the game's camera, and the camera that films the minimap. null when there's no player. It only reads: any thread can ask. */
+  string Nav() {
     if (!Ptr(gameInstance)) return null;
     long lp = m.Q(m.Q(gameInstance + GI_PLAYERS)), pc = Ptr(lp) ? m.Q(lp + LP_PC) : 0;
     if (!Ptr(pc)) return null;
@@ -406,7 +422,7 @@ public class LiveReader {
     var sb = new StringBuilder("{\"t\":\"nav\",\"me\":[");
     sb.Append(F(me[0])).Append(',').Append(F(me[1])).Append(',').Append(F(me[2])).Append("],\"cam\":[");
     for (int i = 0; i < 6; i++) sb.Append(F(pov[i])).Append(',');
-    sb.Append(F(fov)).Append("],\"menu\":").Append(InMenu(pc) ? 1 : 0);
+    sb.Append(F(fov)).Append("],\"menu\":").Append(menu ? 1 : 0);
     long cap = Ptr(minimap) ? m.Q(minimap + MM_CAMERA) : 0;
     if (Ptr(cap)) {
       var q = Ds(cap + C_QUAT, 4); var t = Ds(cap + C_POS, 3); var fb = m.Read(cap + CAP_FOV, 4); long rt = m.Q(cap + CAP_TARGET);

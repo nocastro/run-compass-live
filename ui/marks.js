@@ -125,8 +125,8 @@ function minimapBox(W, H) {
 // ---------------------------------------------------------------- drawn as the game draws its own
 /* The game's signs (Pics.file), its font, white on a thin dark edge, no boxes. Sizes measured at 1920×1080: a sign's picture is 39 pixels
    across, the words beside it 18, and everything grows with the height of the screen. */
-const GOLD = "#f2c24e", VIOLET = "#c39bff", WHITE = "#f4f4f4", GREY = "#c2c2c2", INK = "rgba(0,0,0,.82)", FACE = "'Montserrat Game', Montserrat, 'Segoe UI', sans-serif";
-for (const w of [500, 700]) document.fonts.load(`${w} 18px 'Montserrat Game'`, "Aãçé").then(() => changed(), () => {});
+const GOLD = "#f2c24e", VIOLET = "#c39bff", WHITE = "#f4f4f4", PLAIN = "#ebebeb", GREY = "#c2c2c2", INK = "rgba(0,0,0,.82)", FACE = "'Montserrat Game', Montserrat, 'Segoe UI', sans-serif";
+for (const w of [400, 500, 700]) document.fonts.load(`${w} 18px 'Montserrat Game'`, "Aãçé").then(() => changed(), () => {});
 const signs = new Map();
 /** A sign's picture once it's there; asked for the first time, it comes a moment later. false: this PC doesn't have it. */
 function picture(n) {
@@ -199,7 +199,13 @@ function minimapGoal(p, s, mb) {
    disc is on the thing itself while it's in front of you. When it isn't, or the way to it leaves in another direction, the disc and
    the chevron show the next stretch of the way instead: straight at the place would be into a wall. */
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const lead = { id: "", p: null, at: 0, detour: false, dist: 0, from: 0, fromAt: 0, speed: 0, eta: "", etaAt: 0 };
+const lead = { id: "", p: null, at: 0, detour: false, dist: 0, from: 0, fromAt: 0, speed: 0, eta: "", etaAt: 0, how: "", x: 0, y: 0, ox: 0, oy: 0 };
+/** Where the mark goes on the screen. On the place itself it sticks to it, with no delay; when it changes how it shows (on the place, on the way,
+    at the edge) it slides there in a moment instead of jumping. */
+function settle(how, x, y, dt, fresh) {
+  const A = lead; if (fresh || reduced) A.ox = A.oy = 0; else if (how !== A.how) { A.ox = A.x - x; A.oy = A.y - y; }
+  const k = Math.exp(-dt * 16); A.how = how; A.ox *= k; A.oy *= k; if (Math.hypot(A.ox, A.oy) < 0.5) A.ox = A.oy = 0; else changed(); A.x = x + A.ox; A.y = y + A.oy; return [A.x, A.y];
+}
 const step = () => (model && model.steps && model.nav && model.steps.find((x) => x.id === model.nav.id)) || null;
 /** The game's sign for what this step is. */
 function goalSign() { const x = step(), id = (model && model.nav && model.nav.id) || ""; return id === "town" || id === "t:stone" ? "stone" : x && x.main ? "main" : x && x.kind === "go" ? "exit" : "attention"; } // the main path in the game's own orange
@@ -221,20 +227,20 @@ function drawGoal(main, w, W, H, s, mb, now) {
   const next = w ? wayAhead(w, 1200) : main.p, a1 = Math.atan2(next[1] - nav.me[1], next[0] - nav.me[0]), a2 = Math.atan2(main.p[1] - nav.me[1], main.p[0] - nav.me[0]), off = Math.abs(Math.atan2(Math.sin(a1 - a2), Math.cos(a1 - a2)));
   const rise = next[2] - nav.me[2], lift = w && Math.abs(rise) > 200 && Math.hypot(next[0] - nav.me[0], next[1] - nav.me[1]) < 250; // the way goes straight up or down from here
   A.detour = !!w && m > 12 && (lift || off > (A.detour ? 0.6 : 0.95)); // a little less to leave it than to take it: it doesn't flicker
-  A.p = !A.p || reduced || Math.hypot(...sub(next, A.p)) > 1500 ? next : A.p.map((v, i) => v + (next[i] - v) * Math.min(1, dt * 7));
+  A.p = !A.p || reduced || Math.hypot(...sub(next, A.p)) > 1500 ? next : A.p.map((v, i) => v + (next[i] - v) * (1 - Math.exp(-dt * 14)));
   const [line, name] = goalWords(L), far = `${name ? name + "  " : ""}${!w || w.unsure ? "~" : ""}${meters(dist)}${A.eta && m > 20 ? `  ${A.eta}` : ""}`, place = who ? person(main.p) : main.p, up = who ? ROW * s : 0;
   const t = toScreen(place, W, H), seen = t.x > 60 && free(t.sx, t.sy - up, W, H, s, mb);
   if (seen && !A.detour) {
-    const x = t.sx, y = t.sy - up, right = x + T * 0.7 + 220 * s < (mode.panel && mode.panel.x > W / 2 ? mode.panel.x : W), a = right ? "left" : "right", lx = x + (right ? 1 : -1) * T * 0.66;
-    sign(goalSign(), x, y, T); text(short(line, 420 * s, 18 * s), lx, y, 18 * s, WHITE, a); text(far, lx, y + 19 * s, 13.5 * s, GREY, a); return;
+    const [x, y] = settle("here", t.sx, t.sy - up, dt, fresh), look = Math.hypot(x - W / 2, y - H / 2) < 150 * s, right = x + T * 0.7 + 220 * s < (mode.panel && mode.panel.x > W / 2 ? mode.panel.x : W), a = right ? "left" : "right", lx = x + (right ? 1 : -1) * T * 0.66;
+    sign(goalSign(), x, y, T); text(short(line, 420 * s, 18 * s), lx, y, 18 * s, PLAIN, a, 400); if (look || m > 30) text(far, lx, y + 19 * s, 13.5 * s, GREY, a, 400); return; // one line, as the game's own; how far, only when it is or when you look at it
   }
   if (!mode.prefs.arrow) return;
   if (seen) { g.save(); g.globalAlpha *= 0.55; sign(goalSign(), t.sx, t.sy - up, T * 0.62); g.restore(); } // it's over there, but the way isn't
   const n = toScreen(A.p, W, H), say = lift ? L.say(rise > 0 ? "Take the lift up" : "Take the lift down") : "", say2 = say || far;
-  if (n.x > 150 && !lift && free(n.sx, n.sy, W, H, s, mb)) { sign(goalSign(), n.sx, n.sy, T); pointer(n.sx, n.sy + T * 0.86, Math.PI / 2, T / 2, VIOLET); text(say2, n.sx + T * 0.66, n.sy, 15 * s, WHITE, "left"); return; } // the chevron points down at the way
+  if (n.x > 150 && !lift && free(n.sx, n.sy, W, H, s, mb)) { const [x, y] = settle("way", n.sx, n.sy, dt, fresh); sign(goalSign(), x, y, T); pointer(x, y + T * 0.86, Math.PI / 2, T / 2, VIOLET); text(say2, x + T * 0.66, y, 15 * s, PLAIN, "left", 400); return; } // the chevron points down at the way
   // out of sight: around the middle, toward it, clear of the panel
-  const ang = lift ? (rise > 0 ? -Math.PI / 2 : Math.PI / 2) : Math.atan2(-n.z, n.y), c = Math.cos(ang), v = Math.sin(ang), rx = W * 0.33, ry = H * 0.31, q = mode.panel, room = T * 1.9, x = Math.min(Math.max(W / 2 + c * rx, carded ? 485 * s : 0, q && q.x < W / 2 ? q.x + (q.width || 0) + room : 0), q && q.x > W / 2 ? q.x - room : W), y = H / 2 + v * ry;
-  sign(goalSign(), x, y, T); pointer(x + c * T * 1.03, y + v * T * 1.03, ang, T / 2, VIOLET); text(say2, x, y + (v > 0.7 ? -1 : 1) * T * 0.8, 14 * s, WHITE);
+  const ang = lift ? (rise > 0 ? -Math.PI / 2 : Math.PI / 2) : Math.atan2(-n.z, n.y), c = Math.cos(ang), v = Math.sin(ang), rx = W * 0.33, ry = H * 0.31, q = mode.panel, room = T * 1.9, ex = Math.min(Math.max(W / 2 + c * rx, carded ? 485 * s : 0, q && q.x < W / 2 ? q.x + (q.width || 0) + room : 0), q && q.x > W / 2 ? q.x - room : W), [x, y] = settle("edge", ex, H / 2 + v * ry, dt, fresh);
+  sign(goalSign(), x, y, T); pointer(x + c * T * 1.03, y + v * T * 1.03, ang, T / 2, VIOLET); text(say2, x, y + (v > 0.7 ? -1 : 1) * T * 0.8, 14 * s, PLAIN, "center", 400);
 }
 
 // ---------------------------------------------------------------- in the world
@@ -254,7 +260,7 @@ function drawMark(t, W, H, s, mb) {
   const sc = toScreen(t.p, W, H), y = sc.sy - (t.up || 0) * s;
   if (sc.x > 100 && free(sc.sx, y, W, H, s, mb)) {
     const looking = Math.hypot(sc.sx - W / 2, y - H / 2) < 150 * s; g.save(); g.globalAlpha *= looking ? 1 : 0.8; sign(t.sign, sc.sx, y, t.size * s, t.color); g.restore();
-    if (looking) text(`${t.label}  ${meters(t.d)}`, sc.sx + (t.size / 2 + 6) * s, y, 15 * s, WHITE, "left");
+    if (looking) text(`${t.label}  ${meters(t.d)}`, sc.sx + (t.size / 2 + 6) * s, y, 15 * s, PLAIN, "left", 400);
   }
   const m = !t.who && onMinimap(t.p, s, mb); if (m && m.inside) sign(t.sign, m.x, m.y, (t.chest ? 12 : 16) * s, t.color);
 }
@@ -292,10 +298,10 @@ function drawWeak(W, H, s, mb, pulse) {
 let carded = false, drewAt = -1e9, calmed = 0, fightAt = -1e9, fighting = false;
 function draw(now) {
   requestAnimationFrame(draw);
-  // new since the last time (at most 30 a second); the rest only when the game stops talking
+  // new since the last time (at most 72 a second); the rest only when the game stops talking
   const quiet = now - newsAt, still = drawn === news;
-  if (still && (quiet > 700 ? now - drewAt < 500 : now - drewAt < 32)) return;
-  drawn = news; drewAt = now;
+  if (still && (quiet > 700 ? now - drewAt < 500 : now - drewAt < 13)) return;
+  const dt = Math.min(0.1, (now - drewAt) / 1000); drawn = news; drewAt = now;
   const W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1, P = mode.prefs;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
@@ -306,7 +312,7 @@ function draw(now) {
   const enemies = areaEnemies(); if (enemies.some((m) => m.on && m.d < 4000)) fightAt = now;
   if (fighting !== now - fightAt < 3000) { fighting = !fighting; window.hud.fight(fighting); }
   const pulse = reduced ? 0.4 : (now % 1400) / 1400, goal = model && model.nav, at = goal && goal.at, w = at ? wayTo(at) : null, others = around();
-  calmed += ((fighting && P.calm ? 1 : 0) - calmed) * 0.16; // in a fight the guide steps back; the enemies' marks don't
+  calmed += ((fighting && P.calm ? 1 : 0) - calmed) * (1 - Math.exp(-dt * 5)); // in a fight the guide steps back; the enemies' marks don't
   const main = at && { p: at, label: goal.text, d: Math.hypot(...sub(at, nav.me)) };
   if (nav.menu && !mode.mouse) { if (onMap() && !clicks.items) drawFull(main, others, w, W, H, s); drawClicks(W, H, s, dpr); return; }
   if (area.view && !mode.mouse) return drawArea(main, others, w, enemies, W, H, s, mb);
@@ -333,7 +339,7 @@ function drawClicks(W, H, s, dpr) {
       if (c.kind === "on") { g.restore(); continue; }
       if (doIt) sign("attention", x + 17 * s, y + 17 * s, T); else if (c.kind === "keep") sign("deny", x + 15 * s, y + 15 * s, 26 * s); else if (c.kind !== "note") buildMark(x + 15 * s, y + 15 * s, 11 * s);
       g.restore();
-      if (c.list) c.list.forEach((l, i) => text(short(l, w - 30 * s, 16 * s), x + w / 2, y + h * 0.17 + i * 25 * s, (i ? 16 : 15) * s, i ? WHITE : VIOLET));
+      if (c.list) c.list.forEach((l, i) => text(short(l, w - 30 * s, 16 * s), x + w / 2, y + h * 0.32 + i * 25 * s, (i ? 16 : 15) * s, i ? WHITE : VIOLET));
       if (c.why) text(c.why, x + w / 2, y + h + 20 * s, 16 * s, WHITE); if (c.full) text(c.full, x + w / 2, y + h + 44 * s, 14 * s, "#ff9d86");
       if (c.k === "skill") text(c.say, x + w / 2, y - 15 * s, 15 * s, doIt ? "#ffc83d" : VIOLET); else if (c.k === "choice" || c.k === "prism" || c.k === "world") text(c.say, x + w / 2, y - 16 * s, 18 * s, VIOLET); else if (c.k === "trait") text(c.say, x + w - 20 * s, y + 20 * s, 20 * s, WHITE, "center", 700);
     }

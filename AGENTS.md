@@ -34,7 +34,7 @@ Lines from the reader (`t`):
 
 | `t` | How often | Content |
 |---|---|---|
-| `nav` | ~30/s | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera), `menu` (1 while one of the game's own screens is open, from its HUD's list: the overlay hides, except on the map screen, where `mm` is as wide as the screen, 2560x1440, and `ui/marks.js` draws the way with that same camera) |
+| `nav` | up to ~90/s while something moves, 4/s at rest; from its own thread (`Stream`), so reading the world never holds the marks | `me`, `cam` (x, y, z, pitch, yaw, roll, fov), `mm` (minimap camera), `menu` (1 while one of the game's own screens is open, from its HUD's list: the overlay hides, except on the map screen, where `mm` is as wide as the screen, 2560x1440, and `ui/marks.js` draws the way with that same camera) |
 | `mon` | 5/s | `c` class chain, `f` faction, `p` position, `hp` 0–1, `on` targets you, `w` weak spots left |
 | `poi` | 1/s | `icons`, `links` (ways out, checkpoints), `acts` (things, chests; `lock` and `keys`, the items' classes, on what's locked; `main` where the game's own "!" is), `weak`, `people` (Ward 13) |
 | `ui` | when it changes, with one of the game's screens open | `s` the screen, `at`: what it shows, each with its kind `k` (item, skill, world: an adventure's card, recipe, trait, choice, prism, option, tab), class `c`, `r` (x, y, width, height, in the screen's pixels), `in` (the list it scrolls in), `do` (what a click does there: the game's `EInventoryAction`, 0 equip, 1 buy, 2 sell, 3 upgrade); `tip`: the card the game has open over an item |
@@ -106,7 +106,7 @@ After a game patch run `node install.mjs` again. The reader finds names and obje
 - Doors: `Locked` was seen true on the Labyrinth's door in N'Erud and false on open ones; a door that asks for an item (`Key`) hasn't been seen yet.
 - `gear`: levels, equipped items, traits and points were read only from the stand-in process. To see in a real game: whether a weapon's `Level` is the +N on the screen, and whether a trait's `Level` already includes the archetype's points (`LevelMods`).
 - What's in an area (`finds`): the names come from the quests; "picked up" relies on the loot's `Destroyed` flag and the quest's state.
-- `ui`: seen live at Whispers' (the answer in the talk, what to buy, scrolling, the game's own card). Also the prism's choices. Not yet: selling, upgrading with Rigs, having things made, traits with points to spend, the prism's stone, equipping, the skills in the archetype screen, the adventures' cards (found by their title and shape, written without seeing the screen's own classes).
+- `ui`: seen live at Whispers' (the answer in the talk, what to buy, scrolling, the game's own card). Also the prism's choices and the adventures' cards. Not yet: selling, upgrading with Rigs, having things made, traits with points to spend, the prism's stone, equipping, the skills in the archetype screen.
 - `menu`: `screens opened` in `RunCompassReader-check.txt` names every screen met; one you play on with belongs in `PLAYING` (`RemnantMemory.cs`).
 - The five storylines and the adventures that weren't in the save used for testing: played only in worlds built from the game's files and the wiki.
 - Some boss tactics that remnant2.wiki.gg doesn't cover come from the Fextralife wiki alone.

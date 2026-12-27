@@ -29,6 +29,7 @@ for ($i = 0; -not $guo; $i++) {
   Start-Sleep 5
 }
 $reader = New-Object LiveReader($mem, $guo)
+$streaming = $false
 $started = [DateTimeOffset]::new($game.StartTime).ToUnixTimeSeconds()
 # the way everyone in your game walked, per world: the markers guide along it
 $reader.TrailFile((Join-Path (Split-Path $Out) "RunCompassReader-trail.txt"))
@@ -91,7 +92,7 @@ while (-not $game.HasExited) {
     }
     if ($now -ge $monAt) { $monAt = $now.AddMilliseconds(200); $mon = $reader.Monsters(); if ($mon) { $stdout.WriteLine($mon) } } # who's around you: 5 times a second
     $frame = $reader.Frame()
-    if ($frame) { $stdout.WriteLine($frame); $ui = $reader.Screen(); if ($ui) { $stdout.WriteLine($ui); $uiKey = $ui -replace ',"(r|in)":\[[^\]]*\]'; if ($uiKey -ne $uiWas) { $uiWas = $uiKey; Save-Sample $ui } } } # what the game's open screen shows
+    if ($frame) { if (-not $streaming) { $streaming = $true; $reader.Stream(10) } $ui = $reader.Screen(); if ($ui) { $stdout.WriteLine($ui); $uiKey = $ui -replace ',"(r|in)":\[[^\]]*\]'; if ($uiKey -ne $uiWas) { $uiWas = $uiKey; Save-Sample $ui } } } # what the game's open screen shows
     $stdout.Flush()
   } catch { # loading, or memory moved under us: try again; a new kind of failure goes in the log
     $e = "$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
