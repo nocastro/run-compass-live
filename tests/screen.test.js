@@ -49,6 +49,11 @@ assert.deepEqual(go([{ k: "prism", c: "", r: [9, 9, 99, 99] }], { m: pm }), [["d
   assert.deepEqual(st.roll.map((w) => [w.name, w.items.map((i) => [i.name, i.only])]), [["Losomn", [["Nightfall", ["The Asylum"]], ["Tranquil Heart", []]]], ["Yaesha", [["Seal of the Empress", ["The Empress"]]]], ["N'Erud", [["Bore", []]]]]);
   const card = (c, x) => ({ k: "world", c, r: [x, 90, 390, 770] }), seen = marks({ ui: { at: [card("N'Erud", 1), card("Losomn", 2), card("The Awakened King", 3)] }, m: { town: [] }, st, L });
   assert.deepEqual(seen.map((x) => [x.kind, x.r[0], x.list]), [["yours", 1, ["1 item of your build can be here", "Bore"]], ["do", 2, ["2 items of your build can be here", "Nightfall", "Tranquil Heart"]]]);
+  // a card alone is the adventure you already have: no star; what's still in it apart from what only a restart brings
+  const alone = (st) => marks({ ui: { at: [card("N'Erud", 1)] }, m: { town: [] }, st, L }).map((x) => [x.kind, x.list]);
+  assert.deepEqual(alone(st), [["note", ["Only if you restart, by chance:", "Bore", "Best to restart in: Losomn (2)"]]]);
+  const here = { ...st, adventure: true, rows: st.rows.map((r) => (r.name === "Bore" ? { ...r, get: "world" } : r)) };
+  assert.deepEqual(alone(here), [["note", ["Still in this world: Bore", "Best to restart in: Losomn (2)"]]]);
 }
 console.log("OK: what to click in the game's screens");
 // what isn't the build's never counts as it: no star

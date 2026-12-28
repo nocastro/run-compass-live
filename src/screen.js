@@ -36,7 +36,15 @@ function marks({ ui, m, st, who = "", L }) {
   else if (m.prism) for (const x of of("prism")) put(x, "do", L.say("Click to choose an upgrade"));
   // the adventure's worlds: what of the build each can have, the best first
   const worlds = ((st && st.roll) || []).filter((w) => w.items.length), same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
-  of("world").forEach((x) => { const w = worlds.find((w) => same(w.name, x.c) || same(w.key, x.c)); if (w) { put(x, w === worlds[0] ? "do" : "yours", w === worlds[0] ? L.say("Best for your build") : ""); out.at(-1).list = [L.say(w.items.length === 1 ? "1 item of your build can be here" : "{n} items of your build can be here", { n: w.items.length }), ...w.items.slice(0, 6).map((i) => i.name), ...(w.items.length > 6 ? [L.say("and {n} more", { n: w.items.length - 6 })] : [])]; } });
+  const cards = of("world"), listed = (names) => [...names.slice(0, 6), ...(names.length > 6 ? [L.say("and {n} more", { n: names.length - 6 })] : [])];
+  for (const x of cards) {
+    const w = worlds.find((w) => same(w.name, x.c) || same(w.key, x.c)), names = w ? w.items.map((i) => i.name) : [];
+    if (cards.length === 1) { // the adventure you already have, not a choice of worlds: what's still in it, and what only a new one can bring
+      const left = st && st.adventure ? rows.filter((r) => r.get === "world").map((r) => r.name) : [], other = names.filter((n) => !left.includes(n)), best = worlds[0];
+      const list = [...(left.length ? [L.say("Still in this world: {x}", { x: left.join(", ") })] : []), ...(other.length ? [L.say("Only if you restart, by chance:"), ...listed(other)] : []), ...(best && best.items.length > names.length ? [L.say("Best to restart in: {x} ({n})", { x: best.name, n: best.items.length })] : [])];
+      if (list.length) { put(x, "note"); out.at(-1).list = list; }
+    } else if (w) { put(x, w === worlds[0] ? "do" : "yours", w === worlds[0] ? L.say("Best for your build") : ""); out.at(-1).list = [L.say(names.length === 1 ? "1 item of your build can be here" : "{n} items of your build can be here", { n: names.length }), ...listed(names)]; }
+  }
   // where to click to get there, when it isn't on the screen yet
   const options = of("option"), wants = [...new Set(jobs.filter((j) => j.build).map((j) => j.do))];
   if (who && options.length) { const x = wants.map((w) => options.find((o) => o.c === ANSWER[w])).find(Boolean) || (wants.length ? options.find((o) => Object.values(ANSWER).includes(o.c)) : null); if (x) { const j = jobs.find((j) => j.build && ANSWER[j.do] === x.c) || jobs.find((j) => j.build); put(x, "do", j ? j.text : ""); } }

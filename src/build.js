@@ -168,7 +168,7 @@ function status({ build, live, L, playing = true }) {
   each((r) => r.state === "missing" && r.how && !["skill", "fusion", "legendary"].includes(r.kind), (r) => step(r, "go", L.say("Get the {x}", { x: r.name }), r.how));
   const things = rows.filter((r) => r.kind !== "trait" && !["skill", "legendary", "fusion"].includes(r.kind)), tr = rows.filter((r) => r.kind === "trait" && r.want);
   return {
-    read: !!have, rows, next, roll: have ? roll(rows, L) : null, off: build.items.filter((x) => off.has(x.id)).length, unknown: build.unknown || [], points: gear.points ?? null,
+    read: !!have, adventure: !!live && live.mode === "adventure", rows, next, roll: have ? roll(rows, L) : null, off: build.items.filter((x) => off.has(x.id)).length, unknown: build.unknown || [], points: gear.points ?? null,
     name: build.name || "", title: rows.filter((r) => r.kind === "arch").map((r) => r.name).join(" + "), got: things.filter((r) => r.state === "have" || r.state === "raise").length, of: things.length,
     spent: traits ? tr.reduce((n, r) => n + Math.min(r.level, r.want), 0) : null, toSpend: tr.reduce((n, r) => n + r.want, 0),
     classes: rows.filter((r) => r.state === "missing").map((r) => byId.get(r.id).c).filter(Boolean),
