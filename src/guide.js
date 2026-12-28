@@ -108,8 +108,10 @@ function route(zones, here, ends, enter = () => true) {
 }
 
 /** Jumps the way to an item takes, which floors don't tell: where from, where to. Only when the item lies where it did when they were worked out.
-    Brazen Amalgam: from the wiki's words and the game's floors and barriers there: down onto the catwalk under the tracks' far side, and over the tracks from its end. */
-const HOPS = { Amulet_BrazenAlloy: { at: [-30, -1810, 720], hops: [[[925, -1325, 1300], [1475, -1375, 695]], [[1425, -2175, 695], [925, -2175, 695]]] } };
+    Brazen Amalgam: from the wiki's words and the game's floors and barriers there: down onto the catwalk under the tracks' far side, and over the tracks from its end.
+    Biome-Control Glyph: through the gap in the U-shaped walkway's railing onto the pipe under its outer side, and up the lift at the end of the passage below. */
+const HOPS = { Amulet_BrazenAlloy: { at: [-30, -1810, 720], hops: [[[925, -1325, 1300], [1475, -1375, 695]], [[1425, -2175, 695], [925, -2175, 695]]] },
+  Quest_Item_Extermination_Keycard: { at: [8260, -4590, 1540], hops: [[[10950, -6400, 216], [11025, -6400, -405]], [[13200, -3600, -605], [13200, -3600, 1495]]] } };
 /** What a dungeon still has for you: what its quests (its own first) placed there, nobody took and you don't own; and an armor on its rack.
     [{ id, name, how, cls, at }]: at is where it lies, null when the reader doesn't see it there (a reward that comes later);
     or the checkpoint its only way in starts from (via), until that's the last one you came by (rested). */
@@ -268,13 +270,13 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
   const item = (cls) => {
     const k = Object.entries(KEYS).find(([c]) => c.includes(cls)), x = k && k[1], there = x && x.at && (x.at === here.Label || L.name(x.at) === name(here)), mark = there && P && nearest((P.icons || []).filter((i) => i.k === "QuestItem")), its = !there && x && x.at ? zones.filter((z) => x.at === z.Label || L.name(x.at) === name(z)) : [];
     if (its.length && go("i:" + cls, its, { kind: "explore", text: L.say("Get the {x}", { x: keyName(L, cls) }), sub: keyPlace(L, cls) })) return steps.pop(); // it's in another area: the way there
-    return { id: "i:" + cls, kind: "explore", text: L.say("Get the {x}", { x: keyName(L, cls) }), sub: keyPlace(L, cls), at: mark ? mark.p : null };
+    return { id: "i:" + cls, kind: "explore", text: L.say("Get the {x}", { x: keyName(L, cls) }), sub: keyPlace(L, cls), at: (((P && P.loot) || []).find((i) => base(i.c) === cls) || mark || {}).p || null };
   };
   const before = (s, all) => { const i = steps.indexOf(s), add = all.filter((x) => !steps.some((o) => o.id === x.id)); steps.splice(i, 0, ...add); };
   for (const s of [...steps]) {
     const e = quest.get(+(/^[dq]:(\d+)$/.exec(s.id) || [])[1]);
     if (e && isBoss(e) && !complete(e) && !(s.id[0] === "q" && OPENED.test(e.cls))) before(s, lacks(e).map(([, c]) => item(c)));
-    const d = s.at && doorAt(P, s.at); if (!d) continue;
+    const d = s.at && (doorAt(P, s.at) || behind(P, s.cls)); if (!d) continue;
     const need = d.keys.map(base).filter((k) => !carried.some((c) => base(c) === k));
     if (need.length) before(s, need.map(item)); else if (!d.keys.length) s.sub = [s.sub, L.say("the door is locked for now")].filter(Boolean).join(" · ");
   }
@@ -306,6 +308,8 @@ function model({ live, poi, me, L, enemies, skipped = [], pinned = "", current =
 }
 /** The locked door at a place, or undefined. */
 const doorAt = (P, at) => ((P && P.acts) || []).find((a) => a.lock && away(a.p, at) < 200);
+/** The locked door an item lies behind, further in than the door itself: the one whose key the item's own page asks for. */
+const behind = (P, cls) => { const g = cls && GEAR.find((x) => cls.includes(x.c)); return g && ((P && P.acts) || []).find((a) => a.lock && a.keys.some((k) => { const x = keyOf(base(k)); return x && (g.en || "").includes(`{${x.name}}`); })); };
 const keyOf = (cls) => { const k = Object.keys(KEYS).find((c) => c.includes(cls)); return k && KEYS[k]; };
 /** An item's name: the game's own, or its class made readable. */
 const keyName = (L, cls) => { const k = keyOf(cls); return k ? L.name(k.name) : spellings(cls.replace(/^Quest_Item_/, ""))[1]; };
